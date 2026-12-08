@@ -18,7 +18,7 @@ Debug builds install as a separate app (`…ultilauncher.debug`) next to the rel
 
 ## Set it as the home app
 
-Settings → Apps → Default apps → Home app → **UltiLauncher** (or **UltiLauncher** debug).
+Settings → Apps → Default apps → Home app → **UltiLauncher** (or **UltiLauncher Debug** for CI builds).
 To go back, pick **Pixel Launcher** in the same place.
 
 ## PC companion
