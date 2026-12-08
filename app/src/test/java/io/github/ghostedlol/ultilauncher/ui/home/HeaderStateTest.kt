@@ -13,7 +13,7 @@ class HeaderStateTest {
     @Test
     fun `24-hour header matches the mockup`() {
         val state = HeaderState.from(evening, is24Hour = true, locale = Locale.UK)
-        assertEquals(HeaderState(day = "8", weekday = "Tuesday", month = "December", time = "18:09"), state)
+        assertEquals(HeaderState(day = "8", weekday = "Tuesday", month = "December", time = "18:09", partOfDay = "evening"), state)
     }
 
     @Test
@@ -32,5 +32,15 @@ class HeaderStateTest {
     fun `month uses the stand-alone form`() {
         val state = HeaderState.from(evening, is24Hour = true, locale = Locale.forLanguageTag("ru"))
         assertEquals("декабрь", state.month)
+    }
+
+    @Test
+    fun `part of day follows the hour`() {
+        assertEquals("evening", HeaderState.partOfDay(4))
+        assertEquals("morning", HeaderState.partOfDay(5))
+        assertEquals("morning", HeaderState.partOfDay(11))
+        assertEquals("afternoon", HeaderState.partOfDay(12))
+        assertEquals("afternoon", HeaderState.partOfDay(16))
+        assertEquals("evening", HeaderState.partOfDay(17))
     }
 }

@@ -19,6 +19,8 @@ object LauncherColors {
     val Accent = Color(0xFFA78BFA)
     val OnAccent = Color(0xFF1D1530)
     val Online = Color(0xFF7FD3A8)
+    val Offline = Color(0xFF5A5A5A)
+    val IconTile = Color(0xFF2A2A2A)
 
     val IconBlue = Color(0xFF7AA2F7)
     val IconGreen = Color(0xFF6CC77A)

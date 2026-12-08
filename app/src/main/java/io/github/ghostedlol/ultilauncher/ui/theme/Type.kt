@@ -1,6 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
@@ -11,6 +13,8 @@ import androidx.compose.ui.unit.sp
 /** Launcher-specific text styles, sized from the mockups (1 CSS px = 1 sp). */
 @Immutable
 data class LauncherTypography(
+    val sansFamily: FontFamily,
+    val serifFamily: FontFamily,
     val dayNumber: TextStyle,
     val dateLabel: TextStyle,
     val clock: TextStyle,
@@ -21,6 +25,8 @@ data class LauncherTypography(
 )
 
 fun launcherTypography(sans: FontFamily, serif: FontFamily) = LauncherTypography(
+    sansFamily = sans,
+    serifFamily = serif,
     dayNumber = TextStyle(fontFamily = serif, fontSize = 60.sp, lineHeight = 60.sp, color = LauncherColors.Accent),
     dateLabel = TextStyle(fontFamily = serif, fontSize = 20.sp, lineHeight = 24.sp, color = LauncherColors.Text),
     clock = TextStyle(fontFamily = sans, fontSize = 15.sp, color = LauncherColors.TextMuted),
@@ -54,3 +60,14 @@ fun materialTypography(sans: FontFamily, serif: FontFamily): Typography {
 val LocalLauncherTypography = staticCompositionLocalOf {
     launcherTypography(FontFamily.SansSerif, FontFamily.Serif)
 }
+
+/** Inter at [size]sp: the mockups' default UI text. */
+fun LauncherTypography.ui(
+    size: TextUnit,
+    color: Color = LauncherColors.Text,
+    weight: FontWeight = FontWeight.Normal,
+) = TextStyle(fontFamily = sansFamily, fontSize = size, color = color, fontWeight = weight)
+
+/** Source Serif 4 at [size]sp. */
+fun LauncherTypography.serif(size: TextUnit, color: Color = LauncherColors.Text, lineHeight: TextUnit = TextUnit.Unspecified) =
+    TextStyle(fontFamily = serifFamily, fontSize = size, color = color, lineHeight = lineHeight)

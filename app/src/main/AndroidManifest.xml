@@ -1,9 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Needed to verify the Google Fonts provider before using downloadable fonts. -->
+    <!-- Web search suggestions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Uninstall" in an app's long-press menu (opens the system uninstall prompt). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <queries>
+        <!-- Verify the Google Fonts provider before using downloadable fonts. -->
         <package android:name="com.google.android.gms" />
+        <!-- Every launchable app, for the app drawer and search. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- YouTube's in-app search hand-off. -->
+        <intent>
+            <action android:name="android.intent.action.SEARCH" />
+        </intent>
+        <!-- Voice search. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- Text hand-off to the Claude app. -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
     </queries>
 
     <application
