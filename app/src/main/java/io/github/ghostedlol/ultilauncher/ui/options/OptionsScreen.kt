@@ -51,6 +51,10 @@ data class OptionsState(
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
+    /** Shell tab bar on (false after safe mode). */
+    val shellBar: Boolean = true,
+    val usageAccess: Boolean = false,
+    val overlayAccess: Boolean = false,
     val version: String = "",
 )
 
@@ -64,6 +68,10 @@ data class OptionsCallbacks(
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
     val defaultHome: () -> Unit = {},
+    val toggleShellBar: () -> Unit = {},
+    val usageAccess: () -> Unit = {},
+    val overlayAccess: () -> Unit = {},
+    val safeMode: () -> Unit = {},
     val appInfo: () -> Unit = {},
 )
 
@@ -121,6 +129,38 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
         }
         Text(
             "If Android says notification access is restricted: App info → ⋮ → Allow restricted settings, then try again.",
+            style = type.ui(12.sp, LauncherColors.Placeholder),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        )
+
+        Section("Tab bar")
+        Group {
+            OptionRow(
+                LineIcons.HOME, LauncherColors.IconPurple, "Custom tab bar",
+                "Hides Android's navigation bar in the launcher and draws open apps and tabs instead",
+                status = state.shellBar, onClick = callbacks.toggleShellBar,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.CLIPBOARD, LauncherColors.IconBlue, "Usage access",
+                "Lists apps you open outside the launcher. Not needed for apps opened from here",
+                status = state.usageAccess, onClick = callbacks.usageAccess,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.MONITOR, LauncherColors.IconTeal, "Tab bar over other apps",
+                "Optional accessibility service. Off by default; Android's own navigation stays",
+                status = state.overlayAccess, onClick = callbacks.overlayAccess,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.REFRESH, LauncherColors.IconRed, "Safe mode: use Pixel Launcher",
+                "Turns the custom bar off and opens Default home app settings",
+                onClick = callbacks.safeMode,
+            )
+        }
+        Text(
+            "Android doesn't let a launcher remove gesture navigation or the system bar inside other apps without root.",
             style = type.ui(12.sp, LauncherColors.Placeholder),
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )

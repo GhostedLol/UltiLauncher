@@ -1,0 +1,75 @@
+package io.github.ghostedlol.ultilauncher.shell.apps
+
+/** Most apps the manager keeps; the least recently used drops first. */
+const val MAX_OPEN_APPS = 12
+
+/**
+ * One app the manager believes is open. [taskId] is only ever filled when Android tells us
+ * (it never does for other apps: `ActivityManager.getAppTasks` lists only our own tasks), so
+ * it is normally null and switching relaunches the app's launcher intent instead.
+ * There is no thumbnail: stock Android gives a launcher no way to screenshot other apps.
+ */
+data class OpenApp(
+    val packageName: String,
+    val className: String? = null,
+    val userSerial: Long = 0L,
+    val label: String = packageName,
+    val taskId: Int? = null,
+    val lastUsed: Long = 0L,
+) {
+    val id: String get() = "$packageName#$userSerial"
+}
+
+/** One foreground-related event from UsageStatsManager. */
+data class UsageEvt(val packageName: String, val type: Type, val time: Long) {
+    enum class Type { Resumed, Paused, Stopped }
+}
+
+/** The app was launched by the launcher itself: add it, or refresh it. */
+fun List<OpenApp>.recordOpen(app: OpenApp, max: Int = MAX_OPEN_APPS): List<OpenApp> {
+    val existing = firstOrNull { it.id == app.id }
+    val merged = app.copy(
+        className = app.className ?: existing?.className,
+        label = if (app.label == app.packageName) existing?.label ?: app.label else app.label,
+        taskId = app.taskId ?: existing?.taskId,
+    )
+    // Keep the slot of an app that is already in the bar so it doesn't jump around.
+    val list = if (existing == null) this + merged else map { if (it.id == app.id) merged else it }
+    return list.trimTo(max)
+}
+
+/**
+ * Folds usage events into the list. A resume adds or refreshes an app; pause and stop only
+ * refresh an app already tracked, and never close it (a stopped app is still in Android's
+ * recents). [trackable] drops system UI, keyboards and the launcher itself; [labelOf] names a
+ * newly seen package.
+ */
+fun List<OpenApp>.applyUsage(
+    events: List<UsageEvt>,
+    trackable: (String) -> Boolean,
+    labelOf: (String) -> String,
+    max: Int = MAX_OPEN_APPS,
+): List<OpenApp> {
+    var result = this
+    for (event in events.sortedBy { it.time }) {
+        if (!trackable(event.packageName)) continue
+        val existing = result.firstOrNull { it.packageName == event.packageName }
+        result = when {
+            existing != null && event.time > existing.lastUsed ->
+                result.map { if (it === existing) it.copy(lastUsed = event.time) else it }
+            existing == null && event.type == UsageEvt.Type.Resumed ->
+                result + OpenApp(event.packageName, label = labelOf(event.packageName), lastUsed = event.time)
+            else -> result
+        }
+    }
+    return result.trimTo(max)
+}
+
+/** Removes the app from the bar. Android keeps the app running; see [AppManager.close]. */
+fun List<OpenApp>.closed(id: String): List<OpenApp> = filterNot { it.id == id }
+
+private fun List<OpenApp>.trimTo(max: Int): List<OpenApp> {
+    if (size <= max) return this
+    val keep = sortedByDescending { it.lastUsed }.take(max).toSet()
+    return filter { it in keep }
+}

@@ -13,6 +13,7 @@ import android.os.UserManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
+import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -34,6 +35,7 @@ class AppRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val iconLoader: AppIconLoader,
     settings: SettingsRepository,
+    private val appManager: AppManager,
     @ApplicationScope scope: CoroutineScope,
 ) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -96,7 +98,9 @@ class AppRepository @Inject constructor(
 
     fun launch(entry: AppEntry, sourceBounds: Rect? = null) {
         val user = user(entry) ?: return
-        runCatching { launcherApps.startMainActivity(component(entry), user, sourceBounds, null) }
+        val started = runCatching { launcherApps.startMainActivity(component(entry), user, sourceBounds, null) }.isSuccess
+        // Every app launch from home, drawer, search and favourites ends up here: tell the app manager.
+        if (started) appManager.recordLaunch(entry.packageName, entry.className, entry.userSerial, entry.label)
     }
 
     fun openAppInfo(entry: AppEntry) {

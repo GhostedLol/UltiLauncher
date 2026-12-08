@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Web search suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -9,6 +10,10 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Weather tile: approximate location for the forecast. Asked on first use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Shell tab bar: which apps you opened outside the launcher. Granted by the user in Settings
+         (Usage access); asked on first use, never required. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <queries>
         <!-- Verify the Google Fonts provider before using downloadable fonts. -->
@@ -78,6 +83,22 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- Optional and off by default: shows the tab bar over other apps and tells the launcher
+             which app is in front. It never reads screen content. Turned on by the user in
+             system Accessibility settings, suggested from Launcher options. -->
+        <service
+            android:name=".shell.overlay.ShellAccessibilityService"
+            android:exported="true"
+            android:label="@string/shell_a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/shell_accessibility_service" />
         </service>
     </application>
 </manifest>
