@@ -46,7 +46,7 @@ fun TileData.messages() = notifications.filter { it.isMessage }
 fun TileData.messagingShortcuts() = MessagingApps.shortcuts.mapNotNull { app(it) }
 
 private fun rowsFor(size: TileSize) = when (size) {
-    TileSize.Small -> 0
+    TileSize.Small, TileSize.Toggle, TileSize.Bar -> 0
     TileSize.Wide -> 1
     TileSize.Medium -> 2
     TileSize.Large -> 4

@@ -10,6 +10,9 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.view.WindowManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +47,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -87,6 +93,18 @@ import io.github.ghostedlol.ultilauncher.ui.search.SearchScreen
 import io.github.ghostedlol.ultilauncher.ui.search.SearchViewModel
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeCallbacks
+import io.github.ghostedlol.ultilauncher.ui.workspace.AlsoOpenSheet
+import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspaceCallbacks
+import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspacePage
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeContent
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeHost
+import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
+import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDrop
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceDragState
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceEdge
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceViewModel
 import io.github.ghostedlol.ultilauncher.ui.web.LocalWebTabs
 import io.github.ghostedlol.ultilauncher.ui.web.WebTabs
 import kotlinx.coroutines.launch
@@ -94,7 +112,12 @@ import kotlinx.coroutines.launch
 /** Mini Claude opened from search when there is no Claude tile to grow out of. */
 private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, TileSize.Medium)
 
-/** Root: page 1 (home) and page 2 (apps) in a pager, with search, full views and options on top. */
+/** Pager pages, left to right: Workspace, Home (the start page), Apps. */
+private const val WORKSPACE_PAGE = 0
+private const val HOME_PAGE = 1
+private const val APPS_PAGE = 2
+
+/** Root: workspace, home and apps in a pager, with search, full views and options on top. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
@@ -102,6 +125,7 @@ fun HomeScreen(
     searchViewModel: SearchViewModel = hiltViewModel(),
     shellViewModel: ShellViewModel = hiltViewModel(),
     browserViewModel: BrowserViewModel = hiltViewModel(),
+    surfaceViewModel: SurfaceViewModel = hiltViewModel(),
 ) {
     val shell = shellViewModel.shell
     val shellTabs by shell.tabs.collectAsStateWithLifecycle()
@@ -115,17 +139,29 @@ fun HomeScreen(
     val drawer by homeViewModel.drawer.collectAsStateWithLifecycle()
     val allApps by homeViewModel.allApps.collectAsStateWithLifecycle()
     val tiles by homeViewModel.tiles.collectAsStateWithLifecycle()
-    val tileData by homeViewModel.tileData.collectAsStateWithLifecycle()
+    val rawTileData by homeViewModel.tileData.collectAsStateWithLifecycle()
     val theme by homeViewModel.theme.collectAsStateWithLifecycle()
+    val shadeItems by surfaceViewModel.shade.collectAsStateWithLifecycle()
+    val workspaceItems by surfaceViewModel.workspace.collectAsStateWithLifecycle()
+    val quick by surfaceViewModel.quick.collectAsStateWithLifecycle()
+    val claudeKey by surfaceViewModel.hasClaudeKey.collectAsStateWithLifecycle()
+    val tileData = remember(rawTileData, quick, claudeKey, theme) {
+        rawTileData.copy(quick = quick, claudeKey = claudeKey, themeName = theme.label)
+    }
     val query by searchViewModel.query.collectAsStateWithLifecycle()
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = HOME_PAGE) { 3 }
+    var workspaceDragging by remember { mutableStateOf(false) }
+    var alsoOpenTileId by remember { mutableStateOf<String?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
-    var addSheetOpen by remember { mutableStateOf(false) }
+    var addSheetFor by remember { mutableStateOf<SurfaceId?>(null) }
+    val shade = rememberShadeState()
+    var shadeEditing by rememberSaveable { mutableStateOf(false) }
+    var windowBrightness by remember { mutableStateOf(false) }
     var settingsTileId by remember { mutableStateOf<String?>(null) }
     var categoryApp by remember { mutableStateOf<AppEntry?>(null) }
     var overlayInfoOpen by remember { mutableStateOf(false) }
@@ -134,8 +170,13 @@ fun HomeScreen(
     val context = LocalContext.current
 
     val expandedTile: TileConfig? = expandedId?.let { id ->
-        if (id == standaloneClaude.id) standaloneClaude else tiles?.firstOrNull { it.id == id }
+        if (id == standaloneClaude.id) standaloneClaude
+        else tiles?.firstOrNull { it.id == id } ?: shadeItems?.firstOrNull { it.id == id }?.tileForDrawing()
+            ?: workspaceItems?.firstOrNull { it.id == id }?.tileForDrawing()
     }
+
+    val density = LocalDensity.current
+    shade.heightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
 
     fun closeSearch() {
         searchOpen = false
@@ -187,7 +228,9 @@ fun HomeScreen(
             expandedId = null
             optionsOpen = false
             editing = false
-            pager.animateScrollToPage(0)
+            shadeEditing = false
+            shade.close(scope)
+            pager.animateScrollToPage(HOME_PAGE)
         }
     }
     LaunchedEffect(Unit) {
@@ -195,14 +238,31 @@ fun HomeScreen(
     }
     // A link or web search opened the browser: the search overlay has done its job.
     LaunchedEffect(browserVisible) { if (browserVisible) closeSearch() }
-    BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
+    LaunchedEffect(Unit) {
+        surfaceViewModel.messages.collect { toast(it) }
+    }
+    // Window-level brightness (the fallback without "Modify system settings") only lasts while the shade is open.
+    LaunchedEffect(shade.visible) {
+        if (!shade.visible && windowBrightness) {
+            context.findActivity()?.window?.let { w ->
+                w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            }
+            windowBrightness = false
+        }
+        if (!shade.visible) shadeEditing = false
+    }
+    BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != HOME_PAGE) {
         when {
             optionsOpen -> optionsOpen = false
             searchOpen -> closeSearch()
             expandedId != null -> expandedId = null
             editing -> editing = false
-            else -> scope.launch { pager.animateScrollToPage(0) }
+            else -> scope.launch { pager.animateScrollToPage(HOME_PAGE) }
         }
+    }
+
+    BackHandler(enabled = shade.visible && !optionsOpen && !searchOpen && addSheetFor == null) {
+        if (shadeEditing) shadeEditing = false else shade.close(scope)
     }
 
     // Web tabs (Web tiles and mini Claude), with file uploads through the system picker.
@@ -225,9 +285,11 @@ fun HomeScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { webTabs.destroyAll() } }
-    LaunchedEffect(tiles, claudeOpen) {
+    LaunchedEffect(tiles, shadeItems, workspaceItems, claudeOpen) {
         tiles?.let { list ->
-            val keep = list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id }
+            val shadeWeb = shadeItems.orEmpty().filter { it.tile.type == TileType.Web }.map { it.id }
+            val workspaceWeb = workspaceItems.orEmpty().filter { it.tile.type == TileType.Web }.map { it.id }
+            val keep = list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id } + shadeWeb + workspaceWeb
             webTabs.retainOnly(if (claudeOpen) keep + CLAUDE_TAB_ID else keep)
         }
     }
@@ -280,7 +342,8 @@ fun HomeScreen(
     fun openClaude(from: TileConfig?, url: String, prompt: String? = null) {
         val tab = webTabs.get(CLAUDE_TAB_ID, url)
         if (!prompt.isNullOrBlank()) claudeSender.send(tab, CLAUDE_HOME, prompt) else tab.load(url)
-        expandedId = (from ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        val homeFrom = from?.takeIf { f -> tiles?.any { it.id == f.id } == true }
+        expandedId = (homeFrom ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
     }
 
     val opener = homeViewModel.opener
@@ -311,12 +374,57 @@ fun HomeScreen(
         mediaOpen = homeViewModel::mediaOpen,
         setTileSetting = homeViewModel::setTileSettingDebounced,
         openTileSettings = { settingsTileId = it.id },
+        quickToggle = surfaceViewModel::toggle,
+        setBrightness = { level ->
+            if (!surfaceViewModel.setSystemBrightness(level)) {
+                context.findActivity()?.window?.let { w ->
+                    w.attributes = w.attributes.apply { screenBrightness = level.coerceIn(0.01f, 1f) }
+                    windowBrightness = true
+                }
+            }
+        },
+        allowSystemBrightness = surfaceViewModel::allowSystemBrightness,
+        openOptions = { optionsOpen = true },
+        editLayout = { editing = true },
+        toast = ::toast,
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },
         moveDown = { homeViewModel.moveTile(it, 1) },
         resize = homeViewModel::cycleSize,
         remove = homeViewModel::removeTile,
+        moveToSurface = { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it.id) },
+        moveToSurfaceLabel = "Move to Shade",
+        moveToWorkspace = { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.WORKSPACE, it.id) },
+    )
+    // The shade closes first when something it opens takes over the screen.
+    val shadeActions = tileActions.copy(
+        expand = { shade.close(scope); tileActions.expand(it) },
+        askClaude = { tile, text -> shade.close(scope); tileActions.askClaude(tile, text) },
+        openClaudePath = { tile, path -> shade.close(scope); tileActions.openClaudePath(tile, path) },
+        editLayout = { shadeEditing = true },
+    )
+    val shadeEditActions = TileEditActions(
+        moveUp = { surfaceViewModel.shift(SurfaceId.SHADE, it.id, -1) },
+        moveDown = { surfaceViewModel.shift(SurfaceId.SHADE, it.id, 1) },
+        resize = { surfaceViewModel.cycleSize(SurfaceId.SHADE, it.id) },
+        remove = { surfaceViewModel.remove(SurfaceId.SHADE, it.id) },
+        moveToSurface = { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.HOME, it.id) },
+        moveToSurfaceLabel = "Move to Home",
+        moveToWorkspace = { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.WORKSPACE, it.id) },
+    )
+    val workspaceCallbacks = WorkspaceCallbacks(
+        open = surfaceViewModel::openWindow,
+        minimise = surfaceViewModel::minimiseWindow,
+        focus = surfaceViewModel::focusWindow,
+        move = { id, rect -> surfaceViewModel.move(SurfaceId.WORKSPACE, id, rect) },
+        resize = { id, size -> surfaceViewModel.resizeTo(SurfaceId.WORKSPACE, id, size) },
+        remove = { surfaceViewModel.remove(SurfaceId.WORKSPACE, it) },
+        openSettings = { settingsTileId = it.id },
+        alsoOpen = { alsoOpenTileId = it.id },
+        moveToSurface = { id, to -> surfaceViewModel.moveToSurface(SurfaceId.WORKSPACE, to, id) },
+        addTile = { addSheetFor = SurfaceId.WORKSPACE },
+        dragging = { workspaceDragging = it },
     )
 
     val favouriteKeys = favourites?.mapTo(HashSet()) { it.key }.orEmpty()
@@ -332,14 +440,19 @@ fun HomeScreen(
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
         openSearch = { searchOpen = true },
-        openDrawer = { scope.launch { pager.animateScrollToPage(1) } },
+        openDrawer = { scope.launch { pager.animateScrollToPage(APPS_PAGE) } },
         voiceSearch = { startVoice(null) },
         openOptions = { optionsOpen = true },
         startEditing = { editing = true },
         stopEditing = { editing = false },
-        addTile = { addSheetOpen = true },
+        addTile = { addSheetFor = SurfaceId.HOME },
         openTileSettings = { settingsTileId = it.id },
         appActions = appActions,
+        openShade = { shade.open(scope) },
+        shadeDrag = shade::dragBy,
+        shadeSettle = { shade.settle(scope, it) },
+        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
+        edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
     )
 
     val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
@@ -358,7 +471,7 @@ fun HomeScreen(
             HorizontalPager(
                 pager,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = !editing,
+                userScrollEnabled = !editing && !workspaceDragging,
                 modifier = Modifier.graphicsLayer {
                     scaleX = homeScale
                     scaleY = homeScale
@@ -366,7 +479,16 @@ fun HomeScreen(
                 },
             ) { page ->
                 when (page) {
-                    0 -> HomeContent(
+                    WORKSPACE_PAGE -> WorkspacePage(
+                        items = workspaceItems,
+                        data = tileData,
+                        actions = tileActions,
+                        callbacks = workspaceCallbacks,
+                        expandedId = expandedId,
+                        liveWeb = liveWeb && pager.currentPage == WORKSPACE_PAGE,
+                        sharedScope = this@SharedTransitionLayout,
+                    )
+                    HOME_PAGE -> HomeContent(
                         header = header,
                         favourites = favourites,
                         showFavourites = showFavourites == true,
@@ -437,6 +559,33 @@ fun HomeScreen(
             )
         }
 
+        if (shade.visible) {
+            val shadeDrag = remember { SurfaceDragState() }
+            ShadeHost(shade, shadeEditing) { nested, handle ->
+                ShadeContent(
+                    header = header,
+                    items = shadeItems,
+                    data = tileData,
+                    actions = shadeActions,
+                    callbacks = ShadeCallbacks(
+                        close = { shade.close(scope) },
+                        startEditing = { shadeEditing = true },
+                        stopEditing = { shadeEditing = false },
+                        addTile = { addSheetFor = SurfaceId.SHADE },
+                        openOptions = { optionsOpen = true },
+                        openTileSettings = { settingsTileId = it.id },
+                        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.SHADE, id, rect) },
+                    ),
+                    editing = shadeEditing,
+                    edit = shadeEditActions,
+                    nestedScrollModifier = nested,
+                    handleModifier = handle,
+                    dragState = shadeDrag,
+                    edgeDrop = EdgeDrop(SurfaceEdge.Bottom, "Drop to move to Home") { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.HOME, it) },
+                )
+            }
+        }
+
         androidx.compose.animation.AnimatedVisibility(
             optionsOpen,
             enter = fadeIn(tween(250)) + slideInVertically(tween(350, easing = ExpandEasing)) { it / 8 },
@@ -466,9 +615,9 @@ fun HomeScreen(
                     editTiles = {
                         optionsOpen = false
                         editing = true
-                        scope.launch { pager.scrollToPage(0) }
+                        scope.launch { pager.scrollToPage(HOME_PAGE) }
                     },
-                    addTile = { addSheetOpen = true },
+                    addTile = { addSheetFor = SurfaceId.HOME },
                     resetTiles = {
                         homeViewModel.resetTiles()
                         toast("Home layout reset")
@@ -552,24 +701,46 @@ fun HomeScreen(
         )
     }
 
-    if (addSheetOpen) {
+    addSheetFor?.let { target ->
         AddTileSheet(
             onAdd = { type ->
-                homeViewModel.addTile(type)
-                addSheetOpen = false
-                optionsOpen = false
-                editing = true
-                scope.launch { pager.scrollToPage(0) }
+                addSheetFor = null
+                if (target != SurfaceId.HOME) {
+                    surfaceViewModel.addTile(target, type)
+                } else {
+                    homeViewModel.addTile(type)
+                    optionsOpen = false
+                    editing = true
+                    scope.launch { pager.scrollToPage(HOME_PAGE) }
+                }
             },
-            onDismiss = { addSheetOpen = false },
+            onDismiss = { addSheetFor = null },
+            title = if (target == SurfaceId.WORKSPACE) "Add to workspace" else "Add a tile",
         )
     }
-    tiles?.firstOrNull { it.id == settingsTileId }?.let { tile ->
+    alsoOpenTileId?.let { id ->
+        AlsoOpenSheet(
+            tileId = id,
+            items = workspaceItems.orEmpty(),
+            onSave = { related ->
+                surfaceViewModel.setRelated(id, related)
+                alsoOpenTileId = null
+            },
+            onDismiss = { alsoOpenTileId = null },
+        )
+    }
+    val settingsSurface = when {
+        tiles?.any { it.id == settingsTileId } == true -> SurfaceId.HOME
+        shadeItems?.any { it.id == settingsTileId } == true -> SurfaceId.SHADE
+        else -> SurfaceId.WORKSPACE
+    }
+    (tiles?.firstOrNull { it.id == settingsTileId } ?: shadeItems?.firstOrNull { it.id == settingsTileId }?.tileForDrawing()
+        ?: workspaceItems?.firstOrNull { it.id == settingsTileId }?.tileForDrawing())?.let { tile ->
         TileSettingsSheet(
             tile = tile,
             apps = allApps.orEmpty(),
             onSave = { values ->
-                homeViewModel.setTileSettings(tile, values)
+                if (settingsSurface != SurfaceId.HOME) surfaceViewModel.setSettings(settingsSurface, tile.id, values) else homeViewModel.setTileSettings(tile, values)
                 values[io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults.URL]?.takeIf { it.isNotBlank() }?.let { url ->
                     webTabs.peek(tile.id)?.load(url)
                 }
@@ -588,4 +759,10 @@ fun HomeScreen(
             onDismiss = { categoryApp = null },
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

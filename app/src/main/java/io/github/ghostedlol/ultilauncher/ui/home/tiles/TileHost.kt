@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,11 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
+import io.github.ghostedlol.ultilauncher.ui.shade.BrightnessTile
+import io.github.ghostedlol.ultilauncher.ui.shade.ClaudeBarTile
+import io.github.ghostedlol.ultilauncher.ui.shade.LauncherOptionsTile
+import io.github.ghostedlol.ultilauncher.ui.shade.NotificationListTile
+import io.github.ghostedlol.ultilauncher.ui.shade.ToggleTile
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -42,6 +49,11 @@ data class TileEditActions(
     val moveDown: (TileConfig) -> Unit = {},
     val resize: (TileConfig) -> Unit = {},
     val remove: (TileConfig) -> Unit = {},
+    /** Moves the tile to the other surface (Home to Shade and back); null hides the button. */
+    val moveToSurface: ((TileConfig) -> Unit)? = null,
+    val moveToSurfaceLabel: String = "Move to Shade",
+    /** Moves the tile to the Workspace page; null hides the button. */
+    val moveToWorkspace: ((TileConfig) -> Unit)? = null,
 )
 
 /** Draws the right composable for [config]. */
@@ -62,10 +74,16 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Notes -> NotesTile(config, actions, modifier)
         TileType.AppFolder -> AppFolderTile(config, data, actions, modifier)
         TileType.Device -> DeviceTile(config, data, actions, modifier)
+        TileType.Toggle -> ToggleTile(config, data, actions, modifier)
+        TileType.Brightness -> BrightnessTile(data, actions, modifier)
+        TileType.ClaudeBar -> ClaudeBarTile(config, data, actions, modifier)
+        TileType.LauncherOptions -> LauncherOptionsTile(data, actions, modifier)
+        TileType.NotificationList -> NotificationListTile(config, data, actions, modifier)
     }
 }
 
 /** Edit-mode overlay: dims the tile, blocks its controls and shows move/size/settings/remove. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TileEditOverlay(
     config: TileConfig,
@@ -89,11 +107,16 @@ fun TileEditOverlay(
                 "${config.type.label} · ${config.size.label}",
                 style = type.ui(12.sp, Color.White, FontWeight.Medium),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 EditButton(LineIcons.CHEVRON_UP, "Move up", enabled = !isFirst) { edit.moveUp(config) }
                 EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
                 EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
                 if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
+                edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
+                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to Workspace") { move(config) } }
                 EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
             }
         }
