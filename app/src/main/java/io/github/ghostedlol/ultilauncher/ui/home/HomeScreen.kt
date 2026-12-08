@@ -78,6 +78,7 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.browser.BrowserController
 import io.github.ghostedlol.ultilauncher.browser.ui.BrowserViewModel
+import io.github.ghostedlol.ultilauncher.browser.passwords.ui.PasswordsActivity
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsScreen
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsState
@@ -488,6 +489,8 @@ fun HomeScreen(
                         toast("Custom bar is off. Choose Pixel Launcher as your home app.")
                     },
                     browserSettings = { browserViewModel.controller.openSettings() },
+                    passwords = { context.startActivity(PasswordsActivity.passwordsIntent(context)) },
+                    importCookies = { context.startActivity(PasswordsActivity.cookiesIntent(context)) },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },

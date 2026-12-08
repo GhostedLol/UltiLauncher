@@ -77,6 +77,8 @@ data class OptionsCallbacks(
     val safeMode: () -> Unit = {},
     val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
+    val passwords: () -> Unit = {},
+    val importCookies: () -> Unit = {},
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
@@ -128,6 +130,10 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
         Section("Browser")
         Group {
             OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Browser settings", "Ad blocker, pop-ups, desktop site, search engine, clear data", onClick = callbacks.browserSettings)
+            Divider()
+            OptionRow(LineIcons.KEY, LauncherColors.IconGreen, "Passwords", "Saved logins, Chrome import, autofill", onClick = callbacks.passwords)
+            Divider()
+            OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Import cookies", "From a cookie export file", onClick = callbacks.importCookies)
         }
 
         Section("Access")
