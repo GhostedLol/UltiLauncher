@@ -9,6 +9,7 @@ import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
 import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
+import io.github.ghostedlol.ultilauncher.pc.PcLinkState
 
 sealed interface CalendarState {
     data object NeedsPermission : CalendarState
@@ -36,6 +37,7 @@ data class TileData(
     val quotes: Map<String, Quote?> = emptyMap(),
     val weather: WeatherState = WeatherState.NeedsPermission,
     val device: DeviceStatus? = null,
+    val pc: PcLinkState = PcLinkState.NotPaired,
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -71,4 +73,7 @@ data class TileActions(
     val mediaOpen: () -> Unit = {},
     val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
     val openTileSettings: (TileConfig) -> Unit = {},
+    /** PC link tile: push the phone clipboard to the PC; open the file picker to send files. */
+    val pcClipboard: () -> Unit = {},
+    val pcSend: () -> Unit = {},
 )

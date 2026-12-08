@@ -68,6 +68,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Share target: send files and text to the paired Windows PC. -->
+        <activity
+            android:name=".pc.ShareReceiverActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/share_to_pc"
+            android:launchMode="standard"
+            android:taskAffinity=""
+            android:theme="@style/Theme.UltiLauncher.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <!-- Messages, notifications, Gmail and now-playing tiles. Only runs once you grant
              notification access in system settings. Nothing is stored or sent anywhere. -->
         <service

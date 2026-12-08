@@ -8,4 +8,10 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <!-- Share-to-PC card floats over the app you shared from. -->
+    <style name="Theme.UltiLauncher.Translucent" parent="Theme.UltiLauncher">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

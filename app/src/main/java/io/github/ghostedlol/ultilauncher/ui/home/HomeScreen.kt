@@ -54,6 +54,7 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
+import io.github.ghostedlol.ultilauncher.pc.readPhoneClipboard
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
@@ -123,8 +124,9 @@ fun HomeScreen(
 
     LifecycleResumeEffect(Unit) {
         homeViewModel.recheckPermissions()
+        homeViewModel.setPcPolling(true)
         resumes++
-        onPauseOrDispose { }
+        onPauseOrDispose { homeViewModel.setPcPolling(false) }
     }
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
@@ -222,6 +224,7 @@ fun HomeScreen(
     }
 
     val opener = homeViewModel.opener
+    val pcFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { homeViewModel.pcUpload(it) }
     val tileActions = TileActions(
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
@@ -249,6 +252,8 @@ fun HomeScreen(
         mediaOpen = homeViewModel::mediaOpen,
         setTileSetting = homeViewModel::setTileSettingDebounced,
         openTileSettings = { settingsTileId = it.id },
+        pcClipboard = { homeViewModel.pcPushClipboard(readPhoneClipboard(context)) },
+        pcSend = { pcFilePicker.launch(arrayOf("*/*")) },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },

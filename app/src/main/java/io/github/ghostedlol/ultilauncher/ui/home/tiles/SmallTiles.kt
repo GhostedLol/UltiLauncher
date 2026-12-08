@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
+import io.github.ghostedlol.ultilauncher.pc.PcLinkTileView
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
@@ -92,34 +93,14 @@ private fun SmallRow(icon: String, color: Color, text: String, modifier: Modifie
     }
 }
 
-/** PC link tile, unpaired state. Pairing and actions arrive with the Windows companion (phase 6). */
+/** PC link tile; the content lives in the pc package so any tile surface can host it. */
 @Composable
-fun PcLinkTile(config: TileConfig, actions: TileActions, modifier: Modifier = Modifier) {
-    val type = LauncherTheme.type
-    Tile(modifier.clickable(onClickLabel = "Open PC link", role = Role.Button) { actions.expand(config) }) {
-        Column(Modifier.fillMaxSize().padding(14.dp)) {
-            TileHeader("PC link", LineIcons.MONITOR, LauncherColors.Accent)
-            Row(
-                Modifier.padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(LauncherColors.Offline))
-                Text("Not paired", style = type.ui(12.sp, LauncherColors.TextMuted))
-            }
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp).alpha(0.4f).semantics { disabled() },
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                listOf("Clipboard" to LineIcons.CLIPBOARD, "Send" to LineIcons.SEND, "Mirror" to LineIcons.PHONE)
-                    .forEach { (label, icon) ->
-                        Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            LineIcon(icon, LauncherColors.IconLight, size = 20.dp, strokeWidth = 1.7f)
-                            Text(label, style = type.ui(10.sp, LauncherColors.TextMuted))
-                        }
-                    }
-            }
-        }
-    }
+fun PcLinkTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
+    PcLinkTileView(
+        state = data.pc,
+        onOpen = { actions.expand(config) },
+        onClipboard = actions.pcClipboard,
+        onSend = actions.pcSend,
+        modifier = modifier,
+    )
 }

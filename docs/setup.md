@@ -35,7 +35,35 @@ Tagged builds (`v*`) are signed with your own keystore, kept only in GitHub Acti
 
 ## PC companion
 
-Phase 1: runs a local health-check server only (see [README](../README.md#pc-companion)). Pairing, TLS and the tray app arrive in phase 6.
+A small Windows tray app. The phone talks to it over HTTPS on your home network only; there is no cloud relay.
+
+**Install and first run**
+
+1. Download `UltiLauncherCompanion.exe` from the GitHub release (or the Actions artifact), put it anywhere and run it. Or from source: `cd companion && pip install -e . && python -m ultilauncher_companion`.
+2. On first run it creates a self-signed certificate and key in `%APPDATA%\UltiLauncherCompanion` and starts serving on port 8765. A tray icon appears (use `--headless` to run the server without it).
+3. Windows Defender Firewall asks whether to allow it. Tick **Private networks only** and untick Public. If you missed the prompt: Windows Security, Firewall, Allow an app, UltiLauncherCompanion, Private only.
+
+**Pair the phone**
+
+1. Tray icon, **Pair phone**: a window shows a QR code, valid for 5 minutes and usable once.
+2. On the phone: PC link tile, open it, **Pair PC**, scan the code (Google Code Scanner; needs Google Play services, no camera permission).
+3. The code carries the PC's address, a one-time key and the certificate's SHA-256 fingerprint. The phone pins that fingerprint, so only your PC is trusted. The PC stores only a hash of the token it issues.
+4. Revoke a phone from the tray: **Paired devices**, **Revoke ...**. On the phone, **Unpair** at the bottom of the PC link view.
+
+**Start with Windows**: tray icon, tick **Start with Windows** (writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, no admin needed).
+
+**Files**: phone to PC lands in `Downloads\UltiLauncher`. PC to phone: tray, **Send file to phone**, then open the PC link view on the phone and tap **Save** (goes to `Download/UltiLauncher`). Share from any Android app with Share, **Send to PC**.
+
+**Power**: lock, sleep, restart and shut down each ask for confirmation on the phone. Sleep uses `SetSuspendState`; if hibernation is enabled Windows may hibernate instead.
+
+**Wake-on-LAN** (the PC must be asleep or off, wired Ethernet works best)
+
+1. BIOS/UEFI: enable "Wake on LAN" / "Power on by PCI-E" (names vary).
+2. Windows Device Manager, your network adapter, Power Management: allow this device to wake the computer, and "Only allow a magic packet".
+3. Same adapter, Advanced: enable "Wake on Magic Packet". Disable Fast Startup (Power Options) if it fails after a shutdown.
+4. On the phone, **Wake PC** sends a magic packet to the broadcast address and the subnet broadcast. Wi-Fi adapters rarely support wake from full shutdown.
+
+**Limits**: same LAN only (no relay, no port forwarding; do not expose port 8765 to the internet). Status polling happens only while the home screen is open. Mirror, Control PC, Media and Open on PC are not built yet (phase 7).
 
 ## Build types
 
