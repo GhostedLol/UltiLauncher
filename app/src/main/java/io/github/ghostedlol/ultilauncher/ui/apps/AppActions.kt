@@ -28,6 +28,8 @@ data class AppActions(
     val removeFavourite: (AppEntry) -> Unit = {},
     val openInfo: (AppEntry) -> Unit = {},
     val uninstall: (AppEntry) -> Unit = {},
+    /** Opens the category picker; null hides "Move to category…". */
+    val moveToCategory: ((AppEntry) -> Unit)? = null,
 )
 
 /** Tap launches; long-press opens a small menu. */
@@ -61,6 +63,7 @@ fun AppPressable(
             val items = buildList {
                 if (isFavourite) add("Remove from favourites" to actions.removeFavourite)
                 else add("Add to favourites" to actions.addFavourite)
+                actions.moveToCategory?.let { add("Move to category…" to it) }
                 add("App info" to actions.openInfo)
                 add("Uninstall" to actions.uninstall)
             }

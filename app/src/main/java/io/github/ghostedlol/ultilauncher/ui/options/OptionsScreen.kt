@@ -1,0 +1,207 @@
+package io.github.ghostedlol.ultilauncher.ui.options
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.ui.components.IconChip
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
+import io.github.ghostedlol.ultilauncher.ui.theme.serif
+import io.github.ghostedlol.ultilauncher.ui.theme.ui
+
+data class OptionsState(
+    val theme: LauncherThemeChoice = LauncherThemeChoice.Default,
+    val notificationAccess: Boolean = false,
+    val calendarAccess: Boolean = false,
+    val locationAccess: Boolean = false,
+    val version: String = "",
+)
+
+data class OptionsCallbacks(
+    val close: () -> Unit = {},
+    val setTheme: (LauncherThemeChoice) -> Unit = {},
+    val editTiles: () -> Unit = {},
+    val addTile: () -> Unit = {},
+    val resetTiles: () -> Unit = {},
+    val notificationAccess: () -> Unit = {},
+    val calendarAccess: () -> Unit = {},
+    val locationAccess: () -> Unit = {},
+    val defaultHome: () -> Unit = {},
+    val appInfo: () -> Unit = {},
+)
+
+/** Launcher options: theme, home tiles, access and system settings. */
+@Composable
+fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Modifier = Modifier) {
+    val type = LauncherTheme.type
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(LauncherColors.Background)
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets(top = 8.dp)))
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Launcher options", style = type.serif(26.sp), modifier = Modifier.weight(1f).semantics { heading() })
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
+                    .clickable(onClickLabel = "Close options", role = Role.Button, onClick = callbacks.close),
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(LineIcons.CLOSE, LauncherColors.IconLight, size = 18.dp, contentDescription = "Close")
+            }
+        }
+
+        Section("Theme")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LauncherThemeChoice.entries.forEach { choice ->
+                ThemeSwatch(choice, selected = choice == state.theme, Modifier.weight(1f)) { callbacks.setTheme(choice) }
+            }
+        }
+
+        Section("Home")
+        Group {
+            OptionRow(LineIcons.PENCIL, LauncherColors.IconOrange, "Edit tiles", "Move, resize, remove · or long-press any tile", onClick = callbacks.editTiles)
+            Divider()
+            OptionRow(LineIcons.PLUS, LauncherColors.IconGreen, "Add a tile", "Messages, video, stocks, web tab, weather…", onClick = callbacks.addTile)
+            Divider()
+            OptionRow(LineIcons.REFRESH, LauncherColors.IconRed, "Reset home layout", "Back to the default tiles", onClick = callbacks.resetTiles)
+        }
+
+        Section("Access")
+        Group {
+            OptionRow(
+                LineIcons.BELL, LauncherColors.IconYellow, "Notification access",
+                "Messages, notifications, Gmail and now playing",
+                status = state.notificationAccess, onClick = callbacks.notificationAccess,
+            )
+            Divider()
+            OptionRow(LineIcons.CALENDAR, LauncherColors.IconBlue, "Calendar", "Events on the Google tile", status = state.calendarAccess, onClick = callbacks.calendarAccess)
+            Divider()
+            OptionRow(LineIcons.MAP, LauncherColors.IconTeal, "Approximate location", "Local weather", status = state.locationAccess, onClick = callbacks.locationAccess)
+        }
+        Text(
+            "If Android says notification access is restricted: App info → ⋮ → Allow restricted settings, then try again.",
+            style = type.ui(12.sp, LauncherColors.Placeholder),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        )
+
+        Section("System")
+        Group {
+            OptionRow(LineIcons.HOME, LauncherColors.IconPurple, "Default home app", "Choose UltiLauncher as your home screen", onClick = callbacks.defaultHome)
+            Divider()
+            OptionRow(LineIcons.SETTINGS, LauncherColors.IconLightStatic, "App info", "Permissions, storage, restricted settings", onClick = callbacks.appInfo)
+        }
+        if (state.version.isNotEmpty()) {
+            Text("UltiLauncher ${state.version}", style = type.ui(12.sp, LauncherColors.Placeholder), modifier = Modifier.padding(top = 20.dp, start = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun Section(text: String) {
+    Text(
+        text,
+        style = LauncherTheme.type.ui(13.sp, LauncherColors.Placeholder),
+        modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun Group(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(LauncherShapes.Tile).background(LauncherColors.Tile)) { content() }
+}
+
+@Composable
+private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thickness = 1.dp, color = LauncherColors.Divider)
+
+@Composable
+private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, onClick: () -> Unit) {
+    val type = LauncherTheme.type
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconChip(icon, color, size = 34.dp, iconSize = 17.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = type.ui(15.sp, weight = FontWeight.Medium))
+            Text(subtitle, style = type.ui(12.sp, LauncherColors.TextMuted))
+        }
+        when (status) {
+            true -> Text("On", style = type.ui(12.sp, LauncherColors.Online, FontWeight.Medium))
+            false -> Text("Allow", style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))
+            null -> LineIcon(LineIcons.CHEVRON_RIGHT, LauncherColors.Placeholder, size = 14.dp)
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatch(choice: LauncherThemeChoice, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = choice.palette
+    Column(
+        modifier
+            .semantics { this.selected = selected }
+            .clickable(onClickLabel = "Use ${choice.label} theme", role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.background)
+                .border(if (selected) 2.dp else 1.dp, if (selected) p.accent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.width(20.dp).height(12.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
+            Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(p.tile))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(p.tile))
+                Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(p.tile))
+            }
+        }
+        Text(choice.label, style = LauncherTheme.type.ui(12.sp, if (selected) LauncherColors.Text else LauncherColors.TextMuted))
+    }
+}

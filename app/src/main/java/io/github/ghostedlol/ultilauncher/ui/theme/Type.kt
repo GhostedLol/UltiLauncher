@@ -1,13 +1,13 @@
 package io.github.ghostedlol.ultilauncher.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /** Launcher-specific text styles, sized from the mockups (1 CSS px = 1 sp). */
@@ -15,25 +15,21 @@ import androidx.compose.ui.unit.sp
 data class LauncherTypography(
     val sansFamily: FontFamily,
     val serifFamily: FontFamily,
+    val palette: LauncherPalette,
     val dayNumber: TextStyle,
     val dateLabel: TextStyle,
     val clock: TextStyle,
     val search: TextStyle,
-    val tab: TextStyle,
-    val body: TextStyle,
-    val caption: TextStyle,
 )
 
-fun launcherTypography(sans: FontFamily, serif: FontFamily) = LauncherTypography(
+fun launcherTypography(sans: FontFamily, serif: FontFamily, palette: LauncherPalette) = LauncherTypography(
     sansFamily = sans,
     serifFamily = serif,
-    dayNumber = TextStyle(fontFamily = serif, fontSize = 60.sp, lineHeight = 60.sp, color = LauncherColors.Accent),
-    dateLabel = TextStyle(fontFamily = serif, fontSize = 20.sp, lineHeight = 24.sp, color = LauncherColors.Text),
-    clock = TextStyle(fontFamily = sans, fontSize = 15.sp, color = LauncherColors.TextMuted),
-    search = TextStyle(fontFamily = sans, fontSize = 15.sp, color = LauncherColors.Placeholder),
-    tab = TextStyle(fontFamily = sans, fontSize = 14.sp, color = LauncherColors.Text),
-    body = TextStyle(fontFamily = sans, fontSize = 14.sp, color = LauncherColors.Text),
-    caption = TextStyle(fontFamily = sans, fontSize = 12.sp, color = LauncherColors.Placeholder),
+    palette = palette,
+    dayNumber = TextStyle(fontFamily = serif, fontSize = 60.sp, lineHeight = 60.sp, color = palette.accent),
+    dateLabel = TextStyle(fontFamily = serif, fontSize = 20.sp, lineHeight = 24.sp, color = palette.text),
+    clock = TextStyle(fontFamily = sans, fontSize = 15.sp, color = palette.textMuted),
+    search = TextStyle(fontFamily = sans, fontSize = 15.sp, color = palette.placeholder),
 )
 
 fun materialTypography(sans: FontFamily, serif: FontFamily): Typography {
@@ -58,16 +54,19 @@ fun materialTypography(sans: FontFamily, serif: FontFamily): Typography {
 }
 
 val LocalLauncherTypography = staticCompositionLocalOf {
-    launcherTypography(FontFamily.SansSerif, FontFamily.Serif)
+    launcherTypography(FontFamily.SansSerif, FontFamily.Serif, LauncherThemeChoice.Default.palette)
 }
 
-/** Inter at [size]sp: the mockups' default UI text. */
+/** Inter at [size]sp: the mockups' default UI text. Colour defaults to the theme's text colour. */
 fun LauncherTypography.ui(
     size: TextUnit,
-    color: Color = LauncherColors.Text,
+    color: Color = palette.text,
     weight: FontWeight = FontWeight.Normal,
 ) = TextStyle(fontFamily = sansFamily, fontSize = size, color = color, fontWeight = weight)
 
 /** Source Serif 4 at [size]sp. */
-fun LauncherTypography.serif(size: TextUnit, color: Color = LauncherColors.Text, lineHeight: TextUnit = TextUnit.Unspecified) =
-    TextStyle(fontFamily = serifFamily, fontSize = size, color = color, lineHeight = lineHeight)
+fun LauncherTypography.serif(
+    size: TextUnit,
+    color: Color = palette.text,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) = TextStyle(fontFamily = serifFamily, fontSize = size, color = color, lineHeight = lineHeight)

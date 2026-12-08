@@ -1,7 +1,5 @@
 package io.github.ghostedlol.ultilauncher.data.apps
 
-import android.content.pm.ApplicationInfo
-
 /** One launchable activity, in one user profile. */
 data class AppEntry(
     val packageName: String,
@@ -9,38 +7,38 @@ data class AppEntry(
     val label: String,
     val userSerial: Long,
     val category: AppCategory,
+    /** Category the app declares in its manifest (ApplicationInfo.category). */
+    val declaredCategory: Int = -1,
 ) {
-    /** Stable id used for favourites and icon caching. */
+    /** Stable id used for favourites, category overrides and icon caching. */
     val key: String get() = "$packageName/$className#$userSerial"
 }
 
-/** Groups for the app drawer, from the category each app declares in its manifest. */
+/** Drawer groups, in display order. */
 enum class AppCategory(val label: String) {
-    Productivity("Productivity"),
+    Communication("Communication"),
     Social("Social"),
+    Google("Google"),
+    Microsoft("Microsoft"),
+    Design("Design & 3D"),
+    Money("Money"),
+    Productivity("Productivity"),
     Video("Video"),
-    Audio("Music & audio"),
-    Images("Photos"),
+    Music("Music & audio"),
+    Photos("Photos & camera"),
     Games("Games"),
-    News("News"),
-    Maps("Maps & travel"),
-    Accessibility("Accessibility"),
+    Shopping("Shopping"),
+    Food("Food"),
+    Travel("Travel & maps"),
+    Health("Health & fitness"),
+    News("News & reading"),
+    Education("Learning"),
+    Tools("Tools"),
     Other("Other"),
     ;
 
     companion object {
-        fun from(code: Int): AppCategory = when (code) {
-            ApplicationInfo.CATEGORY_PRODUCTIVITY -> Productivity
-            ApplicationInfo.CATEGORY_SOCIAL -> Social
-            ApplicationInfo.CATEGORY_VIDEO -> Video
-            ApplicationInfo.CATEGORY_AUDIO -> Audio
-            ApplicationInfo.CATEGORY_IMAGE -> Images
-            ApplicationInfo.CATEGORY_GAME -> Games
-            ApplicationInfo.CATEGORY_NEWS -> News
-            ApplicationInfo.CATEGORY_MAPS -> Maps
-            ApplicationInfo.CATEGORY_ACCESSIBILITY -> Accessibility
-            else -> Other
-        }
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name }
     }
 }
 

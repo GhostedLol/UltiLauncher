@@ -1,45 +1,85 @@
 package io.github.ghostedlol.ultilauncher.ui.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.apps.AppRepository
 import io.github.ghostedlol.ultilauncher.data.apps.groupByCategory
+import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
+import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
+import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
+import io.github.ghostedlol.ultilauncher.data.media.MediaRepository
+import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
+import io.github.ghostedlol.ultilauncher.data.stocks.Quote
+import io.github.ghostedlol.ultilauncher.data.stocks.StocksRepository
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.data.weather.WeatherRepository
+import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
+import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
+import io.github.ghostedlol.ultilauncher.notifications.NotificationStore
 import io.github.ghostedlol.ultilauncher.system.Opener
 import io.github.ghostedlol.ultilauncher.time.TimeTicks
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.CalendarState
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.WeatherState
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.symbols
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     timeTicks: TimeTicks,
     private val appRepository: AppRepository,
     private val favouritesRepository: FavouritesRepository,
+    private val settings: SettingsRepository,
+    private val calendarRepository: CalendarRepository,
+    private val stocksRepository: StocksRepository,
+    private val weatherRepository: WeatherRepository,
+    private val mediaRepository: MediaRepository,
+    deviceRepository: DeviceRepository,
     val opener: Opener,
 ) : ViewModel() {
+
+    private val whileShown = SharingStarted.WhileSubscribed(5_000)
 
     /** Null until the first reading arrives (immediately on subscribe). */
     val header: StateFlow<HeaderState?> = timeTicks.readings()
         .map { HeaderState.from(it.now, it.is24Hour, Locale.getDefault()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileShown, null)
 
     /** Null while apps load. */
     val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = appRepository.apps
         .map { apps -> apps?.let(::groupByCategory) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileShown, null)
 
     val allApps: StateFlow<List<AppEntry>?> = appRepository.apps
 
@@ -49,7 +89,95 @@ class HomeViewModel @Inject constructor(
         favouritesRepository.keys,
     ) { apps, keys ->
         keys?.mapNotNull { key -> apps.firstOrNull { it.key == key } }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, whileShown, null)
+
+    val theme: StateFlow<LauncherThemeChoice> = settings.theme
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherThemeChoice.Default)
+
+    /** Null while the layout loads. */
+    val tiles: StateFlow<List<TileConfig>?> = settings.tiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Bumped on resume and after a permission prompt, so permission-gated data re-checks. */
+    private val permissionChecks = MutableStateFlow(0)
+
+    private val calendar: Flow<CalendarState> = permissionChecks.flatMapLatest {
+        if (!calendarRepository.hasPermission()) flowOf(CalendarState.NeedsPermission)
+        else calendarRepository.upcoming().map<List<CalendarEvent>, CalendarState> { CalendarState.Ready(it) }.onStart { emit(CalendarState.Loading) }
+    }.distinctUntilChanged()
+
+    private val weatherRefresh = MutableStateFlow(0)
+
+    private val weather: Flow<WeatherState> = combine(
+        tiles.map { list -> list.orEmpty().any { it.type == TileType.Weather } }.distinctUntilChanged(),
+        permissionChecks,
+        weatherRefresh,
+    ) { wanted, _, _ -> wanted }.flatMapLatest { wanted ->
+        when {
+            !wanted -> flowOf(WeatherState.Unavailable)
+            !weatherRepository.hasPermission() -> flowOf(WeatherState.NeedsPermission)
+            else -> flow {
+                emit(WeatherState.Loading)
+                while (true) {
+                    emit(weatherRepository.current()?.let { WeatherState.Ready(it) } ?: WeatherState.Unavailable)
+                    delay(WEATHER_REFRESH_MS)
+                }
+            }
+        }
+    }
+
+    private val quotes: Flow<Map<String, Quote?>> = tiles
+        .map { list -> list.orEmpty().filter { it.type == TileType.Stocks }.flatMap { it.symbols() }.distinct() }
+        .distinctUntilChanged()
+        .flatMapLatest { symbols ->
+            if (symbols.isEmpty()) flowOf(emptyMap())
+            else flow {
+                emit(emptyMap())
+                while (true) {
+                    emit(symbols.zip(stocksRepository.quotes(symbols)).toMap())
+                    delay(STOCKS_REFRESH_MS)
+                }
+            }
+        }
+
+    private val notificationAccess: Flow<Boolean> = combine(NotificationStore.connected, permissionChecks) { connected, _ ->
+        connected || LauncherNotificationListener.hasAccess(context)
+    }.distinctUntilChanged()
+
+    private data class Live(
+        val apps: List<AppEntry>,
+        val access: Boolean,
+        val notifications: List<NotificationItem>,
+        val nowPlaying: io.github.ghostedlol.ultilauncher.data.media.NowPlaying?,
+        val calendar: CalendarState,
+    )
+
+    private val live = combine(
+        appRepository.apps.map { it.orEmpty() },
+        notificationAccess,
+        NotificationStore.items,
+        mediaRepository.nowPlaying.onStart { emit(null) },
+        calendar,
+    ) { apps, access, notifications, playing, cal -> Live(apps, access, notifications, playing, cal) }
+
+    val tileData: StateFlow<TileData> = combine(
+        live,
+        quotes,
+        weather,
+        deviceRepository.status.map { it as io.github.ghostedlol.ultilauncher.data.device.DeviceStatus? }.onStart { emit(null) },
+        header,
+    ) { l, q, w, device, h ->
+        TileData(
+            partOfDay = h?.partOfDay ?: "evening",
+            apps = l.apps,
+            notificationAccess = l.access,
+            notifications = l.notifications,
+            nowPlaying = l.nowPlaying,
+            calendar = l.calendar,
+            quotes = q,
+            weather = w,
+            device = device,
+        )
+    }.stateIn(viewModelScope, whileShown, TileData())
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -77,6 +205,20 @@ class HomeViewModel @Inject constructor(
         _homePresses.tryEmit(Unit)
     }
 
+    fun recheckPermissions() {
+        permissionChecks.value++
+    }
+
+    fun refreshWeather() {
+        weatherRefresh.value++
+    }
+
+    fun message(text: String) {
+        _messages.tryEmit(text)
+    }
+
+    // Apps
+
     fun launch(entry: AppEntry) = appRepository.launch(entry)
 
     fun openAppInfo(entry: AppEntry) = appRepository.openAppInfo(entry)
@@ -94,5 +236,85 @@ class HomeViewModel @Inject constructor(
 
     fun removeFavourite(entry: AppEntry) {
         viewModelScope.launch { favouritesRepository.remove(entry.key) }
+    }
+
+    fun setCategory(entry: AppEntry, category: AppCategory?) {
+        viewModelScope.launch { settings.setCategory(entry.key, category) }
+    }
+
+    // Theme and tiles
+
+    fun setTheme(theme: LauncherThemeChoice) {
+        viewModelScope.launch { settings.setTheme(theme) }
+    }
+
+    fun addTile(type: TileType) {
+        viewModelScope.launch { settings.updateTiles { it + TileConfig.new(type) } }
+        _messages.tryEmit("Added ${type.label} at the bottom")
+    }
+
+    fun removeTile(tile: TileConfig) {
+        viewModelScope.launch { settings.updateTiles { list -> list.filterNot { it.id == tile.id } } }
+    }
+
+    fun moveTile(tile: TileConfig, by: Int) {
+        viewModelScope.launch {
+            settings.updateTiles { list ->
+                val from = list.indexOfFirst { it.id == tile.id }
+                val to = (from + by).coerceIn(0, list.lastIndex)
+                if (from < 0 || from == to) list
+                else list.toMutableList().apply { add(to, removeAt(from)) }
+            }
+        }
+    }
+
+    fun cycleSize(tile: TileConfig) {
+        viewModelScope.launch {
+            settings.updateTiles { list ->
+                list.map {
+                    if (it.id != tile.id) it
+                    else {
+                        val sizes = it.type.sizes
+                        it.copy(size = sizes[(sizes.indexOf(it.size) + 1) % sizes.size])
+                    }
+                }
+            }
+        }
+    }
+
+    fun setTileSettings(tile: TileConfig, values: Map<String, String>) {
+        viewModelScope.launch {
+            settings.updateTiles { list -> list.map { if (it.id == tile.id) it.copy(settings = it.settings + values) else it } }
+        }
+    }
+
+    private var pendingSetting: Job? = null
+
+    /** For typing (notes): saves after a short pause. */
+    fun setTileSettingDebounced(tile: TileConfig, key: String, value: String) {
+        pendingSetting?.cancel()
+        pendingSetting = viewModelScope.launch {
+            delay(400)
+            setTileSettings(tile, mapOf(key to value))
+        }
+    }
+
+    fun resetTiles() {
+        viewModelScope.launch { settings.resetTiles() }
+    }
+
+    // Media
+
+    fun mediaPlayPause() = mediaRepository.playPause()
+    fun mediaNext() { mediaRepository.next() }
+    fun mediaPrevious() { mediaRepository.previous() }
+    fun mediaOpen() = mediaRepository.open()
+
+    fun calendarViewIntent(event: CalendarEvent) = calendarRepository.viewIntent(event)
+    fun calendarNewIntent() = calendarRepository.newEventIntent()
+
+    private companion object {
+        const val WEATHER_REFRESH_MS = 30 * 60_000L
+        const val STOCKS_REFRESH_MS = 5 * 60_000L
     }
 }

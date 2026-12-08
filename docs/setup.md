@@ -36,3 +36,29 @@ Tagged builds (`v*`) are signed with your own keystore, kept only in GitHub Acti
 ## PC companion
 
 Phase 1: runs a local health-check server only (see [README](../README.md#pc-companion)). Pairing, TLS and the tray app arrive in phase 6.
+
+## Build types
+
+| Build | App name | Speed | Use |
+|---|---|---|---|
+| `preview` | UltiLauncher Preview | Release speed (R8, not debuggable) | Day-to-day testing |
+| `debug` | UltiLauncher Debug | Slow (debuggable Compose) | Debugging only |
+| `release` | UltiLauncher | Release | Tagged `v*` builds |
+
+Without the release secrets, CI signs preview and debug builds with a cached debug key. If Android says "App not installed" when updating, uninstall the old copy first. Adding the four release secrets above makes every preview build install over the last one.
+
+## Permissions and access
+
+Asked only when a tile needs them:
+
+| What | Why | Where |
+|---|---|---|
+| Notification access | Messages, Notifications, Gmail row, Now playing | Tile's "Allow" or Launcher options → Access |
+| Calendar | Events on the Google tile | Tap the calendar row |
+| Approximate location | Weather tile | Tap the weather tile |
+
+If Android blocks notification access as a "restricted setting" (sideloaded apps): Settings → Apps → UltiLauncher → ⋮ → Allow restricted settings, then try again.
+
+## Mini Claude
+
+The Claude tile opens claude.ai inside the launcher and uses your Claude login. Sign in with email: Google blocks "Continue with Google" inside embedded browsers. In-app API chat is phase 5.

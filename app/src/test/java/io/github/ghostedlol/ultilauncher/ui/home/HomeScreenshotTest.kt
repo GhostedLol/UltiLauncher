@@ -7,6 +7,14 @@ import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.apps.groupByCategory
 import io.github.ghostedlol.ultilauncher.data.search.SearchResults
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
+import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
+import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
+import io.github.ghostedlol.ultilauncher.ui.options.OptionsScreen
+import io.github.ghostedlol.ultilauncher.ui.options.OptionsState
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
 import io.github.ghostedlol.ultilauncher.ui.search.SearchCallbacks
@@ -34,17 +42,51 @@ class HomeScreenshotTest {
     private val header = HeaderState(day = "8", weekday = "Tuesday", month = "December", time = "18:09", partOfDay = "evening")
 
     private val sampleApps = listOf(
-        "Calendar" to AppCategory.Productivity, "Docs" to AppCategory.Productivity, "Gmail" to AppCategory.Productivity,
-        "Messages" to AppCategory.Social, "YouTube" to AppCategory.Video, "Spotify" to AppCategory.Audio,
-        "Photos" to AppCategory.Images, "Camera" to AppCategory.Other, "Phone" to AppCategory.Other,
+        "Calendar" to AppCategory.Google, "Docs" to AppCategory.Google, "Gmail" to AppCategory.Communication,
+        "Messages" to AppCategory.Communication, "YouTube" to AppCategory.Video, "Spotify" to AppCategory.Music,
+        "Photos" to AppCategory.Photos, "Bambu Handy" to AppCategory.Design, "Onshape" to AppCategory.Design,
+        "Bank" to AppCategory.Money, "Camera" to AppCategory.Photos, "Phone" to AppCategory.Tools,
     ).map { (label, category) -> AppEntry("test.$label", "test.$label.Main", label, 0, category) }
+
+    /** First-run state: no permissions granted yet, so tiles show their honest prompts. */
+    private val data = TileData(partOfDay = "evening", apps = sampleApps)
 
     @Test
     fun home() {
         compose.setContent {
-            UltiLauncherTheme { HomeContent(header, sampleApps.take(3), HomeCallbacks()) }
+            UltiLauncherTheme { HomeContent(header, sampleApps.take(3), TileDefaults.layout, data, HomeCallbacks()) }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/home.png")
+    }
+
+    @Test
+    fun homeEditing() {
+        compose.setContent {
+            UltiLauncherTheme(theme = LauncherThemeChoice.Midnight) {
+                HomeContent(header, sampleApps.take(3), TileDefaults.layout, data, HomeCallbacks(), editing = true)
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/home-editing.png")
+    }
+
+    @Test
+    fun moreTiles() {
+        val tiles = listOf(TileType.Stocks, TileType.Weather, TileType.Notes, TileType.Device, TileType.AppFolder, TileType.Web)
+            .map { TileConfig.new(it).copy(id = it.name) }
+        compose.setContent {
+            UltiLauncherTheme {
+                HomeContent(header, sampleApps.take(3), tiles, data, HomeCallbacks())
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/home-more-tiles.png")
+    }
+
+    @Test
+    fun options() {
+        compose.setContent {
+            UltiLauncherTheme { OptionsScreen(OptionsState(version = "0.3.0"), OptionsCallbacks()) }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/options.png")
     }
 
     @Test

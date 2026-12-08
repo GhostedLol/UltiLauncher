@@ -24,27 +24,45 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.components.Tile
+import io.github.ghostedlol.ultilauncher.ui.components.TileHeader
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
-/** Microsoft tile (184×128). Rows open the apps; unread count and meetings arrive in phase 8. */
+/** Microsoft tile. Rows open the apps; unread counts and meetings need Microsoft sign-in (phase 8). */
 @Composable
-fun MicrosoftTile(onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
+fun MicrosoftTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
+    val outlook = data.notifications.count { it.packageName == Packages.OUTLOOK }
+    val teams = data.notifications.count { it.packageName == Packages.TEAMS }
     Tile(modifier) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Microsoft", style = type.ui(13.sp, weight = FontWeight.SemiBold), modifier = Modifier.height(18.dp))
-            SmallRow(LineIcons.MAIL, LauncherColors.IconBlue, "Outlook") { onOpenApp(Packages.OUTLOOK) }
-            SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, "Teams") { onOpenApp(Packages.TEAMS) }
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TileHeader("Microsoft", LineIcons.GRID, LauncherColors.IconBlue)
+            val wide = config.size == TileSize.Wide
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SmallRow(LineIcons.MAIL, LauncherColors.IconBlue, if (outlook > 0) "Outlook · $outlook" else "Outlook", Modifier.weight(1f)) {
+                    actions.openApp(Packages.OUTLOOK)
+                }
+                if (wide) {
+                    SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, if (teams > 0) "Teams · $teams" else "Teams", Modifier.weight(1f)) {
+                        actions.openApp(Packages.TEAMS)
+                    }
+                }
+            }
+            if (!wide) {
+                SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, if (teams > 0) "Teams · $teams" else "Teams") {
+                    actions.openApp(Packages.TEAMS)
+                }
+            }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 listOf("Word" to Packages.WORD, "Excel" to Packages.EXCEL, "OneDrive" to Packages.ONEDRIVE)
@@ -53,7 +71,7 @@ fun MicrosoftTile(onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
                         Text(
                             label,
                             style = type.ui(12.sp, LauncherColors.TextMuted),
-                            modifier = Modifier.clickable(onClickLabel = "Open $label", role = Role.Button) { onOpenApp(pkg) },
+                            modifier = Modifier.clickable(onClickLabel = "Open $label", role = Role.Button) { actions.openApp(pkg) },
                         )
                     }
             }
@@ -62,10 +80,10 @@ fun MicrosoftTile(onOpenApp: (String) -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SmallRow(icon: String, color: Color, text: String, onClick: () -> Unit) {
+private fun SmallRow(icon: String, color: Color, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().height(20.dp).clickable(role = Role.Button, onClick = onClick),
+        modifier.fillMaxWidth().height(20.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -74,16 +92,13 @@ private fun SmallRow(icon: String, color: Color, text: String, onClick: () -> Un
     }
 }
 
-/** PC link tile (184×128), unpaired state. Pairing and actions arrive in phase 6. */
+/** PC link tile, unpaired state. Pairing and actions arrive with the Windows companion (phase 6). */
 @Composable
-fun PcLinkTile(modifier: Modifier = Modifier) {
+fun PcLinkTile(config: TileConfig, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    Tile(modifier) {
+    Tile(modifier.clickable(onClickLabel = "Open PC link", role = Role.Button) { actions.expand(config) }) {
         Column(Modifier.fillMaxSize().padding(14.dp)) {
-            Row(Modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LineIcon(LineIcons.MONITOR, LauncherColors.Accent, size = 16.dp)
-                Text("PC link", style = type.ui(13.sp, weight = FontWeight.SemiBold))
-            }
+            TileHeader("PC link", LineIcons.MONITOR, LauncherColors.Accent)
             Row(
                 Modifier.padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

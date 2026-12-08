@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -31,13 +33,14 @@ import javax.inject.Singleton
 class AppRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val iconLoader: AppIconLoader,
+    settings: SettingsRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
 
-    /** Null while the first load runs. */
-    val apps: StateFlow<List<AppEntry>?> = callbackFlow {
+    /** Installed apps as the system reports them, before user category overrides. */
+    private val installed = callbackFlow {
         val callback = object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) { trySend(Unit) }
             override fun onPackageAdded(packageName: String, user: UserHandle) { trySend(Unit) }
@@ -59,7 +62,11 @@ class AppRepository @Inject constructor(
             load()
         }
         .flowOn(Dispatchers.IO)
-        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Null while the first load runs. Categories include the user's overrides. */
+    val apps: StateFlow<List<AppEntry>?> = combine(installed, settings.categoryOverrides) { apps, overrides ->
+        if (overrides.isEmpty()) apps else apps.map { app -> overrides[app.key]?.let { app.copy(category = it) } ?: app }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private fun load(): List<AppEntry> {
         val collator = Collator.getInstance()
@@ -68,12 +75,16 @@ class AppRepository @Inject constructor(
             launcherApps.getActivityList(null, user)
                 .filter { it.componentName.packageName != context.packageName }
                 .map { info ->
+                    val pkg = info.componentName.packageName
+                    val label = info.label.toString()
+                    val declared = info.applicationInfo.category
                     AppEntry(
-                        packageName = info.componentName.packageName,
+                        packageName = pkg,
                         className = info.componentName.className,
-                        label = info.label.toString(),
+                        label = label,
                         userSerial = serial,
-                        category = AppCategory.from(info.applicationInfo.category),
+                        category = AppClassifier.classify(pkg, label, declared),
+                        declaredCategory = declared,
                     )
                 }
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }

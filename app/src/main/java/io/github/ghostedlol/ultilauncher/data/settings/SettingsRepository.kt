@@ -1,0 +1,69 @@
+package io.github.ghostedlol.ultilauncher.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
+import io.github.ghostedlol.ultilauncher.data.tiles.TileCodec
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Launcher options: theme, home tiles and app-category overrides. */
+@Singleton
+class SettingsRepository @Inject constructor(private val dataStore: DataStore<Preferences>) {
+
+    val theme: Flow<LauncherThemeChoice> = dataStore.data
+        .map { LauncherThemeChoice.fromName(it[THEME]) }
+        .distinctUntilChanged()
+
+    val tiles: Flow<List<TileConfig>> = dataStore.data
+        .map { prefs -> prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout }
+        .distinctUntilChanged()
+
+    /** App key → category chosen by the user. */
+    val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
+        .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
+        .distinctUntilChanged()
+
+    suspend fun setTheme(theme: LauncherThemeChoice) {
+        dataStore.edit { it[THEME] = theme.name }
+    }
+
+    suspend fun updateTiles(transform: (List<TileConfig>) -> List<TileConfig>) {
+        dataStore.edit { prefs ->
+            val current = prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout
+            prefs[TILES] = TileCodec.encode(transform(current))
+        }
+    }
+
+    suspend fun resetTiles() {
+        dataStore.edit { it.remove(TILES) }
+    }
+
+    suspend fun setCategory(appKey: String, category: AppCategory?) {
+        dataStore.edit { prefs ->
+            val map = prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty().toMutableMap()
+            if (category == null) map.remove(appKey) else map[appKey] = category
+            prefs[CATEGORY_OVERRIDES] = JSONObject(map.mapValues { it.value.name }).toString()
+        }
+    }
+
+    private fun decodeOverrides(json: String): Map<String, AppCategory> = runCatching {
+        val obj = JSONObject(json)
+        obj.keys().asSequence().mapNotNull { key -> AppCategory.fromName(obj.optString(key))?.let { key to it } }.toMap()
+    }.getOrDefault(emptyMap())
+
+    private companion object {
+        val THEME = stringPreferencesKey("theme")
+        val TILES = stringPreferencesKey("home_tiles")
+        val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
+    }
+}

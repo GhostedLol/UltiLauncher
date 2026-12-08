@@ -50,6 +50,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
+        // Release speed for everyday testing: R8-optimised and not debuggable (debug builds
+        // run Compose far slower). Installs next to the debug app; signed with the release
+        // key when CI has it, otherwise the debug key.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+        }
     }
 
     compileOptions {

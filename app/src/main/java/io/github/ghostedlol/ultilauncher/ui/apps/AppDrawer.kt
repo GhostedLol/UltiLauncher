@@ -1,6 +1,16 @@
 package io.github.ghostedlol.ultilauncher.ui.apps
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import io.github.ghostedlol.ultilauncher.ui.components.IconChip
+import io.github.ghostedlol.ultilauncher.ui.components.Tile
+import io.github.ghostedlol.ultilauncher.ui.home.edit.look
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +27,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,22 +61,23 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.serif
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
-/** Page 2: every app, grouped by category, with a filter field. [groups] is null while loading. */
+/** Page 2: every app in category cards, with a filter field. [groups] is null while loading. */
 @Composable
 fun AppDrawer(
     groups: List<Pair<AppCategory, List<AppEntry>>>?,
     favouriteKeys: Set<String>,
     actions: AppActions,
     modifier: Modifier = Modifier,
+    onOptions: () -> Unit = {},
 ) {
     val type = LauncherTheme.type
     var filter by rememberSaveable { mutableStateOf("") }
     val all = remember(groups) { groups?.flatMap { it.second }.orEmpty() }
-    val shown: List<Pair<String, List<AppEntry>>>? = remember(groups, filter) {
+    val shown: List<Pair<AppCategory?, List<AppEntry>>>? = remember(groups, filter) {
         when {
             groups == null -> null
-            filter.isBlank() -> groups.map { (category, apps) -> category.label to apps }
-            else -> listOf("Results" to AppSearch.rank(all, filter, limit = Int.MAX_VALUE))
+            filter.isBlank() -> groups
+            else -> listOf(null to AppSearch.rank(all, filter, limit = Int.MAX_VALUE))
         }
     }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
@@ -82,33 +89,33 @@ fun AppDrawer(
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
             .padding(top = 22.dp),
     ) {
-        Row(Modifier.padding(horizontal = 20.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Apps", style = type.serif(28.sp), modifier = Modifier.weight(1f).semantics { heading() })
-            if (groups != null) Text("${all.size}", style = type.ui(13.sp, LauncherColors.Placeholder))
+        Row(Modifier.padding(start = 20.dp, end = 12.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Apps", style = type.serif(28.sp), modifier = Modifier.semantics { heading() })
+            if (groups != null) {
+                Text("${all.size}", style = type.ui(13.sp, LauncherColors.Placeholder), modifier = Modifier.padding(start = 10.dp, top = 6.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Launcher options", role = Role.Button, onClick = onOptions),
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(LineIcons.SETTINGS, LauncherColors.IconMuted, size = 18.dp, strokeWidth = 1.6f, contentDescription = "Launcher options")
+            }
         }
         FilterField(filter, { filter = it }, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = bottom),
+        LazyColumn(
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottom),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
             if (shown == null) {
-                items(12) { SkeletonCell() }
+                item { SkeletonCard() }
             } else {
-                shown.forEach { (label, apps) ->
-                    item(key = "header-$label", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            label,
-                            style = type.ui(13.sp, LauncherColors.Placeholder),
-                            modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
-                        )
-                    }
-                    items(apps, key = { "$label-${it.key}" }) { app ->
-                        AppCell(app, actions, isFavourite = app.key in favouriteKeys)
-                    }
+                items(shown, key = { (category, _) -> category?.name ?: "results" }) { (category, apps) ->
+                    CategoryCard(category, apps, actions, favouriteKeys)
                 }
                 if (filter.isNotBlank() && shown.all { it.second.isEmpty() }) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item {
                         Text(
                             "No apps match “$filter”",
                             style = type.ui(14.sp, LauncherColors.TextMuted),
@@ -116,6 +123,49 @@ fun AppDrawer(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryCard(category: AppCategory?, apps: List<AppEntry>, actions: AppActions, favouriteKeys: Set<String>) {
+    if (apps.isEmpty()) return
+    val type = LauncherTheme.type
+    val (icon, color) = category?.look() ?: (LineIcons.SEARCH to LauncherColors.Accent)
+    Tile(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+            Row(
+                Modifier.padding(horizontal = 14.dp).height(28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                IconChip(icon, color, size = 26.dp, iconSize = 14.dp)
+                Text(
+                    category?.label ?: "Results",
+                    style = type.ui(14.sp, weight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                Text("${apps.size}", style = type.ui(12.sp, LauncherColors.Placeholder))
+            }
+            apps.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    row.forEach { app ->
+                        Box(Modifier.weight(1f)) { AppCell(app, actions, isFavourite = app.key in favouriteKeys) }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonCard() {
+    Tile(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            repeat(2) {
+                Row(Modifier.fillMaxWidth()) { repeat(4) { Box(Modifier.weight(1f)) { SkeletonCell() } } }
             }
         }
     }

@@ -1,0 +1,282 @@
+package io.github.ghostedlol.ultilauncher.ui.home.edit
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
+import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
+import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
+import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
+import io.github.ghostedlol.ultilauncher.ui.components.IconChip
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.folderKeys
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
+import io.github.ghostedlol.ultilauncher.ui.theme.serif
+import io.github.ghostedlol.ultilauncher.ui.theme.ui
+
+/** Icon and colour for each tile type, used in the add-tile list. */
+fun TileType.look(): Pair<String, Color> = when (this) {
+    TileType.Claude -> LineIcons.CHAT to LauncherColors.IconPurple
+    TileType.Google -> LineIcons.SEARCH to LauncherColors.IconBlue
+    TileType.Microsoft -> LineIcons.GRID to LauncherColors.IconBlue
+    TileType.PcLink -> LineIcons.MONITOR to LauncherColors.IconPurple
+    TileType.Communication -> LineIcons.CHAT to LauncherColors.IconTeal
+    TileType.Notifications -> LineIcons.BELL to LauncherColors.IconYellow
+    TileType.Video -> LineIcons.TV to LauncherColors.IconRed
+    TileType.NowPlaying -> LineIcons.MUSIC to LauncherColors.IconPink
+    TileType.Stocks -> LineIcons.CHART to LauncherColors.IconGreen
+    TileType.Web -> LineIcons.GLOBE to LauncherColors.IconBlue
+    TileType.Weather -> LineIcons.SUN to LauncherColors.IconYellow
+    TileType.Notes -> LineIcons.PENCIL to LauncherColors.IconOrange
+    TileType.AppFolder -> LineIcons.FOLDER to LauncherColors.IconPurple
+    TileType.Device -> LineIcons.BATTERY to LauncherColors.Online
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = LauncherColors.Tile,
+        contentColor = LauncherColors.Text,
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun SheetTitle(text: String) {
+    Text(
+        text,
+        style = LauncherTheme.type.serif(22.sp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).semantics { heading() },
+    )
+}
+
+/** Every tile type with a one-line description; tap to add it to the bottom of home. */
+@Composable
+fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit) {
+    val type = LauncherTheme.type
+    Sheet(onDismiss) {
+        SheetTitle("Add a tile")
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
+            items(TileType.entries) { t ->
+                val (icon, color) = t.look()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(LauncherShapes.Input)
+                        .clickable(onClickLabel = "Add ${t.label}", role = Role.Button) { onAdd(t) }
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    IconChip(icon, color, size = 40.dp, iconSize = 20.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(t.label, style = type.ui(15.sp, weight = FontWeight.Medium))
+                        Text(t.description, style = type.ui(12.sp, LauncherColors.TextMuted))
+                    }
+                    LineIcon(LineIcons.PLUS, LauncherColors.Accent, size = 18.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Field(value: String, onChange: (String) -> Unit, label: String, keyboard: KeyboardOptions = KeyboardOptions.Default) {
+    val type = LauncherTheme.type
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+        Text(label, style = type.ui(12.sp, LauncherColors.TextMuted), modifier = Modifier.padding(bottom = 6.dp))
+        Box(
+            Modifier.fillMaxWidth().height(48.dp).clip(LauncherShapes.Input).background(LauncherColors.Input)
+                .border(1.dp, LauncherColors.InputBorder, LauncherShapes.Input).padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = type.ui(15.sp),
+                cursorBrush = SolidColor(LauncherColors.Accent),
+                keyboardOptions = keyboard,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            )
+        }
+    }
+}
+
+/** Settings for tiles that have them: web address, stock symbols, folder name and apps. */
+@Composable
+fun TileSettingsSheet(
+    tile: TileConfig,
+    apps: List<AppEntry>,
+    onSave: (Map<String, String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val type = LauncherTheme.type
+    Sheet(onDismiss) {
+        SheetTitle("${tile.type.label} settings")
+        when (tile.type) {
+            TileType.Web -> {
+                var url by remember { mutableStateOf(tile.setting(TileDefaults.URL).orEmpty()) }
+                Field(url, { url = it }, "Page address", KeyboardOptions(keyboardType = KeyboardType.Uri))
+                SaveRow { onSave(mapOf(TileDefaults.URL to url.trim())) }
+            }
+            TileType.Stocks -> {
+                var symbols by remember { mutableStateOf(tile.setting(TileDefaults.SYMBOLS).orEmpty()) }
+                Field(symbols, { symbols = it }, "Symbols, comma separated (AAPL, ^GSPC, BTC-USD)", KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+                SaveRow { onSave(mapOf(TileDefaults.SYMBOLS to symbols)) }
+            }
+            TileType.AppFolder -> {
+                var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
+                var chosen by remember { mutableStateOf(tile.folderKeys()) }
+                Field(title, { title = it }, "Name", KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Text(
+                    "Apps · ${chosen.size} chosen",
+                    style = type.ui(12.sp, LauncherColors.TextMuted),
+                    modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
+                )
+                LazyColumn(Modifier.heightIn(max = 380.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(apps, key = { it.key }) { app ->
+                        val selected = app.key in chosen
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(LauncherShapes.Input)
+                                .clickable(role = Role.Checkbox) { chosen = if (selected) chosen - app.key else chosen + app.key }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AppIcon(app, size = 36.dp)
+                            Text(app.label, style = type.ui(14.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape)
+                                    .background(if (selected) LauncherColors.Accent else Color.Transparent)
+                                    .border(1.5.dp, if (selected) LauncherColors.Accent else LauncherColors.InputBorder, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) LineIcon(LineIcons.CHECK, LauncherColors.OnAccent, size = 14.dp, strokeWidth = 2.4f)
+                            }
+                        }
+                    }
+                }
+                SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
+            }
+            else -> Text("This tile has no settings.", style = type.ui(14.sp, LauncherColors.TextMuted), modifier = Modifier.padding(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun SaveRow(onSave: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 32.dp), horizontalArrangement = Arrangement.End) {
+        AccentPill("Save", onClick = onSave)
+    }
+}
+
+/** "Move to category…": pick a drawer group, or Automatic to undo. */
+@Composable
+fun CategorySheet(app: AppEntry, onPick: (AppCategory?) -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss) {
+        SheetTitle("Move ${app.label} to…")
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
+            item {
+                CategoryRow("Automatic", LineIcons.REFRESH, LauncherColors.TextMuted, selected = false) { onPick(null) }
+            }
+            items(AppCategory.entries) { c ->
+                val (icon, color) = c.look()
+                CategoryRow(c.label, icon, color, selected = c == app.category) { onPick(c) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryRow(label: String, icon: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) LauncherColors.Accent.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconChip(icon, color, size = 32.dp, iconSize = 16.dp)
+        Text(label, style = LauncherTheme.type.ui(15.sp), modifier = Modifier.weight(1f))
+        if (selected) LineIcon(LineIcons.CHECK, LauncherColors.Accent, size = 16.dp)
+    }
+}
+
+/** Icon and colour for each drawer category. */
+fun AppCategory.look(): Pair<String, Color> = when (this) {
+    AppCategory.Communication -> LineIcons.CHAT to LauncherColors.IconTeal
+    AppCategory.Social -> LineIcons.PEOPLE to LauncherColors.IconPink
+    AppCategory.Google -> LineIcons.SEARCH to LauncherColors.IconBlue
+    AppCategory.Microsoft -> LineIcons.GRID to LauncherColors.IconBlue
+    AppCategory.Design -> LineIcons.CUBE to LauncherColors.IconOrange
+    AppCategory.Money -> LineIcons.WALLET to LauncherColors.IconGreen
+    AppCategory.Productivity -> LineIcons.CHECK to LauncherColors.IconPurple
+    AppCategory.Video -> LineIcons.TV to LauncherColors.IconRed
+    AppCategory.Music -> LineIcons.MUSIC to LauncherColors.IconPink
+    AppCategory.Photos -> LineIcons.CAMERA to LauncherColors.IconYellow
+    AppCategory.Games -> LineIcons.GAME to LauncherColors.IconPurple
+    AppCategory.Shopping -> LineIcons.CART to LauncherColors.IconOrange
+    AppCategory.Food -> LineIcons.FOOD to LauncherColors.IconRed
+    AppCategory.Travel -> LineIcons.MAP to LauncherColors.IconTeal
+    AppCategory.Health -> LineIcons.HEART to LauncherColors.IconRed
+    AppCategory.News -> LineIcons.BOOK to LauncherColors.IconYellow
+    AppCategory.Education -> LineIcons.GRAD to LauncherColors.IconBlue
+    AppCategory.Tools -> LineIcons.TOOLS to LauncherColors.IconLightStatic
+    AppCategory.Other -> LineIcons.DOTS to LauncherColors.IconLightStatic
+}
