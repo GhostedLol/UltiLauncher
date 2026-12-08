@@ -4,9 +4,9 @@ A custom Android home-screen launcher for the Pixel 8 Pro, with Claude, Google, 
 
 - `app/`: Android launcher (Kotlin, Jetpack Compose, Material 3, Hilt)
 - `companion/`: Windows PC companion (Python 3.12, FastAPI, PyInstaller)
-- `docs/`: [design spec](docs/design-spec.md), [setup guide](docs/setup.md), [mockups](docs/mockups/), [build plan](docs/build-prompt.md)
+- `docs/`: [design spec](docs/design-spec.md), [setup guide](docs/setup.md), [mockups](docs/mockups/), [build plan](docs/build-prompt.md), [phase plan](docs/phase-plan.md)
 
-Status: phase 3 of 10 (customisable tiles, expand transformations, mini Claude, messages hub, themes, categorised app drawer).
+Status: phase 3 of 10 (customisable tiles, expand transformations, mini Claude, messages hub, themes, categorised app drawer). Next: phases 3.1–3.5 (tab bar, own browser, shade and workspace rework), see [docs/phase-plan.md](docs/phase-plan.md).
 
 ## Install the APK
 

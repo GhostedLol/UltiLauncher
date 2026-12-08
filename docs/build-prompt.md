@@ -137,6 +137,7 @@ Never show fake data. Use real data, a loading skeleton, or a clear empty state 
 1. Repo, Gradle project, CI, launcher manifest, theme tokens, fonts, empty home screen. Debug APK as a CI artifact.
 2. Home layout with all tiles in empty states, page 2 app drawer, universal search (apps + Play Store fallback + web + video handoff).
 3. Expand transformation (shared bounds) for Claude, Google and PC link, plus the Claude tab pager with swipe.
+   3.1–3.5. Shell rework before phase 4: quick fixes, tab bar + own app manager, own browser, shade rework, workspace page. See [phase-plan.md](phase-plan.md).
 4. Google: Calendar, Gmail, Drive, create shortcuts, Authenticator.
 5. Claude chat over the API with streaming, settings screen, encrypted key storage.
 6. PC companion v1: pairing, status, clipboard, files, power, Wake-on-LAN. Then the phone-side PC link screen.
