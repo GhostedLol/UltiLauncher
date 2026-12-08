@@ -31,7 +31,7 @@ object ClaudeComposer {
                 c == '\n' -> append("\\n")
                 c == '\r' -> append("\\r")
                 c == '\t' -> append("\\t")
-                c < ' ' || c == '\u007f' || c == ' ' || c == ' ' || c == '<' || c == '>' || c == '&' ->
+                c < ' ' || c == '\u007f' || c == '\u2028' || c == '\u2029' || c == '<' || c == '>' || c == '&' ->
                     append("\\u").append(c.code.toString(16).padStart(4, '0'))
                 else -> append(c)
             }
