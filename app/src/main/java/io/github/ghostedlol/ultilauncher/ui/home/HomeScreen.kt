@@ -57,6 +57,8 @@ import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListe
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeScreen
 import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeTileInfo
 import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeViewModel
@@ -85,6 +87,7 @@ import kotlinx.coroutines.launch
 
 /** Mini Claude opened from search when there is no Claude tile to grow out of. */
 private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, TileSize.Medium)
+private val standaloneNotifications = TileConfig("standalone-notifications", TileType.Notifications, TileSize.Small)
 
 /** Root: page 1 (home) and page 2 (apps) in a pager, with search, full views and options on top. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -122,7 +125,11 @@ fun HomeScreen(
     val context = LocalContext.current
 
     val expandedTile: TileConfig? = expandedId?.let { id ->
-        if (id == standaloneClaude.id) standaloneClaude else tiles?.firstOrNull { it.id == id }
+        when (id) {
+            standaloneClaude.id -> standaloneClaude
+            standaloneNotifications.id -> standaloneNotifications
+            else -> tiles?.firstOrNull { it.id == id }
+        }
     }
 
     fun closeSearch() {
@@ -246,6 +253,29 @@ fun HomeScreen(
         claudeViewModel.show(ClaudeScreen.Settings)
         optionsOpen = false
         expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+    }
+    // Commands from Quick Settings tiles and the screenshot flow (see quicksettings/LauncherCommands.kt).
+    val command by LauncherCommands.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(command, claudeKey, tiles) {
+        val c = command ?: return@LaunchedEffect
+        if (tiles == null || claudeKey == null) return@LaunchedEffect // wait until loaded
+        LauncherCommands.consume(c)
+        when (c) {
+            LauncherCommand.AskClaude -> if (!askClaudeApi(null, "")) openClaude(null, CLAUDE_HOME)
+            LauncherCommand.CodeTask -> openClaude(null, "https://claude.ai/code")
+            LauncherCommand.OpenOptions -> optionsOpen = true
+            LauncherCommand.OpenClaudeSettings -> openClaudeSettings()
+            LauncherCommand.SummariseNotifications ->
+                expandedId = (tiles?.firstOrNull { it.type == TileType.Notifications } ?: standaloneNotifications).id
+            is LauncherCommand.AskAboutScreen -> if (claudeKey == true) {
+                claudeViewModel.engine.ensureBlank(null)
+                claudeViewModel.engine.attach(c.uri)
+                askClaudeApi(null, "")
+            } else {
+                toast("Add an Anthropic API key to ask Claude about your screen")
+                openClaudeSettings()
+            }
+        }
     }
     val claudeInfo = ClaudeTileInfo(
         hasKey = claudeKey,

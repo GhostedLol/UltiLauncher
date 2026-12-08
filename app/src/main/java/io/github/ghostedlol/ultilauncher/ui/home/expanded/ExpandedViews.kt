@@ -490,6 +490,10 @@ private fun NotificationsFull(data: TileData, actions: TileActions, callbacks: E
             )
         }
     }) {
+        io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost(
+            onGrantAccess = actions.requestNotificationAccess,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
         NotificationList(data.notifications, data, actions, empty = "You're all caught up")
     }
 }

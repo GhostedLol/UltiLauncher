@@ -78,3 +78,32 @@ Things to know:
 - **Chats and projects are local.** They are JSON files in the app's private storage (not synced, lost on uninstall). claude.ai chats and projects can't be synced into the launcher: Anthropic has no public API for them. Use "Open in Claude app" or "claude.ai in launcher" for those.
 - **Attachments:** images (JPEG, PNG, GIF, WebP, up to 5 MB each) and PDFs (up to 20 MB). Local projects can also pin text files (up to 400 KB). Pinned files are sent with every message in the project.
 - **Not included:** claude.ai artifacts, scheduled tasks and Claude Code sessions (PC link, phase 7) are not part of API chat.
+
+## Quick Settings tiles (system shade)
+
+The launcher offers three tiles for the system Quick Settings panel: **Ask Claude** (opens the Claude composer), **Screenshot to Claude** and **Launcher options**.
+
+1. Swipe down twice to open Quick Settings and tap the pencil (Edit tiles).
+2. Find the tiles named above (under the launcher's name) and drag them into the active area.
+3. Tap a tile. The panel closes and the launcher opens. On a locked phone the tile asks you to unlock first.
+
+Ask Claude and Screenshot to Claude need an Anthropic API key (see above); without one the launcher opens Claude settings.
+
+### Screenshot to Claude
+
+Android does not let an app silently screenshot other apps. The tile uses screen capture (MediaProjection):
+
+- Each time, Android shows its own "start capturing?" prompt. Choose "Entire screen" (or "A single app" on Android 14+), then tap Start now. This consent is per use and is never remembered.
+- One frame is captured, shrunk to at most 1600 px and saved as a JPEG in the app's private storage (the previous capture is deleted each time), the capture stops, and the launcher opens a new Claude chat with the image attached. You then type your question; nothing is sent until you press send.
+- While capturing, a short "Capturing the screen" notification shows (Android requires a foreground service of type mediaProjection).
+- The same capture backs "Ask Claude about this screen" in the launcher shade. From inside the launcher, the frame is of the launcher itself.
+- Not implemented: the Accessibility `takeScreenshot` alternative (Android 11+), which would avoid the prompt but requires enabling an accessibility service.
+
+## Notification summary and privacy
+
+The notifications view has a **Claude summary** card. It needs notification access (see above) and the Claude API key.
+
+- It only runs when you tap **Summarise**. It never runs automatically.
+- The first time, an explainer asks you to agree: summarising sends the app name, title, text and time of your current notifications (up to 40, each cut to a short length) to Anthropic's API, and that can include private messages. Notification text is not stored or logged by the launcher.
+- It uses your chosen Claude model at low effort and streams the answer. Ongoing, media, call, progress and the launcher's own notifications are left out, and duplicates are merged.
+- Billing is the same as chat (API usage).
