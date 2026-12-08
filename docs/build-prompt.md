@@ -143,7 +143,17 @@ Never show fake data. Use real data, a loading skeleton, or a clear empty state 
 7. Claude Code via the companion, notification mirroring, media controls, Open on PC, scrcpy/Moonlight.
 8. Microsoft (MSAL + Graph).
 9. Quick panel, TileService tiles, Claude notification summary.
-10. Polish: animations at 120 Hz, haptics, accessibility (TalkBack labels, 48dp targets, contrast), battery check, release v1.0.
+10. Tab system (replaces the swipe navigation bar and my browser, see below).
+11. Polish: animations at 120 Hz, haptics, accessibility (TalkBack labels, 48dp targets, contrast), battery check, release v1.0.
+
+**Phase 10: tab system**
+- Replace the normal swipe navigation with a tab bar at the bottom of the screen. The home menu (page 1, page 2, tiles, search) stays as it is.
+- The bar uses the same UI as the mini Claude tab (`Frame` + `BarButton` in `ExpandedViews.kt`): same top bar, icons, colours and radii.
+- The bar shows a **Home** button plus one tab per open app and open web page. Tap a tab to switch to it, Home to return to the home menu, and close a tab to drop it from the bar.
+- **Replaces my browser:** register the launcher as the default browser (`ACTION_VIEW` on `http`/`https`, `BROWSABLE`), so links open as web tabs inside the launcher (`WebTab`), with address bar, back/forward and new tab. Web tiles and mini Claude share the same tab list.
+- Stock-Android limits (no root), build the closest workable version and say so in the PR:
+  - System gesture navigation can't be removed. Hide the navigation bar on launcher screens; over other apps, draw the tab bar with an `AccessibilityService` overlay (`TYPE_ACCESSIBILITY_OVERLAY`), with Home via `GLOBAL_ACTION_HOME`. Sideloaded apps need "Allow restricted settings" in App info before this can be turned on; explain it in `docs/setup.md`.
+  - Other apps can't run inside the launcher. An app tab brings that app's task to the front; the list of open apps comes from `UsageStatsManager` (Usage access permission), since Android gives no recents API. Closing an app tab removes it from the bar only.
 
 ## 5. Rules
 
