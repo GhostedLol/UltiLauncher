@@ -59,12 +59,19 @@ Expand transition: ~550ms, `cubic-bezier(.2,.9,.15,1)`; other tiles fade and sca
 ## Device adaptations
 
 - **Status bar hidden** on the home screen: the header has its own clock and the top edge opens the quick panel. A swipe from the top edge still reveals the system bars and shade.
-- **Camera cutout:** the grab handle moves just below the punch-hole so it isn't hidden by it.
+- **Camera cutout:** if the punch-hole sits over the grab handle, the handle moves just below the hole.
 - **Gesture bar:** the search row keeps 16dp from the bottom, or the navigation-bar inset if larger.
+
+## Behaviour not in the mockups
+
+- **Page 2 (apps):** swipe left from home or tap the all-apps button. Grouped by the category each app declares; apps that declare none go under "Other".
+- **Long-press any app** (drawer, favourites, search): add to / remove from favourites, App info, Uninstall.
+- **Favourites:** first run picks your default phone, messages, browser and camera apps plus Google Photos. Empty slots open page 2.
+- **Search sections:** installed apps; Play Store (only when nothing installed matches); Ask Claude; Watch (installed video apps, YouTube web otherwise); Web (Google suggestions).
 
 ## Visual check
 
-`app/src/test/.../HomeScreenshotTest` renders the home screen at 412×915 on the JVM. Record with:
+`app/src/test/.../HomeScreenshotTest` renders home, the app drawer and search at 412×915 on the JVM, with test-only sample apps. Record with:
 
 ```bash
 ./gradlew testDebugUnitTest -Proborazzi.test.record=true
