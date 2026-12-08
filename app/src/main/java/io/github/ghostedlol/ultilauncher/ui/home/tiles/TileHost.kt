@@ -31,6 +31,11 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
+import io.github.ghostedlol.ultilauncher.ui.shade.BrightnessTile
+import io.github.ghostedlol.ultilauncher.ui.shade.ClaudeBarTile
+import io.github.ghostedlol.ultilauncher.ui.shade.LauncherOptionsTile
+import io.github.ghostedlol.ultilauncher.ui.shade.NotificationListTile
+import io.github.ghostedlol.ultilauncher.ui.shade.ToggleTile
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -42,6 +47,9 @@ data class TileEditActions(
     val moveDown: (TileConfig) -> Unit = {},
     val resize: (TileConfig) -> Unit = {},
     val remove: (TileConfig) -> Unit = {},
+    /** Moves the tile to the other surface (Home to Shade and back); null hides the button. */
+    val moveToSurface: ((TileConfig) -> Unit)? = null,
+    val moveToSurfaceLabel: String = "Move to Shade",
 )
 
 /** Draws the right composable for [config]. */
@@ -62,6 +70,11 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Notes -> NotesTile(config, actions, modifier)
         TileType.AppFolder -> AppFolderTile(config, data, actions, modifier)
         TileType.Device -> DeviceTile(config, data, actions, modifier)
+        TileType.Toggle -> ToggleTile(config, data, actions, modifier)
+        TileType.Brightness -> BrightnessTile(data, actions, modifier)
+        TileType.ClaudeBar -> ClaudeBarTile(config, data, actions, modifier)
+        TileType.LauncherOptions -> LauncherOptionsTile(data, actions, modifier)
+        TileType.NotificationList -> NotificationListTile(config, data, actions, modifier)
     }
 }
 
@@ -94,6 +107,7 @@ fun TileEditOverlay(
                 EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
                 EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
                 if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
+                edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
                 EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
             }
         }

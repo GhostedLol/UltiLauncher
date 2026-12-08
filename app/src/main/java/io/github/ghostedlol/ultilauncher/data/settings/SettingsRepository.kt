@@ -6,9 +6,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
-import io.github.ghostedlol.ultilauncher.data.tiles.TileCodec
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceRepository
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
+import io.github.ghostedlol.ultilauncher.data.surface.tiles
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
-import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -19,15 +22,17 @@ import javax.inject.Singleton
 
 /** Launcher options: theme, home tiles and app-category overrides. */
 @Singleton
-class SettingsRepository @Inject constructor(private val dataStore: DataStore<Preferences>) {
+class SettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+    private val surfaces: SurfaceRepository,
+) {
 
     val theme: Flow<LauncherThemeChoice> = dataStore.data
         .map { LauncherThemeChoice.fromName(it[THEME]) }
         .distinctUntilChanged()
 
-    val tiles: Flow<List<TileConfig>> = dataStore.data
-        .map { prefs -> prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout }
-        .distinctUntilChanged()
+    /** Home tiles in order, each sized to its footprint. Stored by the surface engine ([SurfaceRepository]). */
+    val tiles: Flow<List<TileConfig>> = surfaces.layout(SurfaceId.HOME).map { it.tiles() }.distinctUntilChanged()
 
     /** Whether the favourites row is shown on home (default on). */
     val showFavourites: Flow<Boolean> = dataStore.data
@@ -47,15 +52,15 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
         dataStore.edit { it[SHOW_FAVOURITES] = show }
     }
 
+    /** Edits the home tile list (order, sizes, settings); positions are re-flowed from it. */
     suspend fun updateTiles(transform: (List<TileConfig>) -> List<TileConfig>) {
-        dataStore.edit { prefs ->
-            val current = prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout
-            prefs[TILES] = TileCodec.encode(transform(current))
+        surfaces.update(SurfaceId.HOME) { items ->
+            SurfaceEngine.fromTiles(transform(items.tiles()), SurfaceSpec.Home)
         }
     }
 
     suspend fun resetTiles() {
-        dataStore.edit { it.remove(TILES) }
+        surfaces.reset(SurfaceId.HOME)
     }
 
     suspend fun setCategory(appKey: String, category: AppCategory?) {
@@ -74,7 +79,6 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
-        val TILES = stringPreferencesKey("home_tiles")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
     }
 }

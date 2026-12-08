@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Weather tile: approximate location for the forecast. Asked on first use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Shade: Internet toggle shows Wi-Fi / mobile data / offline. Normal permission. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Shade: Do Not Disturb toggle. Needs the user to grant access in settings; asked on first tap. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Shade: auto-rotate toggle and system brightness. Needs "Modify system settings"; asked on first use. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <!-- Shell tab bar: which apps you opened outside the launcher. Granted by the user in Settings
          (Usage access); asked on first use, never required. -->
