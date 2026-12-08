@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -43,7 +45,8 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = Unit
         })
         setContent {
-            UltiLauncherTheme(sans = fonts.sans, serif = fonts.serif) {
+            val theme by homeViewModel.theme.collectAsStateWithLifecycle()
+            UltiLauncherTheme(theme = theme, sans = fonts.sans, serif = fonts.serif) {
                 CompositionLocalProvider(LocalAppIconLoader provides iconLoader) {
                     HomeScreen(homeViewModel)
                 }

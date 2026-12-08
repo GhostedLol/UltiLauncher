@@ -1,0 +1,74 @@
+package io.github.ghostedlol.ultilauncher.ui.home.tiles
+
+import androidx.compose.runtime.Immutable
+import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
+import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
+import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
+import io.github.ghostedlol.ultilauncher.data.stocks.Quote
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.weather.Weather
+import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
+
+sealed interface CalendarState {
+    data object NeedsPermission : CalendarState
+    data object Loading : CalendarState
+    data class Ready(val events: List<CalendarEvent>) : CalendarState
+}
+
+sealed interface WeatherState {
+    data object NeedsPermission : WeatherState
+    data object Loading : WeatherState
+    data object Unavailable : WeatherState
+    data class Ready(val weather: Weather) : WeatherState
+}
+
+/** Everything the tiles read. Defaults are honest empty states (used by previews and tests). */
+@Immutable
+data class TileData(
+    val partOfDay: String = "evening",
+    val apps: List<AppEntry> = emptyList(),
+    val notificationAccess: Boolean = false,
+    val notifications: List<NotificationItem> = emptyList(),
+    val nowPlaying: NowPlaying? = null,
+    val calendar: CalendarState = CalendarState.NeedsPermission,
+    /** Symbol → quote; a missing key means loading, a null value means unavailable. */
+    val quotes: Map<String, Quote?> = emptyMap(),
+    val weather: WeatherState = WeatherState.NeedsPermission,
+    val device: DeviceStatus? = null,
+) {
+    private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
+
+    fun app(packageName: String): AppEntry? = byPackage[packageName]
+
+    fun isInstalled(packageName: String) = packageName in byPackage
+}
+
+/** Everything the tiles can do. Defaults are no-ops for previews and screenshot tests. */
+@Immutable
+data class TileActions(
+    val openApp: (String) -> Unit = {},
+    val openUrl: (String) -> Unit = {},
+    val launch: (AppEntry) -> Unit = {},
+    val expand: (TileConfig) -> Unit = {},
+    /** Opens mini Claude with [String] as the prompt (blank opens a new chat). */
+    val askClaude: (TileConfig, String) -> Unit = { _, _ -> },
+    /** Opens mini Claude at a claude.ai path such as "projects" or "code". */
+    val openClaudePath: (TileConfig, String) -> Unit = { _, _ -> },
+    val voiceInput: ((String) -> Unit) -> Unit = {},
+    val openNotification: (NotificationItem) -> Unit = {},
+    val dismissNotification: (NotificationItem) -> Unit = {},
+    val dismissAllNotifications: () -> Unit = {},
+    val requestNotificationAccess: () -> Unit = {},
+    val requestCalendar: () -> Unit = {},
+    val openCalendarEvent: (CalendarEvent) -> Unit = {},
+    val newCalendarEvent: () -> Unit = {},
+    val requestLocation: () -> Unit = {},
+    val refreshWeather: () -> Unit = {},
+    val mediaPlayPause: () -> Unit = {},
+    val mediaNext: () -> Unit = {},
+    val mediaPrevious: () -> Unit = {},
+    val mediaOpen: () -> Unit = {},
+    val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
+    val openTileSettings: (TileConfig) -> Unit = {},
+)

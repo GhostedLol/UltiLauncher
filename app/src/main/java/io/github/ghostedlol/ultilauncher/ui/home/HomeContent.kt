@@ -1,0 +1,419 @@
+package io.github.ghostedlol.ultilauncher.ui.home
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.R
+import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
+import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.data.tiles.tileRows
+import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
+import io.github.ghostedlol.ultilauncher.ui.apps.AppPressable
+import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
+import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditOverlay
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.longPressAnywhere
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
+import io.github.ghostedlol.ultilauncher.ui.theme.ui
+
+/** Everything page 1 can trigger. Defaults are no-ops for previews and screenshot tests. */
+data class HomeCallbacks(
+    val openApp: (String) -> Unit = {},
+    val openUrl: (String) -> Unit = {},
+    val openSearch: () -> Unit = {},
+    val openDrawer: () -> Unit = {},
+    val voiceSearch: () -> Unit = {},
+    val openOptions: () -> Unit = {},
+    val startEditing: () -> Unit = {},
+    val stopEditing: () -> Unit = {},
+    val addTile: () -> Unit = {},
+    val openTileSettings: (TileConfig) -> Unit = {},
+    val appActions: AppActions = AppActions(),
+)
+
+/** cubic-bezier(.2,.9,.15,1) from the mockup's expand script. */
+val ExpandEasing = CubicBezierEasing(0.2f, 0.9f, 0.15f, 1f)
+const val EXPAND_MS = 550
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val ExpandBounds = BoundsTransform { _, _ -> tween(EXPAND_MS, easing = ExpandEasing) }
+
+fun sharedKey(tileId: String) = "tile-$tileId"
+
+/**
+ * Home page 1: header and tiles scroll; favourites and search stay docked at the bottom.
+ * [tiles] and [favourites] are null while loading.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun HomeContent(
+    header: HeaderState?,
+    favourites: List<AppEntry>?,
+    tiles: List<TileConfig>?,
+    data: TileData,
+    callbacks: HomeCallbacks,
+    tileActions: TileActions = TileActions(),
+    editing: Boolean = false,
+    edit: TileEditActions = TileEditActions(),
+    expandedId: String? = null,
+    liveWeb: Boolean = false,
+    sharedScope: SharedTransitionScope? = null,
+) {
+    val haptics = LocalHapticFeedback.current
+    val startEditing = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        callbacks.startEditing()
+    }
+    val rows = remember(tiles) { tiles?.let(::tileRows) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(LauncherColors.Background)
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).union(WindowInsets(bottom = 28.dp)),
+                ),
+        ) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "header") {
+                    HomeHeader(
+                        header,
+                        onLongPress = callbacks.openOptions,
+                        modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().height(64.dp),
+                    )
+                }
+                if (editing) {
+                    item(key = "edit-bar") { EditBar(callbacks) }
+                }
+                if (rows != null) {
+                    items(rows, key = { row -> row.joinToString("+") { it.id } }) { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { tile ->
+                                val isFirst = tiles?.firstOrNull()?.id == tile.id
+                                val isLast = tiles?.lastOrNull()?.id == tile.id
+                                Box(
+                                    Modifier
+                                        .then(if (tile.size.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
+                                        .height(tile.size.heightDp.dp)
+                                        .longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing),
+                                ) {
+                                    SharedTile(tile, data, tileActions, expandedId, liveWeb && !editing, startEditing, sharedScope)
+                                    if (editing) {
+                                        TileEditOverlay(tile, isFirst, isLast, edit, callbacks.openTileSettings)
+                                    }
+                                }
+                            }
+                            if (row.size == 1 && !row.first().size.fullWidth) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    if (tiles.isNullOrEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                "No tiles. Long-press here or open options to add some.",
+                                style = LauncherTheme.type.ui(13.sp, LauncherColors.TextMuted),
+                                modifier = Modifier.padding(8.dp).clickable(role = Role.Button, onClick = callbacks.addTile),
+                            )
+                        }
+                    }
+                }
+            }
+            FavouritesRow(favourites, callbacks, Modifier.padding(horizontal = 26.dp).fillMaxWidth())
+            SearchRow(callbacks, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
+        }
+        GrabHandle(callbacks.openOptions, Modifier.align(Alignment.TopCenter))
+    }
+}
+
+/** A tile that can expand: wrapped so it is the source of the shared-bounds transform. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTile(
+    tile: TileConfig,
+    data: TileData,
+    actions: TileActions,
+    expandedId: String?,
+    liveWeb: Boolean,
+    onLongPress: () -> Unit,
+    sharedScope: SharedTransitionScope?,
+) {
+    if (sharedScope == null || !tile.type.expandable) {
+        TileContent(tile, data, actions, liveWeb, onLongPress, Modifier.fillMaxSize())
+        return
+    }
+    with(sharedScope) {
+        AnimatedVisibility(
+            visible = expandedId != tile.id,
+            enter = fadeIn(tween(EXPAND_MS, easing = ExpandEasing)),
+            exit = fadeOut(tween(EXPAND_MS / 2)),
+        ) {
+            TileContent(
+                tile, data, actions, liveWeb, onLongPress,
+                Modifier
+                    .fillMaxSize()
+                    .sharedBounds(
+                        rememberSharedContentState(sharedKey(tile.id)),
+                        animatedVisibilityScope = this@AnimatedVisibility,
+                        boundsTransform = ExpandBounds,
+                        clipInOverlayDuringTransition = OverlayClip(LauncherShapes.Tile),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditBar(callbacks: HomeCallbacks) {
+    val type = LauncherTheme.type
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(LauncherShapes.Tile)
+            .background(LauncherColors.Accent.copy(alpha = 0.14f))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Editing home", style = type.ui(14.sp, weight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+        BarPill("Add tile", LineIcons.PLUS, callbacks.addTile)
+        BarPill("Options", LineIcons.SETTINGS, callbacks.openOptions)
+        Box(
+            Modifier.height(34.dp).clip(LauncherShapes.Pill).background(LauncherColors.Accent)
+                .clickable(role = Role.Button, onClick = callbacks.stopEditing).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Done", style = type.ui(13.sp, LauncherColors.OnAccent, FontWeight.SemiBold))
+        }
+    }
+}
+
+@Composable
+private fun BarPill(label: String, icon: String, onClick: () -> Unit) {
+    Row(
+        Modifier.height(34.dp).clip(LauncherShapes.Pill).background(LauncherColors.Tile)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        LineIcon(icon, LauncherColors.IconLight, size = 14.dp, strokeWidth = 1.7f)
+        Text(label, style = LauncherTheme.type.ui(12.sp))
+    }
+}
+
+/**
+ * 40×4 handle, 6dp from the top. When the camera punch-hole sits over it, it moves just
+ * below the hole. Tapping it opens launcher options until the quick panel (phase 9).
+ */
+@Composable
+private fun GrabHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    // Reading the cutout inset recomposes this when the window's insets arrive or change.
+    val cutoutInset = WindowInsets.displayCutout.getTop(density)
+    val top = remember(cutoutInset, view.width) {
+        val rect = view.rootWindowInsets?.displayCutout?.boundingRectTop
+        val centre = view.width / 2
+        if (rect == null || rect.isEmpty || centre !in rect.left..rect.right) {
+            6.dp
+        } else {
+            with(density) { rect.bottom.toDp() } + 4.dp
+        }
+    }
+    val description = stringResource(R.string.cd_quick_settings)
+    Box(
+        modifier
+            .padding(top = top)
+            .size(width = 72.dp, height = 20.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(LauncherColors.Handle))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeHeader(state: HeaderState?, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
+    val type = LauncherTheme.type
+    Row(
+        modifier.combinedClickable(
+            interactionSource = null,
+            indication = null,
+            onClickLabel = null,
+            onLongClickLabel = "Launcher options",
+            onLongClick = onLongPress,
+            onClick = {},
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (state == null) return@Row
+        Text(state.day, style = type.dayNumber)
+        Column {
+            Text(state.weekday, style = type.dateLabel)
+            Text(state.month, style = type.dateLabel.copy(color = LauncherColors.TextMuted))
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            state.time,
+            style = type.clock,
+            modifier = Modifier
+                .align(Alignment.Top)
+                .padding(top = 6.dp),
+        )
+    }
+}
+
+/** Five favourite slots; empty slots open the app drawer, where long-press adds a favourite. */
+@Composable
+private fun FavouritesRow(favourites: List<AppEntry>?, callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
+        repeat(FavouritesRepository.MAX) { index ->
+            val app = favourites?.getOrNull(index)
+            when {
+                app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) { AppIcon(app) }
+                favourites == null -> Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(LauncherColors.IconTile))
+                else -> Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(LauncherColors.Tile)
+                        .clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(LineIcons.PLUS, LauncherColors.Placeholder, size = 18.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchRow(callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier
+                .weight(1f)
+                .height(52.dp)
+                .clip(LauncherShapes.Pill)
+                .background(LauncherColors.SearchPill)
+                .clickable(onClickLabel = "Search", role = Role.Button, onClick = callbacks.openSearch)
+                .padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LineIcon(LineIcons.SEARCH, tint = LauncherColors.Placeholder, size = 17.dp, strokeWidth = 1.9f)
+            Text(
+                stringResource(R.string.search_hint),
+                style = LauncherTheme.type.search,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(LauncherShapes.Pill)
+                    .clickable(role = Role.Button, onClick = callbacks.voiceSearch),
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(
+                    LineIcons.MIC,
+                    tint = LauncherColors.IconMuted,
+                    size = 17.dp,
+                    contentDescription = stringResource(R.string.cd_voice_search),
+                )
+            }
+        }
+        AllAppsButton(callbacks.openDrawer)
+    }
+}
+
+@Composable
+private fun AllAppsButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.cd_all_apps)
+    val dot = LauncherColors.IconLight
+    Box(
+        Modifier
+            .size(52.dp)
+            .clip(LauncherShapes.Pill)
+            .background(LauncherColors.SearchPill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(19.dp)) {
+            val unit = size.minDimension / 24f
+            for (y in listOf(6f, 12f, 18f)) for (x in listOf(6f, 12f, 18f)) {
+                drawCircle(dot, radius = 1.7f * unit, center = Offset(x * unit, y * unit))
+            }
+        }
+    }
+}

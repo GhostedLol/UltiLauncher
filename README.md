@@ -6,12 +6,12 @@ A custom Android home-screen launcher for the Pixel 8 Pro, with Claude, Google, 
 - `companion/`: Windows PC companion (Python 3.12, FastAPI, PyInstaller)
 - `docs/`: [design spec](docs/design-spec.md), [setup guide](docs/setup.md), [mockups](docs/mockups/), [build plan](docs/build-prompt.md)
 
-Status: phase 2 of 10 (home tiles in empty states, app drawer, universal search).
+Status: phase 3 of 10 (customisable tiles, expand transformations, mini Claude, messages hub, themes, categorised app drawer).
 
 ## Install the APK
 
 1. On the phone, open the repo's **Releases** page and download `UltiLauncher-vX.Y.Z.apk`.
-   Before the first release, use a debug build: **Actions → Android → latest run on `main` → Artifacts → `ultilauncher-debug-apk`** (unzip it first).
+   Before the first release, use a preview build: **Actions → Android → latest run on `main` → Artifacts → `ultilauncher-preview-apk`** (unzip it first). Preview builds run at release speed; `ultilauncher-debug-apk` is much slower and only for debugging.
 2. Open the APK and allow "Install unknown apps" for your browser or Files app when asked.
 
 Debug builds install as a separate app (`…ultilauncher.debug`) next to the release.
