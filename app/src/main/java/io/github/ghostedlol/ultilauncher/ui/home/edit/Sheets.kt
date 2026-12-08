@@ -175,6 +175,11 @@ fun TileSettingsSheet(
                 Field(symbols, { symbols = it }, "Symbols, comma separated (AAPL, ^GSPC, BTC-USD)", KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                 SaveRow { onSave(mapOf(TileDefaults.SYMBOLS to symbols)) }
             }
+            TileType.Device -> {
+                var threshold by remember { mutableStateOf(tile.setting(TileDefaults.CHARGE_THRESHOLD) ?: "15") }
+                Field(threshold, { threshold = it }, "Show charge rate large above (watts, default 15)", KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                SaveRow { onSave(mapOf(TileDefaults.CHARGE_THRESHOLD to threshold.trim())) }
+            }
             TileType.AppFolder -> {
                 var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
                 var chosen by remember { mutableStateOf(tile.folderKeys()) }

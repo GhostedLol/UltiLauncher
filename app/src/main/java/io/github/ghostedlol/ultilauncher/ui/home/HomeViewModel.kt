@@ -159,11 +159,23 @@ class HomeViewModel @Inject constructor(
         calendar,
     ) { apps, access, notifications, playing, cal -> Live(apps, access, notifications, playing, cal) }
 
+    /** Polls the battery only while a Device tile is on home (and home is being collected). */
+    private val deviceStatus = tiles
+        .map { list -> list.orEmpty().any { it.type == TileType.Device } }
+        .distinctUntilChanged()
+        .flatMapLatest { wanted ->
+            if (wanted) {
+                deviceRepository.status.map { it as io.github.ghostedlol.ultilauncher.data.device.DeviceStatus? }.onStart { emit(null) }
+            } else {
+                flowOf(null)
+            }
+        }
+
     val tileData: StateFlow<TileData> = combine(
         live,
         quotes,
         weather,
-        deviceRepository.status.map { it as io.github.ghostedlol.ultilauncher.data.device.DeviceStatus? }.onStart { emit(null) },
+        deviceStatus,
         header,
     ) { l, q, w, device, h ->
         TileData(
