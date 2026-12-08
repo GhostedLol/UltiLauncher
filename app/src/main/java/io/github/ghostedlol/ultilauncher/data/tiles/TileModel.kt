@@ -91,6 +91,9 @@ object TileDefaults {
 
     /** Device tile: charge rate (W) above which the amount is shown large in the accent colour. */
     const val CHARGE_THRESHOLD = "chargeThresholdW"
+    /** Workspace tiles: ids of other workspace tiles this one also opens (comma separated). */
+    const val RELATED = "related"
+
     /** Quick toggle kind: internet, bluetooth, flashlight, dnd, rotate or battery. */
     const val KIND = "kind"
 

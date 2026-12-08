@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -50,6 +52,8 @@ data class TileEditActions(
     /** Moves the tile to the other surface (Home to Shade and back); null hides the button. */
     val moveToSurface: ((TileConfig) -> Unit)? = null,
     val moveToSurfaceLabel: String = "Move to Shade",
+    /** Moves the tile to the Workspace page; null hides the button. */
+    val moveToWorkspace: ((TileConfig) -> Unit)? = null,
 )
 
 /** Draws the right composable for [config]. */
@@ -79,6 +83,7 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
 }
 
 /** Edit-mode overlay: dims the tile, blocks its controls and shows move/size/settings/remove. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TileEditOverlay(
     config: TileConfig,
@@ -102,12 +107,16 @@ fun TileEditOverlay(
                 "${config.type.label} · ${config.size.label}",
                 style = type.ui(12.sp, Color.White, FontWeight.Medium),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 EditButton(LineIcons.CHEVRON_UP, "Move up", enabled = !isFirst) { edit.moveUp(config) }
                 EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
                 EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
                 if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
                 edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
+                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to Workspace") { move(config) } }
                 EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
             }
         }

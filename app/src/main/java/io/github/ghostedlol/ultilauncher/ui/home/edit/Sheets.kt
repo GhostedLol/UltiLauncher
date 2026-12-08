@@ -87,7 +87,7 @@ fun TileType.look(): Pair<String, Color> = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -99,7 +99,7 @@ private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(
         text,
         style = LauncherTheme.type.serif(22.sp),
@@ -109,10 +109,10 @@ private fun SheetTitle(text: String) {
 
 /** Every tile type with a one-line description; tap to add it to the bottom of home. */
 @Composable
-fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit) {
+fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit, title: String = "Add a tile") {
     val type = LauncherTheme.type
     Sheet(onDismiss) {
-        SheetTitle("Add a tile")
+        SheetTitle(title)
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
             items(TileType.entries) { t ->
                 val (icon, color) = t.look()
@@ -238,7 +238,7 @@ fun TileSettingsSheet(
 }
 
 @Composable
-private fun SaveRow(onSave: () -> Unit) {
+internal fun SaveRow(onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 32.dp), horizontalArrangement = Arrangement.End) {
         AccentPill("Save", onClick = onSave)
     }

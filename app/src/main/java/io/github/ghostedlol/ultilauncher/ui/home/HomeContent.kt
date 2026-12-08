@@ -228,7 +228,7 @@ fun HomeContent(
 /** A tile that can expand: wrapped so it is the source of the shared-bounds transform. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun SharedTile(
+internal fun SharedTile(
     tile: TileConfig,
     data: TileData,
     actions: TileActions,

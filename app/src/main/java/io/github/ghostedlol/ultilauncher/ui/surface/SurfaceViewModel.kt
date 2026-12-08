@@ -15,6 +15,8 @@ import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceItem
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceRepository
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
+import io.github.ghostedlol.ultilauncher.data.surface.WorkspaceEngine
+import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -41,6 +43,9 @@ class SurfaceViewModel @Inject constructor(
     /** Null while the layout loads. */
     val shade: StateFlow<List<SurfaceItem>?> = surfaces.layout(SurfaceId.SHADE).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Null while the layout loads. */
+    val workspace: StateFlow<List<SurfaceItem>?> = surfaces.layout(SurfaceId.WORKSPACE).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val quick: StateFlow<QuickState> = quickSettings.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickState())
 
     val hasClaudeKey: StateFlow<Boolean> = secrets.keys.map { SecretKeys.ANTHROPIC_API_KEY in it }
@@ -64,15 +69,37 @@ class SurfaceViewModel @Inject constructor(
         update(surface) { SurfaceEngine.cycleSize(it, id, SurfaceSpec.forId(surface)) }
 
     fun remove(surface: SurfaceId, id: String) =
-        update(surface) { SurfaceEngine.remove(it, id, SurfaceSpec.forId(surface)) }
+        if (surface == SurfaceId.WORKSPACE) {
+            update(surface) { WorkspaceEngine.remove(it, id) }
+        } else {
+            update(surface) { SurfaceEngine.remove(it, id, SurfaceSpec.forId(surface)) }
+        }
 
     fun addTile(surface: SurfaceId, type: TileType) {
-        update(surface) { SurfaceEngine.add(it, TileConfig.new(type), SurfaceSpec.forId(surface)) }
+        update(surface) {
+            val tile = TileConfig.new(type)
+            if (surface == SurfaceId.WORKSPACE) WorkspaceEngine.addWithPairings(it, tile) else SurfaceEngine.add(it, tile, SurfaceSpec.forId(surface))
+        }
         _messages.tryEmit("Added ${type.label} at the bottom")
     }
 
     fun setSettings(surface: SurfaceId, id: String, values: Map<String, String>) =
         update(surface) { items -> items.map { if (it.id == id) it.copy(tile = it.tile.copy(settings = it.tile.settings + values)) else it } }
+
+    // Workspace windows
+
+    fun resizeTo(surface: SurfaceId, id: String, size: TileSize) =
+        update(surface) { SurfaceEngine.resize(it, id, size, SurfaceSpec.forId(surface)) }
+
+    fun minimiseWindow(id: String) = update(SurfaceId.WORKSPACE) { WorkspaceEngine.minimise(it, id) }
+
+    /** Restores [id] (from its chip or menu) together with its related tiles. */
+    fun openWindow(id: String) = update(SurfaceId.WORKSPACE) { WorkspaceEngine.open(it, id) }
+
+    fun focusWindow(id: String) = update(SurfaceId.WORKSPACE) { SurfaceEngine.bringToFront(it, id) }
+
+    fun setRelated(id: String, related: Collection<String>) =
+        update(SurfaceId.WORKSPACE) { WorkspaceEngine.setRelated(it, id, related) }
 
     fun resetShade() {
         viewModelScope.launch { surfaces.reset(SurfaceId.SHADE) }
