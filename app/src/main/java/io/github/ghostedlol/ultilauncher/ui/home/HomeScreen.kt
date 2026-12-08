@@ -60,6 +60,7 @@ import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
 import io.github.ghostedlol.ultilauncher.ui.home.edit.AddTileSheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.CategorySheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.TileSettingsSheet
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeSender
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_HOME
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_TAB_ID
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
@@ -90,6 +91,7 @@ fun HomeScreen(
 ) {
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
+    val showFavourites by homeViewModel.showFavourites.collectAsStateWithLifecycle()
     val drawer by homeViewModel.drawer.collectAsStateWithLifecycle()
     val allApps by homeViewModel.allApps.collectAsStateWithLifecycle()
     val tiles by homeViewModel.tiles.collectAsStateWithLifecycle()
@@ -215,9 +217,11 @@ fun HomeScreen(
         toast("Turn on notification access for UltiLauncher, then come back")
     }
 
-    fun openClaude(from: TileConfig?, url: String) {
-        val existing = webTabs.peek(CLAUDE_TAB_ID)
-        if (existing == null) webTabs.get(CLAUDE_TAB_ID, url) else existing.load(url)
+    val claudeSender = remember { ClaudeSender(context, scope) }
+    /** Opens mini Claude on a new chat; a non-blank [prompt] is typed into the composer and sent. */
+    fun openClaude(from: TileConfig?, url: String, prompt: String? = null) {
+        val tab = webTabs.get(CLAUDE_TAB_ID, url)
+        if (!prompt.isNullOrBlank()) claudeSender.send(tab, CLAUDE_HOME, prompt) else tab.load(url)
         expandedId = (from ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
     }
 
@@ -228,7 +232,7 @@ fun HomeScreen(
         launch = homeViewModel::launch,
         expand = { expandedId = it.id },
         askClaude = { tile, text ->
-            openClaude(tile, if (text.isBlank()) CLAUDE_HOME else "https://claude.ai/new?q=${Uri.encode(text)}")
+            openClaude(tile, CLAUDE_HOME, text)
         },
         openClaudePath = { tile, path -> openClaude(tile, "https://claude.ai/$path") },
         voiceInput = { target -> startVoice(target) },
@@ -301,6 +305,7 @@ fun HomeScreen(
                     0 -> HomeContent(
                         header = header,
                         favourites = favourites,
+                        showFavourites = showFavourites == true,
                         tiles = tiles,
                         data = tileData,
                         callbacks = callbacks,
@@ -360,7 +365,7 @@ fun HomeScreen(
                     onPlayStore = searchViewModel::openPlayStore,
                     onAskClaude = { q ->
                         closeSearch()
-                        openClaude(null, "https://claude.ai/new?q=${Uri.encode(q)}")
+                        openClaude(null, CLAUDE_HOME, q)
                     },
                     onVideo = searchViewModel::searchVideo,
                     onWeb = searchViewModel::searchWeb,
@@ -377,9 +382,10 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, tileData.notificationAccess, resumes) {
+                state = remember(theme, showFavourites, tileData.notificationAccess, resumes) {
                     OptionsState(
                         theme = theme,
+                        showFavourites = showFavourites != false,
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -389,6 +395,7 @@ fun HomeScreen(
                 callbacks = OptionsCallbacks(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
+                    setShowFavourites = homeViewModel::setShowFavourites,
                     editTiles = {
                         optionsOpen = false
                         editing = true

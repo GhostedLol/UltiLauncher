@@ -2,6 +2,7 @@ package io.github.ghostedlol.ultilauncher.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
@@ -28,6 +29,11 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
         .map { prefs -> prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout }
         .distinctUntilChanged()
 
+    /** Whether the favourites row is shown on home (default on). */
+    val showFavourites: Flow<Boolean> = dataStore.data
+        .map { it[SHOW_FAVOURITES] ?: true }
+        .distinctUntilChanged()
+
     /** App key → category chosen by the user. */
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
@@ -35,6 +41,10 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
 
     suspend fun setTheme(theme: LauncherThemeChoice) {
         dataStore.edit { it[THEME] = theme.name }
+    }
+
+    suspend fun setShowFavourites(show: Boolean) {
+        dataStore.edit { it[SHOW_FAVOURITES] = show }
     }
 
     suspend fun updateTiles(transform: (List<TileConfig>) -> List<TileConfig>) {
@@ -63,6 +73,7 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
         val TILES = stringPreferencesKey("home_tiles")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
     }
