@@ -52,6 +52,7 @@ jobs:
 
       - name: Assemble debug and preview, unit tests, lint
         env:
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -118,6 +119,7 @@ jobs:
 
       - name: Assemble release
         env:
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}

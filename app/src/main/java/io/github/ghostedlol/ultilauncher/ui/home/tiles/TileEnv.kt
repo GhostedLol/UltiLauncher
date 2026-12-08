@@ -5,6 +5,7 @@ import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
+import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftState
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
@@ -36,6 +37,7 @@ data class TileData(
     val quotes: Map<String, Quote?> = emptyMap(),
     val weather: WeatherState = WeatherState.NeedsPermission,
     val device: DeviceStatus? = null,
+    val microsoft: MicrosoftState = MicrosoftState.SignedOut,
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -71,4 +73,6 @@ data class TileActions(
     val mediaOpen: () -> Unit = {},
     val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
     val openTileSettings: (TileConfig) -> Unit = {},
+    /** Starts Microsoft sign-in (or, when not configured, explains how to set it up). */
+    val connectMicrosoft: () -> Unit = {},
 )
