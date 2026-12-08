@@ -5,6 +5,8 @@ import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
+import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
+import io.github.ghostedlol.ultilauncher.data.quick.QuickState
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
@@ -36,6 +38,11 @@ data class TileData(
     val quotes: Map<String, Quote?> = emptyMap(),
     val weather: WeatherState = WeatherState.NeedsPermission,
     val device: DeviceStatus? = null,
+    /** Quick toggles and brightness, for the shade tiles. */
+    val quick: QuickState = QuickState(),
+    /** Whether a Claude API key is saved (the shade's notification summary needs one). */
+    val claudeKey: Boolean = false,
+    val themeName: String = "",
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -71,4 +78,12 @@ data class TileActions(
     val mediaOpen: () -> Unit = {},
     val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
     val openTileSettings: (TileConfig) -> Unit = {},
+    /** Shade tiles. */
+    val quickToggle: (QuickKind) -> Unit = {},
+    val setBrightness: (Float) -> Unit = {},
+    val allowSystemBrightness: () -> Unit = {},
+    val openOptions: () -> Unit = {},
+    /** Edit the layout of the surface the tile sits on. */
+    val editLayout: () -> Unit = {},
+    val toast: (String) -> Unit = {},
 )

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Web search suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -9,6 +10,12 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Weather tile: approximate location for the forecast. Asked on first use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Shade: Internet toggle shows Wi-Fi / mobile data / offline. Normal permission. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Shade: Do Not Disturb toggle. Needs the user to grant access in settings; asked on first tap. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Shade: auto-rotate toggle and system brightness. Needs "Modify system settings"; asked on first use. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <queries>
         <!-- Verify the Google Fonts provider before using downloadable fonts. -->

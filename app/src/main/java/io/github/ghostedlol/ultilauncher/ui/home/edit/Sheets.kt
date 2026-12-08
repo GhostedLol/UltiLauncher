@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -54,6 +55,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.IconChip
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.folderKeys
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeIcons
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -76,6 +78,11 @@ fun TileType.look(): Pair<String, Color> = when (this) {
     TileType.Notes -> LineIcons.PENCIL to LauncherColors.IconOrange
     TileType.AppFolder -> LineIcons.FOLDER to LauncherColors.IconPurple
     TileType.Device -> LineIcons.BATTERY to LauncherColors.Online
+    TileType.Toggle -> ShadeIcons.WIFI to LauncherColors.IconBlue
+    TileType.Brightness -> ShadeIcons.BRIGHTNESS to LauncherColors.IconYellow
+    TileType.ClaudeBar -> LineIcons.CHAT to LauncherColors.IconPurple
+    TileType.LauncherOptions -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
+    TileType.NotificationList -> LineIcons.BELL to LauncherColors.IconYellow
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -210,6 +217,15 @@ fun TileSettingsSheet(
                     }
                 }
                 SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
+            }
+            TileType.Toggle -> {
+                var kind by remember { mutableStateOf(QuickKind.fromKey(tile.setting(TileDefaults.KIND))) }
+                Column(Modifier.padding(horizontal = 12.dp)) {
+                    QuickKind.entries.forEach { k ->
+                        CategoryRow(k.label, ShadeIcons.forKind(k), LauncherColors.IconLight, selected = k == kind) { kind = k }
+                    }
+                }
+                SaveRow { onSave(mapOf(TileDefaults.KIND to kind.key)) }
             }
             else -> Text("This tile has no settings.", style = type.ui(14.sp, LauncherColors.TextMuted), modifier = Modifier.padding(20.dp))
         }

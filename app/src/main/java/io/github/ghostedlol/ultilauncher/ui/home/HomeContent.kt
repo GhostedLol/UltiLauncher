@@ -31,8 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +58,14 @@ import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
-import io.github.ghostedlol.ultilauncher.data.tiles.tileRows
+import io.github.ghostedlol.ultilauncher.data.surface.GridRect
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
+import io.github.ghostedlol.ultilauncher.ui.shade.verticalDragWithVelocity
+import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDrop
+import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDropStrip
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceDragState
+import io.github.ghostedlol.ultilauncher.ui.surface.TileSurface
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppPressable
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
@@ -88,6 +95,14 @@ data class HomeCallbacks(
     val addTile: () -> Unit = {},
     val openTileSettings: (TileConfig) -> Unit = {},
     val appActions: AppActions = AppActions(),
+    /** Pull the shade down from the grab handle: finger deltas in px, then the release velocity. */
+    val openShade: () -> Unit = {},
+    val shadeDrag: (Float) -> Unit = {},
+    val shadeSettle: (Float) -> Unit = {},
+    /** A tile was dropped on [GridRect] while editing. */
+    val moveTile: (String, GridRect) -> Unit = { _, _ -> },
+    /** Dragging a tile to the top edge hands it to the shade. */
+    val edgeDrop: EdgeDrop? = null,
 )
 
 /** cubic-bezier(.2,.9,.15,1) from the mockup's expand script. */
@@ -123,7 +138,9 @@ fun HomeContent(
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         callbacks.startEditing()
     }
-    val rows = remember(tiles) { tiles?.let(::tileRows) }
+    val items = remember(tiles) { tiles?.let { SurfaceEngine.fromTiles(it, SurfaceSpec.Home) } }
+    val scroll = rememberScrollState()
+    val dragState = remember { SurfaceDragState() }
     Box(
         Modifier
             .fillMaxSize()
@@ -137,57 +154,60 @@ fun HomeContent(
                     WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).union(WindowInsets(bottom = 28.dp)),
                 ),
         ) {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") {
-                    HomeHeader(
-                        header,
-                        onLongPress = callbacks.openOptions,
-                        modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().height(64.dp),
-                    )
-                }
+                HomeHeader(
+                    header,
+                    onLongPress = callbacks.openOptions,
+                    modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().height(64.dp),
+                )
                 if (editing) {
-                    item(key = "edit-bar") { EditBar(callbacks) }
+                    EditBar(callbacks)
                 }
-                if (rows != null) {
-                    items(rows, key = { row -> row.joinToString("+") { it.id } }) { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { tile ->
-                                val isFirst = tiles?.firstOrNull()?.id == tile.id
-                                val isLast = tiles?.lastOrNull()?.id == tile.id
-                                Box(
-                                    Modifier
-                                        .then(if (tile.size.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
-                                        .height(tile.size.heightDp.dp)
-                                        .longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing),
-                                ) {
-                                    SharedTile(tile, data, tileActions, expandedId, liveWeb && !editing, startEditing, sharedScope)
-                                    if (editing) {
-                                        TileEditOverlay(tile, isFirst, isLast, edit, callbacks.openTileSettings)
-                                    }
-                                }
-                            }
-                            if (row.size == 1 && !row.first().size.fullWidth) Spacer(Modifier.weight(1f))
+                if (items != null) {
+                    TileSurface(
+                        spec = SurfaceSpec.Home,
+                        items = items,
+                        editing = editing,
+                        dragState = dragState,
+                        edgeDrop = callbacks.edgeDrop,
+                        onMove = callbacks.moveTile,
+                        onAutoScroll = { scroll.dispatchRawDelta(it) },
+                        editOverlay = { item ->
+                            TileEditOverlay(
+                                item.tileForDrawing(),
+                                isFirst = items.firstOrNull()?.id == item.id,
+                                isLast = items.lastOrNull()?.id == item.id,
+                                edit = edit,
+                                onSettings = callbacks.openTileSettings,
+                            )
+                        },
+                    ) { item ->
+                        val tile = item.tileForDrawing()
+                        Box(Modifier.fillMaxSize().longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing)) {
+                            SharedTile(tile, data, tileActions, expandedId, liveWeb && !editing, startEditing, sharedScope)
                         }
                     }
                     if (tiles.isNullOrEmpty()) {
-                        item(key = "empty") {
-                            Text(
-                                "No tiles. Long-press here or open options to add some.",
-                                style = LauncherTheme.type.ui(13.sp, LauncherColors.TextMuted),
-                                modifier = Modifier.padding(8.dp).clickable(role = Role.Button, onClick = callbacks.addTile),
-                            )
-                        }
+                        Text(
+                            "No tiles. Long-press here or open options to add some.",
+                            style = LauncherTheme.type.ui(13.sp, LauncherColors.TextMuted),
+                            modifier = Modifier.padding(8.dp).clickable(role = Role.Button, onClick = callbacks.addTile),
+                        )
                     }
                 }
             }
             FavouritesRow(favourites, callbacks, Modifier.padding(horizontal = 26.dp).fillMaxWidth())
             SearchRow(callbacks, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
         }
-        GrabHandle(callbacks.openOptions, Modifier.align(Alignment.TopCenter))
+        EdgeDropStrip(dragState, callbacks.edgeDrop, Modifier.align(Alignment.TopCenter))
+        GrabHandle(callbacks, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -268,10 +288,11 @@ private fun BarPill(label: String, icon: String, onClick: () -> Unit) {
 
 /**
  * 40×4 handle, 6dp from the top. When the camera punch-hole sits over it, it moves just
- * below the hole. Tapping it opens launcher options until the quick panel (phase 9).
+ * below the hole. Pulling down from anywhere along the top edge drags the shade open; tapping
+ * the handle opens it too.
  */
 @Composable
-private fun GrabHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GrabHandle(callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val view = LocalView.current
     // Reading the cutout inset recomposes this when the window's insets arrive or change.
@@ -288,13 +309,21 @@ private fun GrabHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.cd_quick_settings)
     Box(
         modifier
-            .padding(top = top)
-            .size(width = 72.dp, height = 20.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+            .fillMaxWidth()
+            .height(top + 22.dp)
+            .verticalDragWithVelocity(onDelta = callbacks.shadeDrag, onEnd = callbacks.shadeSettle),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(LauncherColors.Handle))
+        Box(
+            Modifier
+                .padding(top = top)
+                .size(width = 72.dp, height = 20.dp)
+                .clickable(role = Role.Button, onClick = callbacks.openShade)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(LauncherColors.Handle))
+        }
     }
 }
 
