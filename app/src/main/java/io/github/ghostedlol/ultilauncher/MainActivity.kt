@@ -9,6 +9,11 @@ import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.ghostedlol.ultilauncher.shell.ShellController
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -29,6 +34,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var iconLoader: AppIconLoader
 
+    @Inject lateinit var shell: ShellController
+
     private val homeViewModel: HomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +46,14 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.statusBars())
+        }
+        // The launcher draws its own bottom tab bar, so the system navigation bar is hidden on
+        // this window (a swipe from the edge reveals it briefly). Safe mode turns this off.
+        // This only affects this window: other apps keep Android's navigation.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                shell.barEnabled.collect { applyNavigationBar(it) }
+            }
         }
         // Back on the home screen itself has nowhere to go; screens on top handle it first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -52,6 +67,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun applyNavigationBar(hidden: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) controller.hide(WindowInsetsCompat.Type.navigationBars())
+        else controller.show(WindowInsetsCompat.Type.navigationBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Dialogs, the keyboard and system panels can bring the bar back; hide it again.
+        if (hasFocus) applyNavigationBar(shell.barEnabled.value)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shell.onLauncherResumed()
     }
 
     /** Home pressed while the launcher is already in front: return to page 1. */

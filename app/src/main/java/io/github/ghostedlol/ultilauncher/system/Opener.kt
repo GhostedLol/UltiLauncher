@@ -8,19 +8,23 @@ import android.net.Uri
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.search.VideoProvider
+import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Starts other apps and links. Every call fails quietly to the next-best target. */
 @Singleton
-class Opener @Inject constructor(@ApplicationContext private val context: Context) {
+class Opener @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val appManager: AppManager,
+) {
 
     private val pm get() = context.packageManager
 
     /** Opens the app, or its Play Store page when it isn't installed. */
     fun openApp(packageName: String) {
         val launch = pm.getLaunchIntentForPackage(packageName)
-        if (launch == null || !start(launch)) openPlayStore(packageName)
+        if (launch == null || !start(launch)) openPlayStore(packageName) else appManager.recordLaunch(packageName)
     }
 
     fun openPlayStore(packageName: String) {

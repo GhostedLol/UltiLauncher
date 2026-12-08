@@ -1,0 +1,51 @@
+package io.github.ghostedlol.ultilauncher.shell
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.ghostedlol.ultilauncher.shell.apps.OpenApp
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Shell state in the shared settings DataStore: tab order, open apps and the bar switches. */
+@Singleton
+class ShellStore @Inject constructor(private val dataStore: DataStore<Preferences>) {
+
+    val order: Flow<List<String>> = dataStore.data.map { ShellCodec.decodeOrder(it[ORDER]) }
+
+    suspend fun setOrder(ids: List<String>) {
+        dataStore.edit { it[ORDER] = ShellCodec.encodeOrder(ids) }
+    }
+
+    suspend fun openApps(): List<OpenApp> = ShellCodec.decodeApps(dataStore.data.first()[OPEN_APPS])
+
+    suspend fun setOpenApps(apps: List<OpenApp>) {
+        dataStore.edit { it[OPEN_APPS] = ShellCodec.encodeApps(apps) }
+    }
+
+    /** False after "Safe mode": the launcher stops hiding the system bar and draws no tab bar. */
+    val barEnabled: Flow<Boolean> = dataStore.data.map { it[BAR_ENABLED] ?: true }
+
+    suspend fun setBarEnabled(enabled: Boolean) {
+        dataStore.edit { it[BAR_ENABLED] = enabled }
+    }
+
+    /** True once the usage-access explanation has been shown (answered or dismissed). */
+    val usagePrompted: Flow<Boolean> = dataStore.data.map { it[USAGE_PROMPTED] ?: false }
+
+    suspend fun setUsagePrompted() {
+        dataStore.edit { it[USAGE_PROMPTED] = true }
+    }
+
+    private companion object {
+        val ORDER = stringPreferencesKey("shell_tab_order")
+        val OPEN_APPS = stringPreferencesKey("shell_open_apps")
+        val BAR_ENABLED = booleanPreferencesKey("shell_bar_enabled")
+        val USAGE_PROMPTED = booleanPreferencesKey("shell_usage_prompted")
+    }
+}

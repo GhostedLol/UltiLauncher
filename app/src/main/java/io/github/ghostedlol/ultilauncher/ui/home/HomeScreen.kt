@@ -28,7 +28,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -57,6 +61,11 @@ import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListe
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
+import io.github.ghostedlol.ultilauncher.shell.ShellSurface
+import io.github.ghostedlol.ultilauncher.shell.ShellViewModel
+import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
+import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
+import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.ui.home.edit.AddTileSheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.CategorySheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.TileSettingsSheet
@@ -88,7 +97,14 @@ private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, 
 fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
+    shellViewModel: ShellViewModel = hiltViewModel(),
 ) {
+    val shell = shellViewModel.shell
+    val shellTabs by shell.tabs.collectAsStateWithLifecycle()
+    val surface by shell.surface.collectAsStateWithLifecycle()
+    val barEnabled by shell.barEnabled.collectAsStateWithLifecycle()
+    val usagePrompt by shell.usagePrompt.collectAsStateWithLifecycle()
+    val claudeOpen by shell.claude.open.collectAsStateWithLifecycle()
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
     val showFavourites by homeViewModel.showFavourites.collectAsStateWithLifecycle()
@@ -108,6 +124,7 @@ fun HomeScreen(
     var addSheetOpen by remember { mutableStateOf(false) }
     var settingsTileId by remember { mutableStateOf<String?>(null) }
     var categoryApp by remember { mutableStateOf<AppEntry?>(null) }
+    var overlayInfoOpen by remember { mutableStateOf(false) }
     var resumes by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -121,15 +138,30 @@ fun HomeScreen(
         searchViewModel.clear()
     }
 
+    // Mini Claude is a shell tab: showing its expanded tile opens the tab, and the bar's tab,
+    // Home button and X drive the tile back.
+    val claudeShown = expandedTile?.type == TileType.Claude
+    LaunchedEffect(claudeShown) { if (claudeShown) shell.claudeShown() else shell.claudeHidden() }
+    LaunchedEffect(surface) {
+        val front = surface
+        if (front is ShellSurface.InLauncher && front.tabId == ClaudeTabSource.TAB_ID && !claudeShown) {
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        } else if (front is ShellSurface.Home && claudeShown) {
+            expandedId = null
+        }
+    }
+
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     LifecycleResumeEffect(Unit) {
+        shell.onLauncherResumed()
         homeViewModel.recheckPermissions()
         resumes++
         onPauseOrDispose { }
     }
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
+            shell.showHome()
             closeSearch()
             expandedId = null
             optionsOpen = false
@@ -170,8 +202,11 @@ fun HomeScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { webTabs.destroyAll() } }
-    LaunchedEffect(tiles) {
-        tiles?.let { list -> webTabs.retainOnly(list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id } + CLAUDE_TAB_ID) }
+    LaunchedEffect(tiles, claudeOpen) {
+        tiles?.let { list ->
+            val keep = list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id }
+            webTabs.retainOnly(if (claudeOpen) keep + CLAUDE_TAB_ID else keep)
+        }
     }
 
     // Voice input: search by default, or whichever composer asked for it.
@@ -284,7 +319,13 @@ fun HomeScreen(
         appActions = appActions,
     )
 
+    val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
+    val inLauncherRenderer = shellTabs.firstOrNull { it.id == inLauncherTabId }?.let { shell.renderers[it.sourceId] }
+    val barVisible = barEnabled && shellTabs.isNotEmpty() && !searchOpen && !optionsOpen && !editing
+
     CompositionLocalProvider(LocalWebTabs provides webTabs) {
+      Column(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+        Box(Modifier.weight(1f)) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
@@ -352,7 +393,7 @@ fun HomeScreen(
             }
         }
 
-        AnimatedVisibility(searchOpen, enter = fadeIn(), exit = fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(searchOpen, enter = fadeIn(), exit = fadeOut()) {
             SearchScreen(
                 query = query,
                 results = results,
@@ -373,7 +414,7 @@ fun HomeScreen(
             )
         }
 
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             optionsOpen,
             enter = fadeIn(tween(250)) + slideInVertically(tween(350, easing = ExpandEasing)) { it / 8 },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(250)) { it / 8 },
@@ -382,10 +423,13 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, resumes) {
+                state = remember(theme, showFavourites, tileData.notificationAccess, resumes, barEnabled) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
+                        shellBar = barEnabled,
+                        usageAccess = shell.hasUsageAccess,
+                        overlayAccess = ShellAccessibilityService.isEnabled(context),
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -410,12 +454,76 @@ fun HomeScreen(
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                     defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
+                    toggleShellBar = { shell.setBarEnabled(!barEnabled) },
+                    usageAccess = {
+                        shell.markUsagePrompted()
+                        opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    },
+                    overlayAccess = { overlayInfoOpen = true },
+                    safeMode = {
+                        shell.setBarEnabled(false)
+                        opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
+                        toast("Custom bar is off. Choose Pixel Launcher as your home app.")
+                    },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
                 ),
             )
         }
+
+        // In-launcher tabs from other sources (browser…) draw their page above home.
+        if (inLauncherTabId != null && inLauncherRenderer != null) {
+            Box(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+                inLauncherRenderer.Render(inLauncherTabId, Modifier.fillMaxSize())
+            }
+            BackHandler { shell.showHome() }
+        }
+        }
+
+        AnimatedVisibility(barVisible, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            ShellTabBar(
+                tabs = shellTabs,
+                activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
+                homeActive = surface is ShellSurface.Home,
+                onHome = {
+                    shell.showHome()
+                    homeViewModel.onHomePressed()
+                },
+                onOpen = shell::open,
+                onClose = shell::close,
+                onReorder = shell::commitOrder,
+                usagePrompt = usagePrompt,
+                onUsageAllow = {
+                    shell.markUsagePrompted()
+                    opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                },
+                onUsageDismiss = shell::markUsagePrompted,
+            )
+        }
+      }
+    }
+
+    if (overlayInfoOpen) {
+        AlertDialog(
+            onDismissRequest = { overlayInfoOpen = false },
+            title = { Text("Show the tab bar over other apps?") },
+            text = {
+                Text(
+                    "This uses an Android accessibility service. It only learns which app is in front and draws " +
+                        "the bar on top of it; it does not read your screen. Android still shows its own navigation " +
+                        "in other apps, and the bar covers a strip at the bottom of them. It stays off until you " +
+                        "turn \"UltiLauncher tab bar\" on in Accessibility settings.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    overlayInfoOpen = false
+                    opener.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text("Open Accessibility settings") }
+            },
+            dismissButton = { TextButton(onClick = { overlayInfoOpen = false }) { Text("Not now") } },
+        )
     }
 
     if (addSheetOpen) {
