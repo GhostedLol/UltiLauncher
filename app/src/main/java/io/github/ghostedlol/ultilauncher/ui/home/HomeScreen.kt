@@ -57,6 +57,10 @@ import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListe
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeScreen
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeTileInfo
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeViewModel
+import io.github.ghostedlol.ultilauncher.ui.claude.LocalClaudeTile
 import io.github.ghostedlol.ultilauncher.ui.home.edit.AddTileSheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.CategorySheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.TileSettingsSheet
@@ -88,6 +92,7 @@ private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, 
 fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
+    claudeViewModel: ClaudeViewModel = hiltViewModel(),
 ) {
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
@@ -97,6 +102,10 @@ fun HomeScreen(
     val tiles by homeViewModel.tiles.collectAsStateWithLifecycle()
     val tileData by homeViewModel.tileData.collectAsStateWithLifecycle()
     val theme by homeViewModel.theme.collectAsStateWithLifecycle()
+    val claudeKey by claudeViewModel.engine.hasKey.collectAsStateWithLifecycle()
+    val claudeModel by claudeViewModel.engine.model.collectAsStateWithLifecycle()
+    val claudeEffort by claudeViewModel.engine.effort.collectAsStateWithLifecycle()
+    val claudeProjects by claudeViewModel.engine.projects.collectAsStateWithLifecycle()
     val query by searchViewModel.query.collectAsStateWithLifecycle()
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
@@ -220,10 +229,40 @@ fun HomeScreen(
     val claudeSender = remember { ClaudeSender(context, scope) }
     /** Opens mini Claude on a new chat; a non-blank [prompt] is typed into the composer and sent. */
     fun openClaude(from: TileConfig?, url: String, prompt: String? = null) {
+        claudeViewModel.show(ClaudeScreen.Web)
         val tab = webTabs.get(CLAUDE_TAB_ID, url)
         if (!prompt.isNullOrBlank()) claudeSender.send(tab, CLAUDE_HOME, prompt) else tab.load(url)
         expandedId = (from ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
     }
+
+    /** API chat when a key is set (blank prompt opens the Claude home); otherwise claude.ai as before. */
+    fun askClaudeApi(from: TileConfig?, prompt: String): Boolean {
+        if (claudeKey != true) return false
+        if (prompt.isBlank()) claudeViewModel.show(ClaudeScreen.Home) else claudeViewModel.ask(prompt)
+        expandedId = (from ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        return true
+    }
+    fun openClaudeSettings() {
+        claudeViewModel.show(ClaudeScreen.Settings)
+        optionsOpen = false
+        expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+    }
+    val claudeInfo = ClaudeTileInfo(
+        hasKey = claudeKey,
+        model = claudeModel,
+        effort = claudeEffort,
+        projects = claudeProjects.orEmpty(),
+        setModelEffort = claudeViewModel.engine::setModelAndEffort,
+        openSettings = ::openClaudeSettings,
+        openProjects = {
+            claudeViewModel.show(ClaudeScreen.Projects)
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        },
+        openProject = { id ->
+            claudeViewModel.show(ClaudeScreen.ProjectEditor(id))
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        },
+    )
 
     val opener = homeViewModel.opener
     val tileActions = TileActions(
@@ -232,7 +271,7 @@ fun HomeScreen(
         launch = homeViewModel::launch,
         expand = { expandedId = it.id },
         askClaude = { tile, text ->
-            openClaude(tile, CLAUDE_HOME, text)
+            if (!askClaudeApi(tile, text.trim())) openClaude(tile, CLAUDE_HOME, text)
         },
         openClaudePath = { tile, path -> openClaude(tile, "https://claude.ai/$path") },
         voiceInput = { target -> startVoice(target) },
@@ -284,7 +323,7 @@ fun HomeScreen(
         appActions = appActions,
     )
 
-    CompositionLocalProvider(LocalWebTabs provides webTabs) {
+    CompositionLocalProvider(LocalWebTabs provides webTabs, LocalClaudeTile provides claudeInfo) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
@@ -365,7 +404,7 @@ fun HomeScreen(
                     onPlayStore = searchViewModel::openPlayStore,
                     onAskClaude = { q ->
                         closeSearch()
-                        openClaude(null, CLAUDE_HOME, q)
+                        if (!askClaudeApi(null, q.trim())) openClaude(null, CLAUDE_HOME, q)
                     },
                     onVideo = searchViewModel::searchVideo,
                     onWeb = searchViewModel::searchWeb,
@@ -382,13 +421,14 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, resumes) {
+                state = remember(theme, showFavourites, tileData.notificationAccess, resumes, claudeKey, claudeModel, claudeEffort) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+                        claudeSummary = if (claudeKey == true) "Key saved · ${claudeModel.label} ${claudeEffort.label}" else "Add a key to chat in the launcher",
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                     )
                 },
@@ -396,6 +436,7 @@ fun HomeScreen(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
                     setShowFavourites = homeViewModel::setShowFavourites,
+                    claudeSettings = ::openClaudeSettings,
                     editTiles = {
                         optionsOpen = false
                         editing = true

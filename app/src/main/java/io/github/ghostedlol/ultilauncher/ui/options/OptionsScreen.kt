@@ -54,6 +54,8 @@ data class OptionsState(
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
     val version: String = "",
+    /** Subtitle for the Claude API row, e.g. "Key saved · Opus 5.5 High". */
+    val claudeSummary: String = "Add a key to chat in the launcher",
 )
 
 data class OptionsCallbacks(
@@ -68,6 +70,7 @@ data class OptionsCallbacks(
     val locationAccess: () -> Unit = {},
     val defaultHome: () -> Unit = {},
     val appInfo: () -> Unit = {},
+    val claudeSettings: () -> Unit = {},
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
@@ -133,6 +136,11 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             style = type.ui(12.sp, LauncherColors.Placeholder),
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
+
+        Section("Claude")
+        Group {
+            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Claude API key and model", state.claudeSummary, onClick = callbacks.claudeSettings)
+        }
 
         Section("System")
         Group {

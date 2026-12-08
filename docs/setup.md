@@ -61,4 +61,20 @@ If Android blocks notification access as a "restricted setting" (sideloaded apps
 
 ## Mini Claude
 
-The Claude tile opens claude.ai inside the launcher and uses your Claude login. Sign in with email: Google blocks "Continue with Google" inside embedded browsers. In-app API chat is phase 5.
+The Claude tile opens claude.ai inside the launcher and uses your Claude login. Sign in with email: Google blocks "Continue with Google" inside embedded browsers. It stays available as "claude.ai in launcher" next to the API chat below.
+
+## Claude API key
+
+Claude chat inside the launcher talks to Anthropic's API directly, so it needs your own API key. Without a key the Claude tile keeps opening claude.ai as before.
+
+1. Go to <https://console.anthropic.com/settings/keys> (the Anthropic Console; it is a separate account from claude.ai) and create a key. Add a little credit under Billing.
+2. In the launcher: Launcher options → Claude, or the Claude tile → expand → "Add API key". Paste the key, tap **Test key** (a free call that only checks the key), then **Save**.
+3. Pick the model (Opus 5.5, Sonnet 5.5 or Haiku 5.5) and effort (Low to Max) from the chip on the composer, or set the defaults in the same screen.
+
+Things to know:
+
+- **Billing:** usage is billed to your Anthropic API account at API prices, not covered by a claude.ai Pro or Max subscription. Higher effort and bigger attachments use more tokens.
+- **Where it is stored:** the key is encrypted with an Android Keystore key (AES-256-GCM) in the app's private storage, is excluded from backups, is never logged, and is sent only to api.anthropic.com. "Remove key" deletes it.
+- **Chats and projects are local.** They are JSON files in the app's private storage (not synced, lost on uninstall). claude.ai chats and projects can't be synced into the launcher: Anthropic has no public API for them. Use "Open in Claude app" or "claude.ai in launcher" for those.
+- **Attachments:** images (JPEG, PNG, GIF, WebP, up to 5 MB each) and PDFs (up to 20 MB). Local projects can also pin text files (up to 400 KB). Pinned files are sent with every message in the project.
+- **Not included:** claude.ai artifacts, scheduled tasks and Claude Code sessions (PC link, phase 7) are not part of API chat.
