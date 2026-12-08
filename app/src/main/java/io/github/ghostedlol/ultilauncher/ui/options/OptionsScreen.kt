@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
 data class OptionsState(
     val theme: LauncherThemeChoice = LauncherThemeChoice.Default,
+    val showFavourites: Boolean = true,
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
@@ -57,6 +59,7 @@ data class OptionsState(
 data class OptionsCallbacks(
     val close: () -> Unit = {},
     val setTheme: (LauncherThemeChoice) -> Unit = {},
+    val setShowFavourites: (Boolean) -> Unit = {},
     val editTiles: () -> Unit = {},
     val addTile: () -> Unit = {},
     val resetTiles: () -> Unit = {},
@@ -105,6 +108,12 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             OptionRow(LineIcons.PLUS, LauncherColors.IconGreen, "Add a tile", "Messages, video, stocks, web tab, weather…", onClick = callbacks.addTile)
             Divider()
             OptionRow(LineIcons.REFRESH, LauncherColors.IconRed, "Reset home layout", "Back to the default tiles", onClick = callbacks.resetTiles)
+            Divider()
+            OptionRow(
+                LineIcons.HOME, LauncherColors.IconBlue, "Show favourites",
+                "The app row above search · hidden while none are set",
+                toggle = state.showFavourites, onClick = { callbacks.setShowFavourites(!state.showFavourites) },
+            )
         }
 
         Section("Access")
@@ -155,10 +164,10 @@ private fun Group(content: @Composable () -> Unit) {
 private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thickness = 1.dp, color = LauncherColors.Divider)
 
 @Composable
-private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, onClick: () -> Unit) {
+private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -167,7 +176,9 @@ private fun OptionRow(icon: String, color: Color, title: String, subtitle: Strin
             Text(title, style = type.ui(15.sp, weight = FontWeight.Medium))
             Text(subtitle, style = type.ui(12.sp, LauncherColors.TextMuted))
         }
-        when (status) {
+        if (toggle != null) {
+            Switch(checked = toggle, onCheckedChange = null)
+        } else when (status) {
             true -> Text("On", style = type.ui(12.sp, LauncherColors.Online, FontWeight.Medium))
             false -> Text("Allow", style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))
             null -> LineIcon(LineIcons.CHEVRON_RIGHT, LauncherColors.Placeholder, size = 14.dp)

@@ -94,6 +94,14 @@ class HomeViewModel @Inject constructor(
     val theme: StateFlow<LauncherThemeChoice> = settings.theme
         .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherThemeChoice.Default)
 
+    /** Null until the setting loads, so the row never flashes in and out. */
+    val showFavourites: StateFlow<Boolean?> = settings.showFavourites.map<Boolean, Boolean?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setShowFavourites(show: Boolean) {
+        viewModelScope.launch { settings.setShowFavourites(show) }
+    }
+
     /** Null while the layout loads. */
     val tiles: StateFlow<List<TileConfig>?> = settings.tiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -176,8 +184,9 @@ class HomeViewModel @Inject constructor(
             quotes = q,
             weather = w,
             device = device,
+            notificationsReady = true,
         )
-    }.stateIn(viewModelScope, whileShown, TileData())
+    }.stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages

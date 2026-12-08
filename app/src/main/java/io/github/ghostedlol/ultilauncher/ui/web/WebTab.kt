@@ -39,6 +39,9 @@ class WebTab(context: Context, initialUrl: String, private val onFileChooser: (V
     var canGoForward by mutableStateOf(false)
         private set
 
+    /** Called after every page finishes loading (used by mini Claude's send). */
+    var pageFinishedListener: ((String) -> Unit)? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     val webView: WebView = WebView(context).apply {
         settings.javaScriptEnabled = true
@@ -60,7 +63,10 @@ class WebTab(context: Context, initialUrl: String, private val onFileChooser: (V
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = update(view)
-            override fun onPageFinished(view: WebView, url: String) = update(view)
+            override fun onPageFinished(view: WebView, url: String) {
+                update(view)
+                pageFinishedListener?.invoke(url)
+            }
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = update(view)
         }
         webChromeClient = object : WebChromeClient() {

@@ -90,6 +90,9 @@ data class HomeCallbacks(
     val appActions: AppActions = AppActions(),
 )
 
+/** Reserved space between the scrolling tiles and the favourites row. */
+private val FavouritesGap = 12.dp
+
 /** cubic-bezier(.2,.9,.15,1) from the mockup's expand script. */
 val ExpandEasing = CubicBezierEasing(0.2f, 0.9f, 0.15f, 1f)
 const val EXPAND_MS = 550
@@ -111,6 +114,7 @@ fun HomeContent(
     tiles: List<TileConfig>?,
     data: TileData,
     callbacks: HomeCallbacks,
+    showFavourites: Boolean = true,
     tileActions: TileActions = TileActions(),
     editing: Boolean = false,
     edit: TileEditActions = TileEditActions(),
@@ -123,7 +127,13 @@ fun HomeContent(
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         callbacks.startEditing()
     }
-    val rows = remember(tiles) { tiles?.let(::tileRows) }
+    // The notifications tile only takes space while there is something to show (always while editing).
+    val hideNotifications = !editing && (!data.notificationsReady || (data.notificationAccess && data.notifications.isEmpty()))
+    val visibleTiles = remember(tiles, hideNotifications) {
+        if (hideNotifications) tiles?.filterNot { it.type == TileType.Notifications } else tiles
+    }
+    val rows = remember(visibleTiles) { visibleTiles?.let(::tileRows) }
+    val favouritesVisible = showFavourites && (editing || !favourites.isNullOrEmpty())
     Box(
         Modifier
             .fillMaxSize()
@@ -156,8 +166,8 @@ fun HomeContent(
                     items(rows, key = { row -> row.joinToString("+") { it.id } }) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { tile ->
-                                val isFirst = tiles?.firstOrNull()?.id == tile.id
-                                val isLast = tiles?.lastOrNull()?.id == tile.id
+                                val isFirst = visibleTiles?.firstOrNull()?.id == tile.id
+                                val isLast = visibleTiles?.lastOrNull()?.id == tile.id
                                 Box(
                                     Modifier
                                         .then(if (tile.size.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
@@ -173,7 +183,7 @@ fun HomeContent(
                             if (row.size == 1 && !row.first().size.fullWidth) Spacer(Modifier.weight(1f))
                         }
                     }
-                    if (tiles.isNullOrEmpty()) {
+                    if (visibleTiles.isNullOrEmpty() && tiles.isNullOrEmpty()) {
                         item(key = "empty") {
                             Text(
                                 "No tiles. Long-press here or open options to add some.",
@@ -184,7 +194,11 @@ fun HomeContent(
                     }
                 }
             }
-            FavouritesRow(favourites, callbacks, Modifier.padding(horizontal = 26.dp).fillMaxWidth())
+            if (favouritesVisible) {
+                // Fixed gap: tiles scroll in the region above and never run under the row.
+                Spacer(Modifier.height(FavouritesGap))
+                FavouritesRow(favourites, editing, callbacks, Modifier.padding(horizontal = 26.dp).fillMaxWidth())
+            }
             SearchRow(callbacks, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
         }
         GrabHandle(callbacks.openOptions, Modifier.align(Alignment.TopCenter))
@@ -331,15 +345,16 @@ private fun HomeHeader(state: HeaderState?, onLongPress: () -> Unit, modifier: M
     }
 }
 
-/** Five favourite slots; empty slots open the app drawer, where long-press adds a favourite. */
+/** Five favourite slots; while editing, empty slots show a placeholder that opens the app drawer, where long-press adds a favourite. */
 @Composable
-private fun FavouritesRow(favourites: List<AppEntry>?, callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
+private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
         repeat(FavouritesRepository.MAX) { index ->
             val app = favourites?.getOrNull(index)
             when {
                 app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) { AppIcon(app) }
                 favourites == null -> Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(LauncherColors.IconTile))
+                !editing -> Spacer(Modifier.size(52.dp))
                 else -> Box(
                     Modifier
                         .size(52.dp)

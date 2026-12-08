@@ -36,6 +36,8 @@ data class TileData(
     val quotes: Map<String, Quote?> = emptyMap(),
     val weather: WeatherState = WeatherState.NeedsPermission,
     val device: DeviceStatus? = null,
+    /** False until the first real notification state has arrived (home hides the tile until then). */
+    val notificationsReady: Boolean = true,
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
