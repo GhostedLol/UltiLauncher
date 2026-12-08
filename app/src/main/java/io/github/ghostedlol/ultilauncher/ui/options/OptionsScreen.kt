@@ -51,6 +51,8 @@ data class OptionsState(
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
+    val googleConfigured: Boolean = false,
+    val googleEmail: String? = null,
     val version: String = "",
 )
 
@@ -63,6 +65,8 @@ data class OptionsCallbacks(
     val notificationAccess: () -> Unit = {},
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
+    val googleAccount: () -> Unit = {},
+    val authenticator: () -> Unit = {},
     val defaultHome: () -> Unit = {},
     val appInfo: () -> Unit = {},
 )
@@ -105,6 +109,21 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             OptionRow(LineIcons.PLUS, LauncherColors.IconGreen, "Add a tile", "Messages, video, stocks, web tab, weather…", onClick = callbacks.addTile)
             Divider()
             OptionRow(LineIcons.REFRESH, LauncherColors.IconRed, "Reset home layout", "Back to the default tiles", onClick = callbacks.resetTiles)
+        }
+
+        Section("Google")
+        Group {
+            OptionRow(
+                LineIcons.PEOPLE, LauncherColors.IconBlue, "Google account",
+                when {
+                    state.googleEmail != null -> "${state.googleEmail} · tap to disconnect"
+                    state.googleConfigured -> "Connect for unread Gmail and recent Drive files"
+                    else -> "Google sign-in isn't configured (see docs/setup.md)"
+                },
+                onClick = callbacks.googleAccount,
+            )
+            Divider()
+            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Authenticator", "Codes behind your fingerprint or screen lock", onClick = callbacks.authenticator)
         }
 
         Section("Access")

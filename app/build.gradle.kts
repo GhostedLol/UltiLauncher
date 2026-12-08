@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -10,6 +12,17 @@ plugins {
 val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith("v") }
 val appVersionName: String = tagName?.removePrefix("v") ?: "0.1.0-dev"
 val appVersionCode: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+// Web OAuth client ID for "Sign in with Google" (see docs/setup.md). Never committed:
+// taken from the environment, a Gradle property, or local.properties. Empty = sign-in shows "not configured".
+val googleWebClientId: String = (
+    System.getenv("GOOGLE_WEB_CLIENT_ID")
+        ?: providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orNull
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
+            Properties().apply { f.inputStream().use { load(it) } }.getProperty("GOOGLE_WEB_CLIENT_ID")
+        }
+        ?: ""
+    ).trim().replace("\\", "").replace("\"", "")
 
 // Release signing comes only from environment variables (GitHub Actions secrets).
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
@@ -26,6 +39,7 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     signingConfigs {
@@ -69,6 +83,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -105,6 +120,14 @@ dependencies {
     implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.play.services.auth)
+    implementation(libs.play.services.code.scanner)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

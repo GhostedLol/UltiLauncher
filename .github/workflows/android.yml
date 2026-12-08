@@ -52,10 +52,27 @@ jobs:
 
       - name: Assemble debug and preview, unit tests, lint
         env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assemblePreview testDebugUnitTest lintDebug
+
+      # Paste these into the Android OAuth clients in Google Cloud (docs/setup.md). Certificate
+      # fingerprints are public information, not secrets.
+      - name: Print signing certificate SHA-1 (for Google OAuth)
+        if: github.event_name != 'pull_request'
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_PATH" ]; then
+            echo "Preview/debug are signed with the release key:"
+            keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -alias "$RELEASE_KEY_ALIAS" -storepass "$RELEASE_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" || true
+          else
+            echo "Preview/debug are signed with the cached debug key:"
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+          fi
 
       - name: Remove keystore
         if: always()
@@ -118,6 +135,7 @@ jobs:
 
       - name: Assemble release
         env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}

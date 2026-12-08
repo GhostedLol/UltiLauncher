@@ -13,6 +13,7 @@ import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
+import io.github.ghostedlol.ultilauncher.data.google.GoogleRepository
 import io.github.ghostedlol.ultilauncher.data.media.MediaRepository
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
@@ -66,6 +67,7 @@ class HomeViewModel @Inject constructor(
     private val weatherRepository: WeatherRepository,
     private val mediaRepository: MediaRepository,
     deviceRepository: DeviceRepository,
+    private val googleRepository: GoogleRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -159,7 +161,7 @@ class HomeViewModel @Inject constructor(
         calendar,
     ) { apps, access, notifications, playing, cal -> Live(apps, access, notifications, playing, cal) }
 
-    val tileData: StateFlow<TileData> = combine(
+    private val tileDataBase: Flow<TileData> = combine(
         live,
         quotes,
         weather,
@@ -177,7 +179,10 @@ class HomeViewModel @Inject constructor(
             weather = w,
             device = device,
         )
-    }.stateIn(viewModelScope, whileShown, TileData())
+    }
+
+    val tileData: StateFlow<TileData> = combine(tileDataBase, googleRepository.state) { data, google -> data.copy(google = google) }
+        .stateIn(viewModelScope, whileShown, TileData())
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -189,6 +194,12 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { seedFavourites() }
+        viewModelScope.launch {
+            while (true) {
+                delay(GOOGLE_REFRESH_MS)
+                googleRepository.refresh()
+            }
+        }
     }
 
     /** First run: phone, messages, browser, camera and Photos, whichever are installed. */
@@ -207,6 +218,7 @@ class HomeViewModel @Inject constructor(
 
     fun recheckPermissions() {
         permissionChecks.value++
+        googleRepository.refresh()
     }
 
     fun refreshWeather() {
@@ -315,6 +327,7 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val WEATHER_REFRESH_MS = 30 * 60_000L
+        const val GOOGLE_REFRESH_MS = 10 * 60_000L
         const val STOCKS_REFRESH_MS = 5 * 60_000L
     }
 }

@@ -2,7 +2,7 @@ package io.github.ghostedlol.ultilauncher
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -23,7 +23,7 @@ import io.github.ghostedlol.ultilauncher.ui.theme.UltiLauncherTheme
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject lateinit var fonts: LauncherFonts
 

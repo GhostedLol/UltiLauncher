@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
+import io.github.ghostedlol.ultilauncher.data.google.GoogleState
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
@@ -36,6 +37,7 @@ data class TileData(
     val quotes: Map<String, Quote?> = emptyMap(),
     val weather: WeatherState = WeatherState.NeedsPermission,
     val device: DeviceStatus? = null,
+    val google: GoogleState = GoogleState(),
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -71,4 +73,7 @@ data class TileActions(
     val mediaOpen: () -> Unit = {},
     val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
     val openTileSettings: (TileConfig) -> Unit = {},
+    /** Google sign-in and permission flow (see ui/google/GoogleController). */
+    val googleConnect: () -> Unit = {},
+    val openAuthenticator: () -> Unit = {},
 )

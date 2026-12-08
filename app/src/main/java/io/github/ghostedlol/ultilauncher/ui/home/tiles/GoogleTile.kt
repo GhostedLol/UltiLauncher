@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.google.DriveFile
+import io.github.ghostedlol.ultilauncher.data.google.DriveKind
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.system.Packages
@@ -57,7 +60,37 @@ fun calendarRow(data: TileData, actions: TileActions): GoogleRowModel = when (va
     }
 }
 
+/** Coloured line icon for a Drive file, by MIME type. */
+fun driveIcon(file: DriveFile): Pair<String, Color> = when (file.kind) {
+    DriveKind.Doc -> LineIcons.DOC to LauncherColors.IconBlue
+    DriveKind.Sheet -> LineIcons.SHEET to LauncherColors.IconGreen
+    DriveKind.Slides -> LineIcons.SLIDES to LauncherColors.IconOrange
+    DriveKind.Form -> LineIcons.FORM to LauncherColors.IconPurple
+    DriveKind.Pdf -> LineIcons.FILE to LauncherColors.IconRed
+    DriveKind.Image -> LineIcons.CAMERA to LauncherColors.IconTeal
+    DriveKind.Video -> LineIcons.PLAY to LauncherColors.IconRed
+    DriveKind.Folder -> LineIcons.FOLDER to LauncherColors.IconYellow
+    DriveKind.Other -> LineIcons.FILE to LauncherColors.IconGreen
+}
+
+fun driveFileRow(file: DriveFile, actions: TileActions): GoogleRowModel {
+    val (icon, color) = driveIcon(file)
+    return GoogleRowModel(icon, color, file.name, file.modifiedTime?.let { ago(it) }.orEmpty()) {
+        file.webViewLink?.let(actions.openUrl) ?: actions.openApp(Packages.DRIVE)
+    }
+}
+
 fun gmailRow(data: TileData, actions: TileActions): GoogleRowModel {
+    val summary = data.google.mail
+    if (data.google.status == GoogleStatus.Ready && summary != null) {
+        val open = { actions.openApp(Packages.GMAIL) }
+        return if (summary.unread == 0) {
+            GoogleRowModel(LineIcons.MAIL, LauncherColors.IconRed, "Inbox zero", "Gmail", open)
+        } else {
+            val text = listOfNotNull(summary.sender, summary.subject).joinToString(" — ").ifEmpty { "Unread mail" }
+            GoogleRowModel(LineIcons.MAIL, LauncherColors.IconRed, text, "${summary.unread} unread", open)
+        }
+    }
     if (!data.notificationAccess) {
         return GoogleRowModel(LineIcons.MAIL, LauncherColors.IconRed, "Allow notification access to see new mail", "Allow", actions.requestNotificationAccess)
     }
@@ -72,24 +105,34 @@ fun gmailRow(data: TileData, actions: TileActions): GoogleRowModel {
     }
 }
 
-fun driveRow(actions: TileActions) = GoogleRowModel(
-    LineIcons.FILE, LauncherColors.IconGreen, "Recent files arrive with Google sign-in", "Drive",
-) { actions.openApp(Packages.DRIVE) }
+fun driveRow(data: TileData, actions: TileActions): GoogleRowModel {
+    val green = LauncherColors.IconGreen
+    val google = data.google
+    return when (google.status) {
+        GoogleStatus.Ready -> google.files.firstOrNull()?.let { driveFileRow(it, actions) }
+            ?: GoogleRowModel(LineIcons.FILE, green, "No recent files", "Drive") { actions.openApp(Packages.DRIVE) }
+        GoogleStatus.Loading -> GoogleRowModel(LineIcons.FILE, green, "Loading files…", "", {})
+        GoogleStatus.SignedOut -> GoogleRowModel(LineIcons.FILE, green, "Connect Google to see recent files", "Connect", actions.googleConnect)
+        GoogleStatus.NeedsAuthorization -> GoogleRowModel(LineIcons.FILE, green, "Allow Gmail and Drive access", "Allow", actions.googleConnect)
+        GoogleStatus.Error -> GoogleRowModel(LineIcons.FILE, green, google.error ?: "Couldn't load Drive", "Retry", actions.googleConnect)
+        GoogleStatus.NotConfigured -> GoogleRowModel(LineIcons.FILE, green, "Google sign-in isn't configured", "Drive") { actions.openApp(Packages.DRIVE) }
+    }
+}
 
 fun authenticatorRow(actions: TileActions) = GoogleRowModel(
-    LineIcons.KEY, LauncherColors.IconPurple, "Authenticator", "View codes",
-) { actions.openApp(Packages.AUTHENTICATOR) }
+    LineIcons.KEY, LauncherColors.IconPurple, "Authenticator", "View codes", actions.openAuthenticator,
+)
 
 /**
  * Google tile. Calendar comes from the phone's calendars, mail from Gmail notifications;
- * Drive needs Google sign-in (phase 4). The header expands the full Google view.
+ * Gmail and Drive come from Google sign-in when connected. The header expands the full Google view.
  */
 @Composable
 fun GoogleTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val rows = when (config.size) {
         TileSize.Small -> listOf(calendarRow(data, actions))
         TileSize.Medium -> listOf(calendarRow(data, actions), gmailRow(data, actions))
-        else -> listOf(calendarRow(data, actions), gmailRow(data, actions), driveRow(actions), authenticatorRow(actions))
+        else -> listOf(calendarRow(data, actions), gmailRow(data, actions), driveRow(data, actions), authenticatorRow(actions))
     }
     Tile(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {

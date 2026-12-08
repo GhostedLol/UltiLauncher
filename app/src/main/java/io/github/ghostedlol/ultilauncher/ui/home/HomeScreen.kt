@@ -50,6 +50,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -64,6 +65,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_HOME
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_TAB_ID
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedTile
+import io.github.ghostedlol.ultilauncher.ui.authenticator.AuthenticatorScreen
+import io.github.ghostedlol.ultilauncher.ui.google.rememberGoogleController
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
@@ -103,6 +106,7 @@ fun HomeScreen(
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    var authenticatorOpen by rememberSaveable { mutableStateOf(false) }
     var addSheetOpen by remember { mutableStateOf(false) }
     var settingsTileId by remember { mutableStateOf<String?>(null) }
     var categoryApp by remember { mutableStateOf<AppEntry?>(null) }
@@ -120,6 +124,7 @@ fun HomeScreen(
     }
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    val google = rememberGoogleController(onMessage = ::toast)
 
     LifecycleResumeEffect(Unit) {
         homeViewModel.recheckPermissions()
@@ -131,6 +136,7 @@ fun HomeScreen(
             closeSearch()
             expandedId = null
             optionsOpen = false
+            authenticatorOpen = false
             editing = false
             pager.animateScrollToPage(0)
         }
@@ -138,8 +144,9 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         homeViewModel.messages.collect { toast(it) }
     }
-    BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
+    BackHandler(enabled = authenticatorOpen || searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
         when {
+            authenticatorOpen -> authenticatorOpen = false
             optionsOpen -> optionsOpen = false
             searchOpen -> closeSearch()
             expandedId != null -> expandedId = null
@@ -249,6 +256,8 @@ fun HomeScreen(
         mediaOpen = homeViewModel::mediaOpen,
         setTileSetting = homeViewModel::setTileSettingDebounced,
         openTileSettings = { settingsTileId = it.id },
+        googleConnect = google.connect,
+        openAuthenticator = { authenticatorOpen = true },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },
@@ -377,18 +386,22 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, tileData.notificationAccess, resumes) {
+                state = remember(theme, tileData.notificationAccess, tileData.google, resumes) {
                     OptionsState(
                         theme = theme,
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+                        googleConfigured = tileData.google.status != GoogleStatus.NotConfigured,
+                        googleEmail = tileData.google.account?.email,
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                     )
                 },
                 callbacks = OptionsCallbacks(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
+                    googleAccount = { if (tileData.google.account == null) google.connect() else google.disconnect() },
+                    authenticator = { authenticatorOpen = true },
                     editTiles = {
                         optionsOpen = false
                         editing = true
@@ -409,6 +422,10 @@ fun HomeScreen(
                 ),
             )
         }
+    }
+
+    AnimatedVisibility(authenticatorOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+        AuthenticatorScreen(onClose = { authenticatorOpen = false })
     }
 
     if (addSheetOpen) {
