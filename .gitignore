@@ -1,0 +1,46 @@
+# Gradle / Android
+.gradle/
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# Signing and secrets (never commit)
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+secrets.properties
+.env
+.env.*
+*.pem
+*.p12
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.fleet/
+.kotlin/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+companion/build/
+companion/dist/
+*.spec.bak

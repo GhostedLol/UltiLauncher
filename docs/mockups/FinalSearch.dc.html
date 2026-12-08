@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final · Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="position: relative; width: 412px; height: 915px; box-sizing: border-box; padding: 18px 20px 0; background: #1D1D1D; font-family: Inter, system-ui, sans-serif; color: #ECECEC; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<label style="flex: 1; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: 24px; background: #262626; box-shadow: inset 0 0 0 1.5px #A78BFA">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input aria-label="Search" value="[App name]" style="flex: 1; min-width: 0; border: none; background: transparent; font-family: inherit; font-size: 16px; color: #ECECEC; outline: none">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A9A9A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</label>
+<a href="FinalHome.dc.html" style="font-size: 14px; color: #D4D4D4">Cancel</a>
+</div>
+
+<div style="margin-top: 18px; font-size: 13px; color: #8C8C8C">Not installed · from Play Store</div>
+<div style="margin-top: 6px; height: 72px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #2E2E2E">
+<span style="flex: none; width: 52px; height: 52px; border-radius: 15px; background: #2A2A2A"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">[App name]</span><span style="font-size: 12px; color: #9A9A9A">[Developer] · [Size]</span></span>
+<button style="height: 34px; padding: 0 18px; border: none; border-radius: 17px; background: #A78BFA; color: #1D1530; font-family: inherit; font-size: 13px; font-weight: 600">Install</button>
+</div>
+
+<a href="#" style="height: 48px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #2E2E2E">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+<span style="flex: 1; font-size: 15px">Ask Claude about “[App name]”</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C8C8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+</a>
+
+<div style="margin-top: 14px; font-size: 13px; color: #8C8C8C">Watch</div>
+<div style="margin-top: 2px; display: flex; flex-direction: column">
+<sc-for list="{{ watch }}" as="w" hint-placeholder-count="2">
+<a href="#" style="height: 44px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #2E2E2E">
+<span style="flex: none; width: 48px; height: 28px; border-radius: 6px; background: #2A2A2A; display: flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="#E57A7A" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></span>
+<span style="flex: 1; font-size: 14px">[Video title]</span><span style="font-size: 12px; color: #9A9A9A">{{ w }}</span>
+</a>
+</sc-for>
+</div>
+
+<div style="margin-top: 14px; font-size: 13px; color: #8C8C8C">Web</div>
+<div style="margin-top: 2px; display: flex; flex-direction: column">
+<sc-for list="{{ web }}" as="q" hint-placeholder-count="3">
+<a href="#" style="height: 44px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #2E2E2E">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A9A9A" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<span style="flex: 1; font-size: 14px">[App name] {{ q }}</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C8C8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"></path></svg>
+</a>
+</sc-for>
+</div>
+
+<div style="position: absolute; left: 0; bottom: 0; width: 412px; height: 258px; box-sizing: border-box; padding: 12px 6px 30px; background: #262626; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="3">
+<div style="display: flex; justify-content: center; gap: 6px">
+<sc-for list="{{ r }}" as="k" hint-placeholder-count="10"><span style="width: {{ k.w }}; height: 46px; border-radius: 8px; background: {{ k.bg }}; display: flex; align-items: center; justify-content: center; font-size: {{ k.fs }}; color: #ECECEC">{{ k.l }}</span></sc-for>
+</div>
+</sc-for>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+renderVals() {
+const K = (l) => ({ l, w: '34px', bg: '#3A3A3A', fs: '18px' });
+const W = (l, w) => ({ l, w, bg: '#303030', fs: '13px' });
+return {
+watch: ['YouTube', 'Netflix'],
+web: ['download', 'alternatives', 'review'],
+rows: [
+'qwertyuiop'.split('').map(K),
+'asdfghjkl'.split('').map(K),
+[W('⇧', '50px')].concat('zxcvbnm'.split('').map(K)).concat([W('⌫', '50px')]),
+[W('?123', '64px'), W(',', '34px'), Object.assign(K(' '), { w: '160px' }), W('.', '34px'), Object.assign(W('Go', '64px'), { bg: '#6D4FD8' })]
+]
+};
+}
+}
+</script>
+</body>
+</html>

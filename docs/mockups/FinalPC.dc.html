@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final · PC link</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; box-sizing: border-box; padding: 10px 16px 0; background: #1D1D1D; font-family: Inter, system-ui, sans-serif; color: #ECECEC; display: flex; flex-direction: column">
+
+<span style="align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #383838"></span>
+
+<div style="display: flex; justify-content: space-between; align-items: center; height: 36px; margin-top: 12px">
+<a href="FinalHome.dc.html" style="display: flex; align-items: center; gap: 2px; font-size: 14px; color: #9A9A9A; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Home</a>
+<span style="font-size: 14px; font-weight: 600">PC link</span>
+<button aria-label="PC link settings" style="width: 36px; height: 36px; border: none; border-radius: 12px; background: #252525; color: #D4D4D4; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg></button>
+</div>
+
+<div style="margin-top: 14px; border-radius: 24px; background: #252525; border: 1px solid rgba(255,255,255,.06); padding: 18px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; line-height: 32px">[PC name]</span>
+<span style="display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #1F302A; color: #7FD3A8; font-size: 12px; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 4px; background: #7FD3A8"></span>Online</span>
+</div>
+<div style="font-size: 13px; color: #9A9A9A; margin-top: 2px">Wi-Fi · [n] ms · last synced [time]</div>
+<div style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px">
+<sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+<span style="display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 11px; color: #9A9A9A">{{ s.k }}</span><span style="font-size: 16px; font-weight: 600">{{ s.v }}</span></span>
+<span style="height: 4px; border-radius: 2px; background: #2F2F2F"><span style="display: block; height: 4px; border-radius: 2px; width: {{ s.w }}; background: {{ s.c }}"></span></span>
+</span>
+</sc-for>
+</div>
+</div>
+
+<span style="margin: 18px 4px 8px; font-size: 13px; font-weight: 600">Quick actions</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ actions }}" as="a" hint-placeholder-count="6">
+<button style="height: 88px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.06); border-radius: 18px; background: #252525; color: #ECECEC; font-family: inherit; text-align: left; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer">
+<span style="display: flex; justify-content: space-between; width: 100%"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ a.icon }}"></path></svg><sc-if value="{{ a.on }}" hint-placeholder-val="{{ false }}"><span style="width: 26px; height: 16px; border-radius: 8px; background: #A78BFA; position: relative"><span style="position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 6px; background: #1D1530"></span></span></sc-if></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">{{ a.n }}</span><span style="font-size: 11px; color: #9A9A9A">{{ a.s }}</span></span>
+</button>
+</sc-for>
+</div>
+
+<div style="margin-top: 12px; border-radius: 20px; background: #171717; border: 1px solid #2F2F2F; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace">
+<span style="font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 600; color: #A78BFA">Claude Code on this PC</span>
+<span style="font-size: 12px; color: #8C8C8C">~/[repo] · [branch] · [n] changed files</span>
+<div style="display: flex; gap: 8px; font-family: Inter, system-ui, sans-serif">
+<button style="height: 38px; padding: 0 16px; border: none; border-radius: 12px; background: #A78BFA; color: #1D1530; font-family: inherit; font-size: 13px; font-weight: 600">Start session</button>
+<button style="height: 38px; padding: 0 16px; border: 1px solid #383838; border-radius: 12px; background: transparent; color: #ECECEC; font-family: inherit; font-size: 13px">Resume [Session]</button>
+</div>
+</div>
+
+<div style="margin-top: 12px; height: 56px; box-sizing: border-box; border-radius: 18px; background: #252525; border: 1px solid rgba(255,255,255,.06); padding: 0 16px; display: flex; align-items: center; gap: 12px">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500">Show phone notifications on PC</span><span style="font-size: 11px; color: #9A9A9A">Reply from your keyboard</span></span>
+<span style="width: 40px; height: 24px; border-radius: 12px; background: #A78BFA; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 9px; background: #1D1530"></span></span>
+</div>
+
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ power }}" as="p" hint-placeholder-count="4">
+<button style="height: 44px; border: 1px solid #2F2F2F; border-radius: 12px; background: transparent; color: #E0E0E0; font-family: inherit; font-size: 12px">{{ p }}</button>
+</sc-for>
+</div>
+<span style="margin-top: 6px; font-size: 11px; color: #8C8C8C; text-align: center">PC off? Wake on LAN turns it on from here.</span>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+stats: [
+{ k: 'CPU', v: '[n]%', w: '38%', c: '#A78BFA' },
+{ k: 'GPU', v: '[n]°C', w: '55%', c: '#A78BFA' },
+{ k: 'RAM', v: '[n]%', w: '62%', c: '#A78BFA' },
+{ k: 'Storage', v: '[n] GB free', w: '70%', c: '#7AA2F7' }
+],
+actions: [
+{ n: 'Mirror phone', s: 'Phone on PC', icon: 'M7 3h10v18H7zM11 18h2' },
+{ n: 'Control PC', s: 'Stream to phone', icon: 'M3 5h18v11H3zM8 20h8M12 16v4' },
+{ n: 'Send files', s: 'Phone ⇄ PC', icon: 'M12 16V4M6 10l6-6 6 6M4 20h16' },
+{ n: 'Clipboard', s: 'Sync is on', icon: 'M9 4h6v3H9zM7 5H5v16h14V5h-2', on: true },
+{ n: 'Media', s: 'Play · volume', icon: 'M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM21 16a3 3 0 11-6 0 3 3 0 016 0z' },
+{ n: 'Open on PC', s: 'Send this tab', icon: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' }
+],
+power: ['Lock', 'Sleep', 'Restart', 'Shut down']
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UltiLauncher</string>
+    <string name="search_hint">Search apps, Play Store, web</string>
+    <string name="cd_quick_settings">Quick settings</string>
+    <string name="cd_all_apps">All apps</string>
+    <string name="cd_voice_search">Voice search</string>
+</resources>
