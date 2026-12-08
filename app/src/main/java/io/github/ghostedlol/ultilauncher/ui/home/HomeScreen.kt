@@ -76,6 +76,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedTile
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
+import io.github.ghostedlol.ultilauncher.browser.BrowserController
+import io.github.ghostedlol.ultilauncher.browser.ui.BrowserViewModel
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsScreen
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsState
@@ -98,6 +100,7 @@ fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
     shellViewModel: ShellViewModel = hiltViewModel(),
+    browserViewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val shell = shellViewModel.shell
     val shellTabs by shell.tabs.collectAsStateWithLifecycle()
@@ -142,6 +145,22 @@ fun HomeScreen(
     // Home button and X drive the tile back.
     val claudeShown = expandedTile?.type == TileType.Claude
     LaunchedEffect(claudeShown) { if (claudeShown) shell.claudeShown() else shell.claudeHidden() }
+    // The browser draws inside the shell: when it comes forward (link, search, new tab) its tab
+    // takes the front; when the shell moves away from a browser tab, the browser hides.
+    val browserVisible by browserViewModel.controller.visible.collectAsStateWithLifecycle()
+    val browserActive by browserViewModel.controller.activeId.collectAsStateWithLifecycle()
+    LaunchedEffect(browserVisible, browserActive) {
+        val front = shell.surface.value as? ShellSurface.InLauncher
+        if (browserVisible && browserActive != null) {
+            shell.showInLauncher("${BrowserController.SOURCE_ID}:$browserActive")
+        } else if (front != null && front.tabId.startsWith("${BrowserController.SOURCE_ID}:")) {
+            shell.showHome()
+        }
+    }
+    LaunchedEffect(surface) {
+        val front = shell.surface.value as? ShellSurface.InLauncher
+        if (front == null || !front.tabId.startsWith("${BrowserController.SOURCE_ID}:")) browserViewModel.controller.hide()
+    }
     LaunchedEffect(surface) {
         val front = surface
         if (front is ShellSurface.InLauncher && front.tabId == ClaudeTabSource.TAB_ID && !claudeShown) {
@@ -162,6 +181,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
             shell.showHome()
+            browserViewModel.controller.hide()
             closeSearch()
             expandedId = null
             optionsOpen = false
@@ -172,6 +192,8 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         homeViewModel.messages.collect { toast(it) }
     }
+    // A link or web search opened the browser: the search overlay has done its job.
+    LaunchedEffect(browserVisible) { if (browserVisible) closeSearch() }
     BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
         when {
             optionsOpen -> optionsOpen = false
@@ -465,6 +487,7 @@ fun HomeScreen(
                         opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
                         toast("Custom bar is off. Choose Pixel Launcher as your home app.")
                     },
+                    browserSettings = { browserViewModel.controller.openSettings() },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },

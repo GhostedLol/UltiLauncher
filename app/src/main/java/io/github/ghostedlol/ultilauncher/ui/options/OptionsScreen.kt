@@ -75,6 +75,7 @@ data class OptionsCallbacks(
     val usageAccess: () -> Unit = {},
     val overlayAccess: () -> Unit = {},
     val safeMode: () -> Unit = {},
+    val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
 )
 
@@ -122,6 +123,11 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 "The app row above search · hidden while none are set",
                 toggle = state.showFavourites, onClick = { callbacks.setShowFavourites(!state.showFavourites) },
             )
+        }
+
+        Section("Browser")
+        Group {
+            OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Browser settings", "Ad blocker, pop-ups, desktop site, search engine, clear data", onClick = callbacks.browserSettings)
         }
 
         Section("Access")

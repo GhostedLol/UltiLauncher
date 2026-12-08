@@ -70,6 +70,15 @@ class ShellController @Inject constructor(
         _surface.value = ShellSurface.Home
     }
 
+    /**
+     * Brings an in-launcher tab to the front without going through its source, for sources
+     * that opened the tab themselves (a link or search opening a browser tab). The tab may
+     * reach [tabs] a moment later; the renderer is looked up from [tabs] on recomposition.
+     */
+    fun showInLauncher(tabId: String) {
+        _surface.value = ShellSurface.InLauncher(tabId)
+    }
+
     /** Tap on a tab: in-launcher tabs come to the front here, apps are relaunched. */
     fun open(tabId: String) {
         val tab = tabs.value.firstOrNull { it.id == tabId } ?: return
