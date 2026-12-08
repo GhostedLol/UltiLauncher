@@ -4,7 +4,7 @@ Original phases 1–10 are in [build-prompt.md](build-prompt.md). Phases 1–3 a
 
 ## English summary
 
-The launcher stops using Android's swipe/recents system. A bottom tab bar (same look as the Claude tab) shows open apps and a Home button, and it replaces Android's navigation bar and the phone's browser. The launcher runs its own app manager and its own browser (same engine as mini Claude) with an ad blocker, a password manager and Chrome's cookies. The swipe-down shade becomes a tile surface you can rearrange, and a left page holds a separate set of tiles you can minimise, move and resize like windows on a PC, snapping to a grid.
+The launcher stops using Android's swipe/recents system. A bottom tab bar (same look as the Claude tab) shows open apps and a Home button, and it replaces Android's navigation bar and the phone's browser. The launcher runs its own app manager and its own browser (same engine as mini Claude) with an ad blocker, a password manager and Chrome's cookies. The swipe-down shade becomes a tile surface you can rearrange, and a left page holds a separate set of tiles you can minimise, move and resize like windows on a PC, snapping to a grid. Notification and message tiles get swipe-to-dismiss, can optionally grow to fit new items, and when they're too small they swap their app shortcuts for the latest messages after you look at them for a moment.
 
 ## Order
 
@@ -15,9 +15,10 @@ The launcher stops using Android's swipe/recents system. A bottom tab bar (same 
 | 3.3 | Own browser | 3.2 |
 | 3.4 | Shade rework | 3.2 |
 | 3.5 | Workspace page (left) | 3.2, 3.4 |
+| 3.6 | Notification and message tiles | 3.4 |
 | 4–10 | Original plan, unchanged | 5 needs 3.1 |
 
-Phases 3.2–3.5 each get one PR. They land before phase 4 so every later feature (Google, Claude chat, PC link) is built on the new shell once.
+Phases 3.2–3.6 each get one PR. They land before phase 4 so every later feature (Google, Claude chat, PC link) is built on the new shell once.
 
 ## 3.1 Quick fixes
 
@@ -64,6 +65,20 @@ Phases 3.2–3.5 each get one PR. They land before phase 4 so every later featur
   - Resize between fixed sizes (for example 1×1, 2×1, 2×2, full width); also snaps.
   - Opening one tile can open related tiles (for example Calendar opens Mail and Meet).
 - Layout is saved per tile and survives restarts.
+
+## 3.6 Notification and message tiles
+
+Applies to the Notifications and Messages tiles wherever they sit (Home, Shade, Workspace), using the one tile model from 3.4.
+
+- Swipe to dismiss: swipe a notification row left or right to clear it (cancels it through `NotificationListenerService`, same as the existing X button). Row slides out, the rest close the gap; a short "Undo" snackbar restores it in the tile (Android can't re-post another app's notification, so undo only keeps it visible in the launcher). Rows of ongoing/non-clearable notifications don't swipe.
+- Setting "Auto-expand tiles" (off by default, per tile with a global default):
+  - On: when the tile has more items than fit, it grows to the next allowed size (Small → Wide → Medium → Large, within its `sizes` list) and shrinks back when items are cleared. Neighbouring tiles reflow with the grid animation; never larger than the user's max size for that tile.
+  - Off: the tile keeps its size. If it's too small to show items (Small Messages shows the app-shortcut row, Small Notifications shows only icons), it uses "glance to peek" below.
+- Glance to peek (only when auto-expand is off and the tile is too small):
+  - Trigger: the tile is fully on screen with unread items, the page is idle (no touch or scroll) and you look at it for about 1.5s (setting: 1–3s). Then it cross-fades from the app shortcuts to the latest messages/notifications (one or two lines, sender + text).
+  - It returns to shortcuts after ~5s, when you scroll away, or on touch outside it. Tapping while peeking opens that message; the shortcuts come back for the next tap.
+  - Look detection: optional "Use front camera" setting, with ML Kit face detection on-device (face present + eyes open, low frame rate, only while Home is visible, nothing stored or sent). Android can tell you're looking at the phone, not at one tile, so with several small tiles it peeks the one with the newest unread item. Camera permission asked on first enable. Without the camera, the idle timer alone is the trigger.
+- Animations use the shared animation spec; peek uses a 300ms cross-fade, expand uses the grid reflow.
 
 ## Optimise and unify (suggestions)
 
