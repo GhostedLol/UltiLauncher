@@ -211,17 +211,7 @@ fun PcLinkContent(modifier: Modifier = Modifier, viewModel: PcLinkViewModel = hi
                 AccentPill("Wake PC", { viewModel.wake() })
             }
 
-            Section("Coming later")
-            Panel {
-                listOf("Mirror phone" to LineIcons.PHONE, "Control PC" to LineIcons.MONITOR, "Media" to LineIcons.MUSIC, "Open on PC" to LineIcons.OPEN_EXTERNAL)
-                    .forEach { (name, icon) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).alpha(0.45f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LineIcon(icon, LauncherColors.IconLight, size = 18.dp)
-                            Text(name, style = type.ui(13.sp), modifier = Modifier.weight(1f))
-                            Text("phase 7", style = type.ui(11.sp, LauncherColors.TextMuted))
-                        }
-                    }
-            }
+            PcExtras(online)
 
             Row(Modifier.padding(top = 18.dp, bottom = 24.dp)) {
                 Text(
@@ -338,7 +328,7 @@ private fun Stat(label: String, value: String, fraction: Float, modifier: Modifi
 }
 
 @Composable
-private fun Section(text: String) {
+internal fun Section(text: String) {
     Text(
         text,
         style = LauncherTheme.type.ui(13.sp, LauncherColors.Placeholder),
@@ -347,7 +337,7 @@ private fun Section(text: String) {
 }
 
 @Composable
-private fun Panel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun Panel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(LauncherShapes.Tile).background(LauncherColors.Tile).padding(16.dp),
         content = content,
@@ -370,7 +360,7 @@ private fun AccentButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActionButton(text: String, icon: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ActionButton(text: String, icon: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         modifier
             .height(48.dp)

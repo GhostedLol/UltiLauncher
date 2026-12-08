@@ -36,6 +36,11 @@ class PcRepository @Inject constructor(
     private val _state = MutableStateFlow<PcLinkState>(PcLinkState.NotPaired)
     val state: StateFlow<PcLinkState> = _state.asStateFlow()
 
+    private val _capabilities = MutableStateFlow<Set<String>>(emptySet())
+
+    /** What the companion said it can do (empty until the PC has answered). */
+    val capabilities: StateFlow<Set<String>> = _capabilities.asStateFlow()
+
     private val polling = MutableStateFlow(false)
 
     @Volatile private var client: PcClient? = null
@@ -59,6 +64,7 @@ class PcRepository @Inject constructor(
     private fun setPairing(p: PcPairing?) {
         client = p?.let(::PcClient)
         _pairing.value = p
+        _capabilities.value = emptySet()
         _state.value = if (p == null) PcLinkState.NotPaired else PcLinkState.Checking(p.name)
     }
 
@@ -87,6 +93,7 @@ class PcRepository @Inject constructor(
             try {
                 val status = c.status()
                 val ping = c.ping()
+                runCatching { c.capabilities() }.onSuccess { if (_pairing.value == p) _capabilities.value = it }
                 if (_pairing.value == p) _state.value = PcLinkState.Online(p.name, ping, status)
             } catch (e: PcException) {
                 if (_pairing.value == p) {
@@ -97,6 +104,14 @@ class PcRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Capabilities now (asks the PC when none are known yet). Empty when unpaired or unreachable. */
+    suspend fun loadCapabilities(): Set<String> {
+        if (_capabilities.value.isNotEmpty()) return _capabilities.value
+        val c = client ?: return emptySet()
+        return withContext(Dispatchers.IO) { runCatching { c.capabilities() }.getOrDefault(emptySet()) }
+            .also { if (it.isNotEmpty()) _capabilities.value = it }
     }
 
     /** The authenticated client for the paired PC, or null when unpaired. */

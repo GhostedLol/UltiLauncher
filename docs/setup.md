@@ -63,7 +63,36 @@ A small Windows tray app. The phone talks to it over HTTPS on your home network 
 3. Same adapter, Advanced: enable "Wake on Magic Packet". Disable Fast Startup (Power Options) if it fails after a shutdown.
 4. On the phone, **Wake PC** sends a magic packet to the broadcast address and the subnet broadcast. Wi-Fi adapters rarely support wake from full shutdown.
 
-**Limits**: same LAN only (no relay, no port forwarding; do not expose port 8765 to the internet). Status polling happens only while the home screen is open. Mirror, Control PC, Media and Open on PC are not built yet (phase 7).
+**Limits**: same LAN only (no relay, no port forwarding; do not expose port 8765 to the internet). Status polling happens only while the home screen is open. The phase 7 features below are listed in the companion's `/api/version` capabilities only when they can work on that PC; the phone shows an honest message when one is missing.
+
+### Claude Code on the PC (capability `claude-code`)
+
+The Code tab on the Claude tile (and the Code sessions screen) runs Claude Code **on your PC**, not in the cloud.
+
+1. Install Claude Code on the PC and log in once: open a terminal, run `claude`, and sign in. The companion runs `claude -p ... --output-format stream-json --verbose` as your Windows user, so it uses that login. If `claude` is not on `PATH`, set the environment variable `ULTILAUNCHER_CLAUDE` to its full path before starting the companion.
+2. Allow the folders it may work in: companion tray icon, **Code folders...**, **Add folder...** (pick a repo root; subfolders are allowed too). **Remove ...** takes one away. The phone can only start sessions inside these folders; anything else is rejected. With no folders the phone says "No code folders yet".
+3. On the phone, Claude tile, **Code**: pick the folder, type the task, send. The chip ("Opus 5.5 High · Auto") cycles models and is passed as `claude --model opus|sonnet` (or nothing for the PC's default); "Auto" means `--permission-mode acceptEdits` (file edits in the folder are allowed, other tools need no prompt because `-p` has nobody to ask, so they stay denied). Tap the status line or "Sessions" to watch live output and **Stop** a session.
+
+The task text is written to Claude's stdin, never put on a command line or through a shell. Sessions live in the companion's memory (up to 4 at a time); restarting the companion ends them. Limit: anyone with a paired phone can make Claude Code edit files in your allowed folders, so only pair phones you trust and keep the allowlist to repos you are happy to have changed.
+
+### Notification mirroring (capability `notifications`)
+
+Phone, PC link, **Notifications**, **Mirror notifications to PC** (off by default; the launcher needs notification access, and the row links to that setting). Ongoing, silent, group-summary, foreground-service and UltiLauncher's own notifications are never sent, and **Exclude apps** lists apps to skip. The companion shows a Windows toast via the `windows-toasts` package (Windows 10/11 only; on other systems the capability is not advertised), ignores repeats of the same notification for 60 s and allows at most 8 toasts per 10 s. Notification text goes only to your paired PC over the pinned TLS link.
+
+### Media controls and Open on PC (capabilities `media`, `open-url`)
+
+PC link shows Previous, Play/Pause, Next, Volume down/up, Mute (Windows media keys) and an exact-volume slider (needs `pycaw`, installed with the companion on Windows). "Now playing" from the PC is not implemented (it needs the large `winsdk` dependency). **Open on PC** opens an `http`/`https` link in the PC's default browser; other schemes are refused. From any app, Share a link and choose UltiLauncher PC to pick **Open on PC** or **Copy to PC clipboard**.
+
+### Mirror the phone (capability `scrcpy`)
+
+1. On the PC install [scrcpy](https://github.com/Genymobile/scrcpy/releases) (the Windows zip includes `adb`) and add its folder to `PATH` (or set `ULTILAUNCHER_SCRCPY` / `ULTILAUNCHER_ADB`). Without it the phone says scrcpy was not found.
+2. On the phone: Settings, About phone, tap Build number 7 times; Developer options, **Wireless debugging** on (Android 11+, phone and PC on the same Wi-Fi).
+3. Pair the PC with the phone once: in Wireless debugging choose **Pair device with pairing code**, then on the PC run `adb pair <ip>:<pairing-port>` and enter the code.
+4. In the launcher: PC link, **Mirror phone on PC**. Optionally enter the port shown on the main Wireless debugging screen (the companion otherwise finds it through `adb mdns services`, falling back to 5555). The companion runs `adb connect` then `scrcpy --serial <ip:port>`. Android picks a new port each time Wireless debugging is toggled, so enter the new one if connecting fails.
+
+### Control the PC with Moonlight + Sunshine
+
+"Control PC (Moonlight)" opens Moonlight (`com.limelight`) if installed, otherwise its Play Store page. Moonlight is a game-stream client and needs Sunshine on the PC: install [Sunshine](https://github.com/LizardByte/Sunshine/releases), open `https://localhost:47990`, create the admin user, then in Moonlight on the phone add the PC (it should appear by itself on the same network; otherwise enter its IP) and enter the PIN in Sunshine's web UI under **PIN**. Nothing here goes through the UltiLauncher companion.
 
 ## Build types
 

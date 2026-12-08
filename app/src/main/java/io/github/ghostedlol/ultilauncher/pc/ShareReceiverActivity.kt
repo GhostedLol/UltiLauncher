@@ -38,7 +38,10 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.UltiLauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -62,6 +65,9 @@ class ShareReceiverActivity : ComponentActivity() {
     private var fraction by mutableStateOf<Float?>(null)
     private var done by mutableStateOf(false)
 
+    /** A shared link waiting for the user to choose: open it on the PC, or copy it to the PC clipboard. */
+    private var urlChoice by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -82,6 +88,18 @@ class ShareReceiverActivity : ComponentActivity() {
                     ) {
                         Text("Send to PC", style = LauncherTheme.type.ui(16.sp, weight = FontWeight.SemiBold))
                         Text(message, style = LauncherTheme.type.ui(13.sp, LauncherColors.TextMuted), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        urlChoice?.let { url ->
+                            Text(
+                                "Open on PC",
+                                style = LauncherTheme.type.ui(14.sp, LauncherColors.Accent, FontWeight.SemiBold),
+                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { chooseUrl(url, open = true) }.padding(vertical = 10.dp),
+                            )
+                            Text(
+                                "Copy to PC clipboard",
+                                style = LauncherTheme.type.ui(14.sp, LauncherColors.IconLight),
+                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { chooseUrl(url, open = false) }.padding(vertical = 10.dp),
+                            )
+                        }
                         fraction?.let {
                             LinearProgressIndicator(
                                 progress = { it },
@@ -112,6 +130,15 @@ class ShareReceiverActivity : ComponentActivity() {
                 }.onSuccess { message = if (it == 1) "Sent 1 file" else "Sent $it files" }
                     .onFailure { message = it.message ?: "Couldn't send" }
             }
+            !text.isNullOrEmpty() && PcUrl.extract(text) != null -> {
+                val url = PcUrl.extract(text)!!
+                message = url
+                if (Capability.OPEN_URL in repository.loadCapabilities()) {
+                    urlChoice = url
+                    return // finishes after the user picks
+                }
+                sendClipboard(url)
+            }
             !text.isNullOrEmpty() -> {
                 message = "Sending text to the PC clipboard..."
                 transfers.sendText(text)
@@ -122,6 +149,28 @@ class ShareReceiverActivity : ComponentActivity() {
         }
         fraction = null
         finishLater(1800)
+    }
+
+    private fun chooseUrl(url: String, open: Boolean) {
+        urlChoice = null
+        lifecycleScope.launch {
+            if (open) {
+                message = "Opening on the PC..."
+                val client = repository.client()
+                val result = withContext(Dispatchers.IO) { runCatching { client?.openUrl(url) ?: error("No PC paired") } }
+                message = result.fold({ "Opened in the PC's browser" }, { it.message ?: "Couldn't open it on the PC" })
+            } else {
+                sendClipboard(url)
+            }
+            finishLater(1800)
+        }
+    }
+
+    private suspend fun sendClipboard(text: String) {
+        message = "Sending text to the PC clipboard..."
+        transfers.sendText(text)
+            .onSuccess { message = "Copied to the PC clipboard" }
+            .onFailure { message = it.message ?: "Couldn't send" }
     }
 
     private suspend fun finishLater(ms: Long) {

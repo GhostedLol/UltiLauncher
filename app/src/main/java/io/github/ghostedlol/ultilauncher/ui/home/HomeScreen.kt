@@ -258,6 +258,8 @@ fun HomeScreen(
         openTileSettings = { settingsTileId = it.id },
         pcClipboard = { homeViewModel.pcPushClipboard(readPhoneClipboard(context)) },
         pcSend = { pcFilePicker.launch(arrayOf("*/*")) },
+        codeStart = { folder, task, model -> homeViewModel.codeStart(folder, task, model) },
+        codeOpenSessions = { io.github.ghostedlol.ultilauncher.pc.CodeSessionsActivity.open(context) },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },

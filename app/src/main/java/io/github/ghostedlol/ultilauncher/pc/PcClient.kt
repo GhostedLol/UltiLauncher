@@ -76,8 +76,14 @@ class PcClient(
         return this
     }
 
-    private fun <T> call(path: String, method: String = "GET", body: String? = null, read: (HttpURLConnection) -> T): T {
-        val conn = open(path, method)
+    private fun <T> call(
+        path: String,
+        method: String = "GET",
+        body: String? = null,
+        readTimeoutMs: Int = 10_000,
+        read: (HttpURLConnection) -> T,
+    ): T {
+        val conn = open(path, method, readTimeoutMs)
         try {
             if (body != null) {
                 conn.doOutput = true
@@ -119,6 +125,59 @@ class PcClient(
 
     fun power(action: PowerAction) {
         call("/api/power/${action.path}", "POST", JSONObject().put("confirm", true).toString()) { text(it) }
+    }
+
+    // --- Phase 7 -------------------------------------------------------------------------
+
+    fun capabilities(): Set<String> = call("/api/version") { PcCapabilities.parse(text(it)) }
+
+    fun codeFolders(): List<CodeFolder> = call("/api/code/folders") { CodeParse.folders(text(it)) }
+
+    fun codeSessions(): List<CodeSession> = call("/api/code/sessions") { CodeParse.sessions(text(it)) }
+
+    fun startCode(task: String, folder: String, model: String?, permissionMode: String): CodeSession {
+        val body = JSONObject().put("task", task).put("folder", folder).put("permission_mode", permissionMode)
+        if (model != null) body.put("model", model)
+        return call("/api/code/sessions", "POST", body.toString()) { CodeParse.session(text(it)) }
+            ?: throw PcException("Unreadable session from PC")
+    }
+
+    /** Long-polls for output after line [after]; the PC answers early when something arrives. */
+    fun codeEvents(id: String, after: Int, waitSeconds: Int): CodeEventsPage {
+        val path = "/api/code/sessions/${java.net.URLEncoder.encode(id, "UTF-8")}/events?after=$after&wait=$waitSeconds"
+        return call(path, readTimeoutMs = (waitSeconds + 10) * 1000) { CodeParse.events(text(it)) }
+            ?: throw PcException("Unreadable output from PC")
+    }
+
+    fun stopCode(id: String) {
+        call("/api/code/sessions/${java.net.URLEncoder.encode(id, "UTF-8")}/stop", "POST", "{}") { text(it) }
+    }
+
+    fun mirrorNotification(app: String, title: String, body: String, key: String) {
+        val json = JSONObject().put("app", app).put("title", title).put("text", body).put("key", key)
+        call("/api/notifications", "POST", json.toString()) { text(it) }
+    }
+
+    fun media(action: MediaAction) {
+        call("/api/media/${action.path}", "POST", "{}") { text(it) }
+    }
+
+    fun setVolume(level: Int) {
+        call("/api/media/volume", "POST", JSONObject().put("level", level.coerceIn(0, 100)).toString()) { text(it) }
+    }
+
+    fun openUrl(url: String) {
+        call("/api/open", "POST", JSONObject().put("url", url).toString()) { text(it) }
+    }
+
+    fun mirrorStart(phoneIp: String, port: Int?) {
+        val json = JSONObject().put("phone_ip", phoneIp)
+        if (port != null) json.put("port", port)
+        call("/api/mirror/start", "POST", json.toString(), readTimeoutMs = 45_000) { text(it) }
+    }
+
+    fun mirrorStop() {
+        call("/api/mirror/stop", "POST", "{}") { text(it) }
     }
 
     /** Streams [input] to the PC as a multipart upload. [size] < 0 means unknown. */

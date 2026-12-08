@@ -9,6 +9,8 @@ import psutil
 import uvicorn
 
 from .app import AppState, create_app
+from .claude_code import CodeRunner
+from .codefolders import CodeFolders
 from .netinfo import lan_ip, mac_for
 from .pairing import PairingManager, pairing_uri
 from .paths import data_dir, downloads_dir
@@ -30,6 +32,8 @@ class Companion:
         self.cert_path, self.key_path = ensure_certificate(self.directory)
         self.fingerprint = fingerprint(self.cert_path)
         self.state = AppState(PairingManager(self.directory / "devices.json"), downloads_dir())
+        self.code_folders = CodeFolders(self.directory / "code_folders.json")
+        self.state.code = CodeRunner(self.code_folders)
         self.app = create_app(self.state)
         self._server: uvicorn.Server | None = None
         self._thread: threading.Thread | None = None
@@ -68,6 +72,9 @@ class Companion:
             time.sleep(0.05)
 
     def stop(self) -> None:
+        if self.state.code:
+            self.state.code.stop_all()
+        self.state.mirror.stop()
         if self._server:
             self._server.should_exit = True
         if self._thread:

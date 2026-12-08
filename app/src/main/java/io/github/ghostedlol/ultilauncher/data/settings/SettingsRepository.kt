@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.tiles.TileCodec
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
@@ -38,6 +39,27 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
         .distinctUntilChanged()
+
+    /** Phase 7: forward phone notifications to the paired PC as toasts (off by default). */
+    val mirrorNotifications: Flow<Boolean> = dataStore.data
+        .map { it[MIRROR_NOTIFICATIONS] ?: false }
+        .distinctUntilChanged()
+
+    /** Package names whose notifications are never mirrored. */
+    val mirrorExcludedApps: Flow<Set<String>> = dataStore.data
+        .map { it[MIRROR_EXCLUDED] ?: emptySet() }
+        .distinctUntilChanged()
+
+    suspend fun setMirrorNotifications(on: Boolean) {
+        dataStore.edit { it[MIRROR_NOTIFICATIONS] = on }
+    }
+
+    suspend fun setMirrorExcluded(packageName: String, excluded: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[MIRROR_EXCLUDED] ?: emptySet()
+            prefs[MIRROR_EXCLUDED] = if (excluded) current + packageName else current - packageName
+        }
+    }
 
     suspend fun setTheme(theme: LauncherThemeChoice) {
         dataStore.edit { it[THEME] = theme.name }
@@ -73,6 +95,8 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val MIRROR_NOTIFICATIONS = booleanPreferencesKey("mirror_notifications")
+        val MIRROR_EXCLUDED = stringSetPreferencesKey("mirror_excluded_apps")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
         val TILES = stringPreferencesKey("home_tiles")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")

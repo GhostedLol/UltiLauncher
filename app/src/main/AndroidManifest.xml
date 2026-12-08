@@ -68,6 +68,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Claude Code sessions running on the paired PC. -->
+        <activity
+            android:name=".pc.CodeSessionsActivity"
+            android:exported="false"
+            android:label="Code sessions"
+            android:theme="@style/Theme.UltiLauncher" />
+
         <!-- Share target: send files and text to the paired Windows PC. -->
         <activity
             android:name=".pc.ShareReceiverActivity"

@@ -70,6 +70,7 @@ class HomeViewModel @Inject constructor(
     deviceRepository: DeviceRepository,
     private val pcRepository: PcRepository,
     private val pcTransfers: PcTransfers,
+    private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -191,6 +192,7 @@ class HomeViewModel @Inject constructor(
             notificationsReady = true,
         )
     }.combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
+        .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
         .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -323,6 +325,14 @@ class HomeViewModel @Inject constructor(
 
     /** Poll the PC's status only while the home screen is on screen. */
     fun setPcPolling(on: Boolean) = pcRepository.setPolling(on)
+
+    fun codeStart(folder: String, task: String, model: io.github.ghostedlol.ultilauncher.pc.CodeModel) {
+        viewModelScope.launch {
+            codeRepository.start(task, folder, model.model)
+                .onSuccess { _messages.tryEmit("Claude Code started on the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't start the session") }
+        }
+    }
 
     fun pcPushClipboard(text: String?) {
         if (text.isNullOrEmpty()) {

@@ -9,6 +9,8 @@ import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
 import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
+import io.github.ghostedlol.ultilauncher.pc.CodeModel
+import io.github.ghostedlol.ultilauncher.pc.CodeTileState
 import io.github.ghostedlol.ultilauncher.pc.PcLinkState
 
 sealed interface CalendarState {
@@ -40,6 +42,8 @@ data class TileData(
     /** False until the first real notification state has arrived (home hides the tile until then). */
     val notificationsReady: Boolean = true,
     val pc: PcLinkState = PcLinkState.NotPaired,
+    /** Claude Code on the paired PC (Code tab of the Claude tile). */
+    val code: CodeTileState = CodeTileState(),
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -78,4 +82,7 @@ data class TileActions(
     /** PC link tile: push the phone clipboard to the PC; open the file picker to send files. */
     val pcClipboard: () -> Unit = {},
     val pcSend: () -> Unit = {},
+    /** Code tab: start a Claude Code session (folder path, task, model) on the paired PC. */
+    val codeStart: (String, String, CodeModel) -> Unit = { _, _, _ -> },
+    val codeOpenSessions: () -> Unit = {},
 )

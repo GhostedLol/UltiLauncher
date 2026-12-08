@@ -72,6 +72,9 @@ jobs:
           --hidden-import uvicorn.protocols.websockets.auto
           --hidden-import uvicorn.lifespan.on
           --hidden-import multipart
+          --hidden-import windows_toasts
+          --hidden-import pycaw.pycaw
+          --hidden-import comtypes
           --hidden-import PIL.ImageTk
           --collect-submodules ultilauncher_companion
           run_companion.py

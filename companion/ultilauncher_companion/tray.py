@@ -94,6 +94,22 @@ def pick_files_to_send(companion: Companion) -> None:
     _run_window(build)
 
 
+def pick_code_folder(companion: Companion) -> None:
+    def build() -> None:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        chosen = filedialog.askdirectory(title="Allow Claude Code in this folder", parent=root)
+        root.destroy()
+        if chosen:
+            companion.code_folders.add(chosen)
+
+    _run_window(build)
+
+
 def run_tray(companion: Companion) -> None:
     """Start the server in the background and run the tray icon until Quit."""
     import pystray
@@ -131,9 +147,27 @@ def run_tray(companion: Companion) -> None:
         yield pystray.Menu.SEPARATOR
         yield pystray.MenuItem("Revoke all", revoke_all)
 
+    def add_code_folder(_icon: Any, _item: Any) -> None:
+        pick_code_folder(companion)
+
+    def remove_code_folder(folder: str) -> Any:
+        def action(_icon: Any, _item: Any) -> None:
+            companion.code_folders.remove(folder)
+
+        return action
+
+    def code_folders_menu() -> Any:
+        yield pystray.MenuItem("Add folder...", add_code_folder)
+        folders = companion.code_folders.list()
+        if folders:
+            yield pystray.Menu.SEPARATOR
+        for folder in folders:
+            yield pystray.MenuItem(f"Remove {folder}", remove_code_folder(folder))
+
     menu = pystray.Menu(
         pystray.MenuItem("Pair phone", pair, default=True),
         pystray.MenuItem("Send file to phone", send),
+        pystray.MenuItem("Code folders...", pystray.Menu(code_folders_menu)),
         pystray.MenuItem("Paired devices", pystray.Menu(devices_menu)),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(
