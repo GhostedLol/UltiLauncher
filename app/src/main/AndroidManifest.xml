@@ -3,6 +3,8 @@
 
     <!-- Web search suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Passwords screen: biometric unlock for the saved-password vault. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- "Uninstall" in an app's long-press menu (opens the system uninstall prompt). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Google tile: upcoming events from the phone's calendars. Asked on first use. -->
@@ -78,6 +80,34 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- Password manager: vault screen, cookie import, and the autofill service's settings page. -->
+        <activity
+            android:name=".browser.passwords.ui.PasswordsActivity"
+            android:exported="true"
+            android:label="Passwords"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Biometric unlock / save confirmation shown by the system for autofill. -->
+        <activity
+            android:name=".browser.passwords.autofill.AutofillAuthActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <service
+            android:name=".browser.passwords.autofill.LauncherAutofillService"
+            android:exported="true"
+            android:label="UltiLauncher passwords"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
         </service>
     </application>
 </manifest>

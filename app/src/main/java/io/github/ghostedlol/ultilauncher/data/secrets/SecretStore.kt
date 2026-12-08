@@ -125,4 +125,8 @@ object SecretKeys {
 
     // Phase 8: Microsoft (MSAL keeps its own token cache; this is only for non-MSAL fallbacks)
     const val MS_ACCOUNT = "ms.account"
+
+    // Phase 3.3b: browser password manager. JSON list of saved origins (no usernames or passwords),
+    // readable without biometrics so the browser can show a fill button only where something matches.
+    const val PASSWORDS_ORIGIN_INDEX = "passwords.origin_index"
 }
