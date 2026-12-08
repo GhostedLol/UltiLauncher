@@ -66,6 +66,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedTile
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
+import io.github.ghostedlol.ultilauncher.browser.ui.BrowserHost
+import io.github.ghostedlol.ultilauncher.browser.ui.BrowserViewModel
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsScreen
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsState
@@ -87,6 +89,7 @@ private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, 
 fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
+    browserViewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
@@ -128,6 +131,7 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
+            browserViewModel.controller.hide()
             closeSearch()
             expandedId = null
             optionsOpen = false
@@ -138,6 +142,9 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         homeViewModel.messages.collect { toast(it) }
     }
+    // A link or web search opened the browser: the search overlay has done its job.
+    val browserVisible by browserViewModel.controller.visible.collectAsStateWithLifecycle()
+    LaunchedEffect(browserVisible) { if (browserVisible) closeSearch() }
     BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
         when {
             optionsOpen -> optionsOpen = false
@@ -368,6 +375,8 @@ fun HomeScreen(
             )
         }
 
+        BrowserHost(browserViewModel)
+
         AnimatedVisibility(
             optionsOpen,
             enter = fadeIn(tween(250)) + slideInVertically(tween(350, easing = ExpandEasing)) { it / 8 },
@@ -403,6 +412,7 @@ fun HomeScreen(
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                     defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
+                    browserSettings = { browserViewModel.controller.openSettings() },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },

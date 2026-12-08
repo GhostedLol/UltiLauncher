@@ -64,6 +64,7 @@ data class OptionsCallbacks(
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
     val defaultHome: () -> Unit = {},
+    val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
 )
 
@@ -105,6 +106,11 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             OptionRow(LineIcons.PLUS, LauncherColors.IconGreen, "Add a tile", "Messages, video, stocks, web tab, weather…", onClick = callbacks.addTile)
             Divider()
             OptionRow(LineIcons.REFRESH, LauncherColors.IconRed, "Reset home layout", "Back to the default tiles", onClick = callbacks.resetTiles)
+        }
+
+        Section("Browser")
+        Group {
+            OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Browser settings", "Ad blocker, pop-ups, desktop site, search engine, clear data", onClick = callbacks.browserSettings)
         }
 
         Section("Access")

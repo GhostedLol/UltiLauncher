@@ -68,6 +68,39 @@
             </intent-filter>
         </activity>
 
+        <!-- The launcher's own browser. No screen of its own: it turns links into browser tabs shown
+             inside the launcher, then brings MainActivity forward. VIEW + BROWSABLE for http/https is
+             what lets Android offer it under Settings > Default apps > Browser app. -->
+        <activity
+            android:name=".browser.BrowserActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Browser"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_BROWSER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Messages, notifications, Gmail and now-playing tiles. Only runs once you grant
              notification access in system settings. Nothing is stored or sent anywhere. -->
         <service
