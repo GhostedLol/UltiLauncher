@@ -80,14 +80,15 @@ Mockups: the exact source of every final screen is in `docs/mockups/` (attached 
    - **Claude:** serif greeting, big composer, "Add folder / Opus 5.5 High / Auto" row, a create row (Docs, Slides, Design, Sheets, Data, Board), rows for Projects, Artifacts, Scheduled and Code sessions, and Recents with dates.
    - **Google:** search bar, Today, Inbox, create row, Authenticator code row, and an Apps grid where apps that aren't installed show "Get".
    - **PC link:** see section 3.
-8. **Quick panel** (swipe down from the top of the home screen):
-   - Android-style toggles: Internet, Bluetooth, Flashlight, Do Not Disturb, Auto-rotate, Battery saver. Where the system won't let an app toggle something directly, open its system panel instead.
-   - Brightness slider.
-   - Claude bar: "Ask Claude about this screen", Screenshot to Claude, Summarise notifications, Code task.
-   - Launcher options: home sections, theme.
-   - Notifications, with a "Claude summary" at the top.
+8. **Quick panel** (swipe down from the top of the home screen). Built from tiles, in the same look as home (tile surface, 22dp radii, line icons, divided rows, no pill-button grids), not Android's shade style:
+   - Controls tile: Internet, Bluetooth, Flashlight, Do Not Disturb, Auto-rotate, Battery saver as line-icon rows or a compact icon row, plus the brightness slider. Where the system won't let an app toggle something directly, open its system panel instead.
+   - Claude tile: "Ask Claude about this screen", Screenshot to Claude, Summarise notifications, Code task.
+   - Launcher options row: home sections, theme.
+   - Notifications tile, with a "Claude summary" at the top.
+   - **Any tile can live here:** in edit mode, long-press a home or left-page tile → "Move to quick panel", or drag it to the top edge. Panel tiles can be reordered, resized, removed or moved back. The built-in panel tiles can be moved out or removed too.
    Also add real Quick Settings tiles through `TileService`: Ask Claude, Screenshot to Claude and Launcher options.
-9. **Page 2:** all other apps grouped by category, with search.
+9. **Left page:** swipe right from home. Its own separate set of custom tiles (not shared with home), using the same tile types, sizes, editor and expand transformation. Empty state: "Add tiles" in edit mode. Home stays the start page; Back returns to it.
+10. **Page 2:** all other apps grouped by category, with search.
 
 Never show fake data. Use real data, a loading skeleton, or a clear empty state ("Connect Google to see your calendar").
 
@@ -142,7 +143,7 @@ Never show fake data. Use real data, a loading skeleton, or a clear empty state 
 6. PC companion v1: pairing, status, clipboard, files, power, Wake-on-LAN. Then the phone-side PC link screen.
 7. Claude Code via the companion, notification mirroring, media controls, Open on PC, scrcpy/Moonlight.
 8. Microsoft (MSAL + Graph).
-9. Quick panel, TileService tiles, Claude notification summary.
+9. Quick panel (reworked as tiles, any tile movable into it), left page with its own custom tiles, TileService tiles, Claude notification summary. Tiles get a location (home, left page, quick panel) so one editor moves them between all three.
 10. Tab system (replaces the swipe navigation bar and my browser, see below).
 11. Polish: animations at 120 Hz, haptics, accessibility (TalkBack labels, 48dp targets, contrast), battery check, release v1.0.
 

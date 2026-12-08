@@ -64,6 +64,8 @@ Expand transition: ~550ms, `cubic-bezier(.2,.9,.15,1)`; other tiles fade and sca
 
 ## Behaviour not in the mockups
 
+- **Left page (phase 9):** swipe right from home. A separate set of custom tiles. Home stays the start page.
+- **Quick panel (phase 9):** tiles in the home look; any tile can be moved in or out in edit mode.
 - **Page 2 (apps):** swipe left from home or tap the all-apps button. Grouped by the category each app declares; apps that declare none go under "Other".
 - **Long-press any app** (drawer, favourites, search): add to / remove from favourites, App info, Uninstall.
 - **Favourites:** first run picks your default phone, messages, browser and camera apps plus Google Photos. Empty slots open page 2.
