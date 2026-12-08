@@ -61,7 +61,7 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Weather -> WeatherTile(config, data, actions, modifier)
         TileType.Notes -> NotesTile(config, actions, modifier)
         TileType.AppFolder -> AppFolderTile(config, data, actions, modifier)
-        TileType.Device -> DeviceTile(config, data, modifier)
+        TileType.Device -> DeviceTile(config, data, actions, modifier)
     }
 }
 

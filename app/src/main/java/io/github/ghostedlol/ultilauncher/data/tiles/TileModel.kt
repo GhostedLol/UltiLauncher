@@ -34,7 +34,7 @@ enum class TileType(
     Weather("Weather", "Local conditions and today's range", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
     Notes("Notes", "A quick note pad", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Small, expandable = false),
     AppFolder("App folder", "A group of apps you choose", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Small, expandable = false, hasSettings = true),
-    Device("Device", "Battery and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    Device("Device", "Battery, power and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
     ;
 
     companion object {
@@ -63,10 +63,14 @@ object TileDefaults {
     const val APPS = "apps"
     const val NOTE = "note"
 
+    /** Device tile: charge rate (W) above which the amount is shown large in the accent colour. */
+    const val CHARGE_THRESHOLD = "chargeThresholdW"
+
     fun settings(type: TileType): Map<String, String> = when (type) {
         TileType.Web -> mapOf(URL to "https://www.google.com")
         TileType.Stocks -> mapOf(SYMBOLS to "^GSPC,^IXIC,BTC-USD")
         TileType.AppFolder -> mapOf(TITLE to "Folder")
+        TileType.Device -> mapOf(CHARGE_THRESHOLD to "15")
         else -> emptyMap()
     }
 
