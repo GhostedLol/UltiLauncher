@@ -64,6 +64,7 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
+import io.github.ghostedlol.ultilauncher.pc.readPhoneClipboard
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
@@ -214,11 +215,21 @@ fun HomeScreen(
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
+    var resumed by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         shell.onLauncherResumed()
         homeViewModel.recheckPermissions()
+        resumed = true
         resumes++
-        onPauseOrDispose { }
+        onPauseOrDispose { resumed = false }
+    }
+    // Poll the PC only while home, the workspace, the shade or mini Claude is on screen; not behind
+    // another app or a browser tab.
+    val pcSurfaceVisible = surface !is ShellSurface.InLauncher ||
+        (surface as ShellSurface.InLauncher).tabId == ClaudeTabSource.TAB_ID
+    DisposableEffect(resumed, pcSurfaceVisible) {
+        homeViewModel.setPcPolling(resumed && pcSurfaceVisible)
+        onDispose { homeViewModel.setPcPolling(false) }
     }
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
@@ -373,6 +384,7 @@ fun HomeScreen(
             else -> connectMicrosoft()
         }
     }
+    val pcFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { homeViewModel.pcUpload(it) }
     val tileActions = TileActions(
         connectMicrosoft = ::connectMicrosoft,
         openApp = opener::openApp,
@@ -414,6 +426,10 @@ fun HomeScreen(
         openOptions = { optionsOpen = true },
         editLayout = { editing = true },
         toast = ::toast,
+        pcClipboard = { homeViewModel.pcPushClipboard(readPhoneClipboard(context)) },
+        pcSend = { pcFilePicker.launch(arrayOf("*/*")) },
+        codeStart = { folder, task, model -> homeViewModel.codeStart(folder, task, model) },
+        codeOpenSessions = { io.github.ghostedlol.ultilauncher.pc.CodeSessionsActivity.open(context) },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },

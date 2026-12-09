@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.pc.PcLinkContent
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
@@ -407,57 +408,9 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
 
 // PC link
 
-private val pcActions = listOf(
-    Triple("Mirror phone", "Phone on PC", LineIcons.PHONE),
-    Triple("Control PC", "Stream to phone", LineIcons.MONITOR),
-    Triple("Send files", "Phone ⇄ PC", LineIcons.SEND),
-    Triple("Clipboard", "Sync", LineIcons.CLIPBOARD),
-    Triple("Media", "Play · volume", LineIcons.MUSIC),
-    Triple("Open on PC", "Send this tab", LineIcons.OPEN_EXTERNAL),
-)
-
 @Composable
 private fun PcLinkFull(callbacks: ExpandedCallbacks) {
-    val type = LauncherTheme.type
-    Frame("PC link", callbacks) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Card(Modifier.padding(top = 8.dp)) {
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconChip(LineIcons.MONITOR, LauncherColors.Accent, size = 44.dp, iconSize = 22.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("No PC paired", style = type.serif(20.sp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(LauncherColors.Offline))
-                            Text("Offline", style = type.ui(12.sp, LauncherColors.TextMuted))
-                        }
-                    }
-                }
-                Text(
-                    "Pairing with the UltiLauncher companion for Windows arrives in phase 6. It stays on your network: no cloud relay.",
-                    style = type.ui(13.sp, LauncherColors.TextMuted),
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
-            }
-            SectionTitle("Quick actions")
-            pcActions.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).alpha(0.45f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (name, sub, icon) ->
-                        Row(
-                            Modifier.weight(1f).clip(LauncherShapes.Input).background(LauncherColors.Tile).padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            LineIcon(icon, LauncherColors.IconLight, size = 20.dp)
-                            Column {
-                                Text(name, style = type.ui(13.sp, weight = FontWeight.Medium))
-                                Text(sub, style = type.ui(11.sp, LauncherColors.TextMuted))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    Frame("PC link", callbacks) { PcLinkContent() }
 }
 
 // Messages and notifications

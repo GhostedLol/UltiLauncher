@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -23,10 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
+import io.github.ghostedlol.ultilauncher.pc.CodeModel
+import io.github.ghostedlol.ultilauncher.pc.PcLinkState
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
@@ -102,7 +109,7 @@ fun ClaudeTile(config: TileConfig, data: TileData, actions: TileActions, modifie
                 when (ClaudeTab.entries[page]) {
                     ClaudeTab.Chat -> ChatPage(config, data, actions)
                     ClaudeTab.Projects -> ProjectsPage(config, actions)
-                    ClaudeTab.Code -> CodePage(config, actions)
+                    ClaudeTab.Code -> CodePage(config, data, actions)
                 }
             }
         }
@@ -264,17 +271,147 @@ private fun ProjectsPage(config: TileConfig, actions: TileActions) {
 }
 
 @Composable
-private fun CodePage(config: TileConfig, actions: TileActions) {
+private fun CodePage(config: TileConfig, data: TileData, actions: TileActions) {
     val type = LauncherTheme.type
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LineIcon(LineIcons.CODE, LauncherColors.Accent, size = 16.dp)
-            Text("Claude Code in the cloud", style = type.ui(14.sp, LauncherColors.TextMuted))
+    val pc = data.pc
+    val code = data.code
+    val pcName = when (pc) {
+        is PcLinkState.Online -> pc.name
+        is PcLinkState.Offline -> pc.name
+        is PcLinkState.Checking -> pc.name
+        PcLinkState.NotPaired -> ""
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when {
+            pc == PcLinkState.NotPaired -> CodeNotice(
+                "Pair a PC in PC link to run Claude Code on it from here.",
+                "Open Claude Code on the web",
+            ) { actions.openClaudePath(config, "code") }
+            pc !is PcLinkState.Online -> CodeNotice(
+                if (pc is PcLinkState.Offline) "$pcName isn't reachable right now." else "Checking $pcName...",
+                "Open Claude Code on the web",
+            ) { actions.openClaudePath(config, "code") }
+            code.supported == false -> CodeNotice(
+                "Claude Code isn't set up on $pcName. Install it there, log in with `claude`, and update the companion.",
+                "Open Claude Code on the web",
+            ) { actions.openClaudePath(config, "code") }
+            code.supported == null -> Text("Asking $pcName about Claude Code...", style = type.ui(13.sp, LauncherColors.TextMuted))
+            code.folders.isEmpty() -> CodeNotice(
+                "No code folders yet. On the PC, tray menu, Code folders, add a repo folder.",
+                "View sessions",
+                actions.codeOpenSessions,
+            )
+            else -> CodeComposer(config, data, actions, pcName)
         }
-        AccentPill("Open Claude Code", onClick = { actions.openClaudePath(config, "code") })
+    }
+}
+
+@Composable
+private fun CodeNotice(message: String, action: String, onAction: () -> Unit) {
+    val type = LauncherTheme.type
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LineIcon(LineIcons.CODE, LauncherColors.Accent, size = 16.dp)
+        Text(message, style = type.ui(13.sp, LauncherColors.TextMuted), maxLines = 3)
+    }
+    Text(
+        action,
+        style = type.ui(13.sp, LauncherColors.Accent, FontWeight.Medium),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onAction).padding(vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun ColumnScope.CodeComposer(config: TileConfig, data: TileData, actions: TileActions, pcName: String) {
+    val type = LauncherTheme.type
+    val folders = data.code.folders
+    var task by rememberSaveable(config.id, "code-task") { mutableStateOf("") }
+    var folderPath by rememberSaveable(config.id, "code-folder") { mutableStateOf("") }
+    var model by rememberSaveable(config.id, "code-model") { mutableStateOf(CodeModel.Opus.name) }
+    var menu by remember { mutableStateOf(false) }
+    val folder = folders.firstOrNull { it.path == folderPath } ?: folders.first()
+    val chosenModel = CodeModel.valueOf(model)
+    val send = {
+        if (task.isNotBlank()) {
+            actions.codeStart(folder.path, task.trim(), chosenModel)
+            task = ""
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .clip(LauncherShapes.Input)
+            .background(LauncherColors.Input)
+            .border(1.dp, LauncherColors.InputBorder, LauncherShapes.Input)
+            .padding(start = 16.dp, top = 10.dp, end = 10.dp, bottom = 8.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (task.isEmpty()) {
+                Text("New session in ${folder.name}", style = type.ui(15.sp, LauncherColors.Placeholder), maxLines = 1)
+            }
+            BasicTextField(
+                value = task,
+                onValueChange = { task = it },
+                textStyle = type.ui(15.sp),
+                cursorBrush = SolidColor(LauncherColors.Accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "Describe the coding task" },
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(LauncherColors.Offline))
-            Text("Pair a PC to run sessions on it", style = type.ui(12.sp, LauncherColors.TextMuted))
+            Box {
+                Row(
+                    Modifier
+                        .height(30.dp)
+                        .clip(LauncherShapes.Pill)
+                        .clickable(onClickLabel = "Choose folder", role = Role.Button) { menu = true }
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    LineIcon(LineIcons.FOLDER, LauncherColors.IconLight, size = 15.dp)
+                    Text(folder.name, style = type.ui(12.sp, LauncherColors.IconLight), maxLines = 1, modifier = Modifier.widthIn(max = 110.dp))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = LauncherColors.Tile) {
+                    folders.forEach { f ->
+                        DropdownMenuItem(
+                            text = { Text(f.name, style = type.ui(13.sp)) },
+                            onClick = { folderPath = f.path; menu = false },
+                        )
+                    }
+                }
+            }
+            Text(
+                chosenModel.chip,
+                style = type.ui(12.sp, LauncherColors.TextMuted),
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(LauncherShapes.Pill)
+                    .clickable(onClickLabel = "Change model", role = Role.Button) { model = chosenModel.next().name }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            SendButton(enabled = task.isNotBlank(), onClick = send)
         }
+    }
+    val running = data.code.running
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open Code sessions", role = Role.Button, onClick = actions.codeOpenSessions).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (running.isEmpty()) LauncherColors.Offline else LauncherColors.Online))
+        Text(
+            when {
+                running.isEmpty() -> "No session running on $pcName"
+                running.size == 1 -> "${running.first().title} running on $pcName"
+                else -> "${running.size} sessions running on $pcName"
+            },
+            style = type.ui(12.sp, LauncherColors.TextMuted),
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Text("Sessions", style = type.ui(12.sp, LauncherColors.Accent))
     }
 }

@@ -63,7 +63,7 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Claude -> ClaudeTile(config, data, actions, modifier)
         TileType.Google -> GoogleTile(config, data, actions, modifier)
         TileType.Microsoft -> MicrosoftTile(config, data, actions, modifier)
-        TileType.PcLink -> PcLinkTile(config, actions, modifier)
+        TileType.PcLink -> PcLinkTile(config, data, actions, modifier)
         TileType.Communication -> MessagesTile(config, data, actions, modifier)
         TileType.Notifications -> NotificationsTile(config, data, actions, modifier)
         TileType.Video -> VideoTile(config, data, actions, modifier)
