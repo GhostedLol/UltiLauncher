@@ -99,7 +99,8 @@ fun MicrosoftTile(config: TileConfig, data: TileData, actions: TileActions, modi
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                listOf("Word" to Packages.WORD, "Excel" to Packages.EXCEL, "OneDrive" to Packages.ONEDRIVE)
+                val picked = config.shortcutPackages().mapNotNull { pkg -> data.app(pkg)?.let { it.label to pkg } }
+                (picked.ifEmpty { listOf("Word" to Packages.WORD, "Excel" to Packages.EXCEL, "OneDrive" to Packages.ONEDRIVE) }).take(4)
                     .forEachIndexed { i, (label, pkg) ->
                         if (i > 0) Text(" \u00b7 ", style = type.ui(12.sp, LauncherColors.TextMuted))
                         Text(

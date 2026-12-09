@@ -54,7 +54,13 @@ val videoPackages = listOf(
     "com.google.android.apps.youtube.music", "com.spotify.music",
 )
 
-fun TileData.videoApps(): List<AppEntry> {
+/** The shortcut packages the user picked for a Video or Microsoft tile, in order (empty: automatic). */
+fun TileConfig.shortcutPackages(): List<String> =
+    setting(io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults.SHORTCUTS)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
+fun TileData.videoApps(config: TileConfig? = null): List<AppEntry> {
+    val picked = config?.shortcutPackages().orEmpty()
+    if (picked.isNotEmpty()) return picked.mapNotNull { app(it) }
     // Stock YouTube is hidden when ReVanced is installed (it usually can't be uninstalled).
     val revanced = app(Packages.YOUTUBE_REVANCED) != null
     val known = videoPackages.filterNot { revanced && it == Packages.YOUTUBE }.mapNotNull { app(it) }
@@ -65,7 +71,7 @@ fun TileData.videoApps(): List<AppEntry> {
 /** YouTube, Netflix, Crunchyroll… whichever are installed. */
 @Composable
 fun VideoTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
-    val apps = data.videoApps()
+    val apps = data.videoApps(config)
     val type = LauncherTheme.type
     Tile(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {

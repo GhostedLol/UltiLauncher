@@ -472,7 +472,7 @@ fun TileSurface(
                                             latestOnMove(item.id, r.copy(row = r.row + 1))
                                             true
                                         },
-                                    )
+                                    ) + resizeActions(item.id, baseItem, spec, latestOnResize)
                                 },
                             ) { editOverlay(baseItem) }
                             ResizeHandles(item.id, baseItem)
@@ -542,6 +542,32 @@ internal fun snapSize(item: SurfaceItem, spec: SurfaceSpec, handle: ResizeHandle
     return TileFootprint(
         cols = wantCols.roundToInt().coerceIn(1, spec.grid.columns),
         rows = wantRows.roundToInt().coerceIn(1, MAX_TILE_ROWS),
+    )
+}
+
+/** Screen-reader alternative to the edge handles: grow or shrink the tile one cell at a time. */
+private fun resizeActions(
+    id: String,
+    item: SurfaceItem,
+    spec: SurfaceSpec,
+    onResize: ((String, TileFootprint) -> Unit)?,
+): List<CustomAccessibilityAction> {
+    if (onResize == null || item.tile.type.sizesFor(spec).size < 2) return emptyList()
+    val r = item.rect
+    fun change(label: String, cols: Int, rows: Int): CustomAccessibilityAction {
+        val c = cols.coerceIn(1, spec.grid.columns)
+        val rw = rows.coerceIn(1, MAX_TILE_ROWS)
+        return CustomAccessibilityAction(label) {
+            val changed = c != r.colSpan || rw != r.rowSpan
+            if (changed) onResize(id, TileFootprint(c, rw))
+            changed
+        }
+    }
+    return listOf(
+        change("Wider", r.colSpan + 1, r.rowSpan),
+        change("Narrower", r.colSpan - 1, r.rowSpan),
+        change("Taller", r.colSpan, r.rowSpan + 1),
+        change("Shorter", r.colSpan, r.rowSpan - 1),
     )
 }
 

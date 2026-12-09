@@ -42,6 +42,16 @@ Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
 - **Fit to content** now sizes width as well as height.
 - Messages tile: choose which apps it shows (tile cog).
 
+### Status row, shade and tabs (round 3)
+- **Status row** at the very top of the launcher and over other apps: time and notification icons on the left, mobile signal, Wi-Fi and battery on the right. It covers the system status bar, so the tab bar sits right at the top with no gap. It steps aside in fullscreen apps (video, games).
+- **Shade has two stops**: a short pull-down rests half way and shows the notifications; pulling further opens the full shade. A short swipe up from either puts it back. Pull from anywhere on the status row (or tap it); the home grab handle still works.
+- **Shade over other apps**: pulling down the status row in any app opens an overlay shade with notifications, quick toggles and a shortcut to the launcher's full shade.
+- **Tabs**: with more than four tabs the bar shows icons only (swipe up on one to close it). Switching is more reliable: keyboards and popups no longer count as "the app in front", tapping a tab always works, and if the app isn't in front a moment later it is relaunched.
+- **Pairing a PC**: the QR scan and the pairing steps no longer crash the app when Play services, the scanner or the PC's answer misbehave; errors show as a message instead. Release builds keep the scanner's classes.
+- **Now Playing full player** (3.9): tap the artwork to open it. Large artwork, seek bar, previous/next, the app's own buttons (shuffle, repeat…), queue, volume, output picker and "Open app", tinted from the artwork.
+- **Menus are bottom sheets** (3.7, part): the dropdown menus now open as bottom sheets like the Claude app's.
+- **Shortcuts** (3.8, part): Video and Microsoft tiles let you pick and order their app shortcuts in the tile cog.
+
 ### Tab bar and Shizuku task tabs
 - Fixed the bar floating below the top of the screen over other apps, and launches from the bar going through the launcher entry point. A failed launch no longer removes the tab.
 - Swiping down from the top edge in other apps opens the launcher shade without Shizuku.

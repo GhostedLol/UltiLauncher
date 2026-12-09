@@ -61,6 +61,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.folderKeys
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeIcons
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.shortcutPackages
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -232,6 +233,20 @@ fun TileSettingsSheet(
                 }
                 SaveRow { onSave(mapOf(TileDefaults.MSG_APPS to chosen.joinToString("\n"))) }
             }
+            TileType.Video, TileType.Microsoft -> {
+                val preferred = if (tile.type == TileType.Video) io.github.ghostedlol.ultilauncher.ui.home.tiles.videoPackages else microsoftPackages
+                var chosen by remember { mutableStateOf(tile.shortcutPackages()) }
+                val sorted = remember(apps) { apps.sortedWith(compareByDescending<AppEntry> { it.packageName in preferred }.thenBy { it.label.lowercase() }) }
+                Text(
+                    if (chosen.isEmpty()) "Shortcuts · automatic" else "Shortcuts · ${chosen.size} chosen, shown in the order you tap them",
+                    style = type.ui(12.sp, LauncherColors.TextMuted),
+                    modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
+                )
+                AppPickerList(sorted, chosen.map { pkg -> apps.firstOrNull { it.packageName == pkg }?.key ?: pkg }) { keys ->
+                    chosen = keys.mapNotNull { key -> apps.firstOrNull { it.key == key }?.packageName }
+                }
+                SaveRow { onSave(mapOf(TileDefaults.SHORTCUTS to chosen.joinToString("\n"))) }
+            }
             TileType.Countdown -> {
                 var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
                 var date by remember { mutableStateOf(tile.setting(TileDefaults.DATE).orEmpty()) }
@@ -256,6 +271,12 @@ fun TileSettingsSheet(
         }
     }
 }
+
+private val microsoftPackages = listOf(
+    io.github.ghostedlol.ultilauncher.system.Packages.OUTLOOK, io.github.ghostedlol.ultilauncher.system.Packages.TEAMS,
+    io.github.ghostedlol.ultilauncher.system.Packages.WORD, io.github.ghostedlol.ultilauncher.system.Packages.EXCEL,
+    "com.microsoft.office.powerpoint", io.github.ghostedlol.ultilauncher.system.Packages.ONEDRIVE, "com.microsoft.office.onenote",
+)
 
 /** Scrolling checklist of apps; [chosen] and the result hold app keys. */
 @Composable

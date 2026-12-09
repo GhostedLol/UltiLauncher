@@ -53,11 +53,11 @@ enum class TileType(
 ) {
     Claude("Claude", "Chat, projects and code, with a mini Claude", listOf(TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = true),
     Google("Google", "Calendar, Gmail, Drive and quick create", listOf(TileSize.Small, TileSize.Medium, TileSize.Large), TileSize.Large, expandable = true),
-    Microsoft("Microsoft", "Outlook, Teams and Office apps", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    Microsoft("Microsoft", "Outlook, Teams and Office apps", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
     PcLink("PC link", "Your Windows PC: status, files, clipboard", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = true),
     Communication("Messages", "Latest messages from WhatsApp, Messages, Discord, Gmail…", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = true),
     Notifications("Notifications", "Everything waiting for you", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Small, expandable = true),
-    Video("Video", "YouTube, Netflix, Crunchyroll and more", listOf(TileSize.Small, TileSize.Wide), TileSize.Wide, expandable = false),
+    Video("Video", "YouTube, Netflix, Crunchyroll and more", listOf(TileSize.Small, TileSize.Wide), TileSize.Wide, expandable = false, hasSettings = true),
     NowPlaying("Now playing", "Music and video controls, with a full player", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = true),
     Stocks("Stocks", "Prices for your watchlist", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = true, hasSettings = true),
     Web("Web tab", "One live browser tab, right on home", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = true, hasSettings = true),
@@ -113,6 +113,9 @@ object TileDefaults {
 
     /** "1" when the tile grows and shrinks to fit what it has to show. */
     const val AUTO = "auto"
+
+    /** Video and Microsoft tiles: packages (one per line, in order) shown as shortcuts; empty means the automatic list. */
+    const val SHORTCUTS = "shortcuts"
 
     /** Messages tile: packages (one per line) whose messages and shortcuts it shows; empty means the default chat apps. */
     const val MSG_APPS = "msgApps"

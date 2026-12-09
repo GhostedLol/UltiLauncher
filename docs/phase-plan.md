@@ -1,12 +1,24 @@
 # Phase plan
 
-Original phases 1–10 are in [build-prompt.md](build-prompt.md). Phases 1–10 and 3.1–3.5 are done. 3.6–3.12 are planned and land as v1.1 on top of the current build.
+Original phases 1–10 are in [build-prompt.md](build-prompt.md). Phases 1–10 and 3.1–3.6 are done. 3.7–3.13 are in progress for v1.1; see the status table below.
 
 ## English summary
 
 The launcher stops using Android's swipe/recents system. A bottom tab bar (same look as the Claude tab) shows open apps and a Home button, and it replaces Android's navigation bar and the phone's browser. The launcher runs its own app manager and its own browser (same engine as mini Claude) with an ad blocker, a password manager and Chrome's cookies. The swipe-down shade becomes a tile surface you can rearrange, and a left page holds a separate set of tiles you can minimise, move and resize like windows on a PC, snapping to a grid. Notification and message tiles get swipe-to-dismiss, can optionally grow to fit new items, and when they're too small they swap their app shortcuts for the latest messages after you look at them for a moment.
 
 v1.1 additions (3.7–3.12): the look moves from window-style chrome to the Claude desktop/mobile app's style. Messages, Video, Google and Microsoft tiles get shortcuts you pick, and a large Messages tile shows your favourite apps beside a scrollable list of recent messages. Now Playing gets a full-screen player. In edit mode you drag a tile to move it and drag its edges to resize it, everywhere. The left page becomes a desktop where tiles and real apps open as windows you can enlarge. The tab bar and the swipe-down shade work over every app, not just the launcher.
+
+## Status of 3.7–3.13
+
+| Phase | Done | Still to do |
+|---|---|---|
+| 3.7 Claude restyle | Claude theme and serif type; all dropdown menus are bottom sheets | Workspace title strips, composer and list-row restyle, grouped settings screens, left rail |
+| 3.8 Shortcuts | Messages app picker; Video and Microsoft shortcut pickers (cog) | Google row and create-shortcut pickers; large Messages tile with scrollable list |
+| 3.9 Full player | Full player: artwork, seek, controls, app actions, queue, volume, output picker, tinted background | Entry from the tab bar while audio plays |
+| 3.10 Drag and resize | Drag to move, edge handles to any size, TalkBack move and resize actions | Live haptic ticks while resizing |
+| 3.11 Desktop windows | none | Everything (needs freeform windows on the phone) |
+| 3.12 System-wide shell | Tab bar and swipe-down shade over every app, status row, two-stop shade, fullscreen hiding | Swipe-up on the bar to close all |
+| 3.13 Shizuku task tabs | Exact switching, real close, sync with recents | One tab per task, thumbnails, freeform launch, custom pinned tabs |
 
 ## Order
 
