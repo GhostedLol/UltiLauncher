@@ -126,6 +126,9 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment)
     implementation(libs.play.services.code.scanner)
+    // Optional: lets the launcher switch off Android's own shade, recents and navigation bar (needs Shizuku running).
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

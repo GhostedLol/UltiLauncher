@@ -1,5 +1,18 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -160,8 +173,9 @@ fun NotificationRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val type = LauncherTheme.type
+    SwipeToClear(onClear = { actions.dismissNotification(item) }, modifier = modifier) {
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button) { actions.openNotification(item) },
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.openNotification(item) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -182,6 +196,46 @@ fun NotificationRow(
         }
         trailing()
     }
+    }
+}
+
+/**
+ * Swipe a row left or right to clear it. The row slides out, then the notification is cancelled
+ * through the notification listener (same as the X button). Ongoing notifications never reach
+ * the tiles, so every row here can be cleared.
+ */
+@Composable
+fun SwipeToClear(onClear: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember { mutableFloatStateOf(1f) }
+    Box(
+        modifier
+            .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+            .graphicsLayer {
+                translationX = offset.value
+                alpha = 1f - (abs(offset.value) / width).coerceIn(0f, 1f)
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            if (abs(offset.value) > width * 0.35f) {
+                                offset.animateTo(if (offset.value > 0) width else -width, tween(150))
+                                onClear()
+                            } else {
+                                offset.animateTo(0f, tween(150))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f, tween(150)) } },
+                    onHorizontalDrag = { change, dx ->
+                        change.consume()
+                        scope.launch { offset.snapTo(offset.value + dx) }
+                    },
+                )
+            },
+    ) { content() }
 }
 
 @Composable

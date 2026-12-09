@@ -35,6 +35,13 @@ class ShellStore @Inject constructor(private val dataStore: DataStore<Preference
         dataStore.edit { it[BAR_ENABLED] = enabled }
     }
 
+    /** Hide Android's own shade, recents and navigation bar (needs Shizuku). Off until the user turns it on. */
+    val hideSystemUi: Flow<Boolean> = dataStore.data.map { it[HIDE_SYSTEM_UI] ?: false }
+
+    suspend fun setHideSystemUi(hide: Boolean) {
+        dataStore.edit { it[HIDE_SYSTEM_UI] = hide }
+    }
+
     /** True once the usage-access explanation has been shown (answered or dismissed). */
     val usagePrompted: Flow<Boolean> = dataStore.data.map { it[USAGE_PROMPTED] ?: false }
 
@@ -46,6 +53,7 @@ class ShellStore @Inject constructor(private val dataStore: DataStore<Preference
         val ORDER = stringPreferencesKey("shell_tab_order")
         val OPEN_APPS = stringPreferencesKey("shell_open_apps")
         val BAR_ENABLED = booleanPreferencesKey("shell_bar_enabled")
+        val HIDE_SYSTEM_UI = booleanPreferencesKey("shell_hide_system_ui")
         val USAGE_PROMPTED = booleanPreferencesKey("shell_usage_prompted")
     }
 }

@@ -7,6 +7,8 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.collectAsState
@@ -32,6 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -62,15 +66,39 @@ class ShellAccessibilityService : AccessibilityService() {
     private var overlay: ComposeView? = null
     private var owner: OverlayOwner? = null
     private val frontApp = MutableStateFlow<String?>(null)
+    private val revealed = MutableStateFlow(false)
+    private var strip: View? = null
+
+    private enum class Mode { Off, Strip, Bar }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         scope.launch {
             // Re-evaluate whenever the setting, the open tabs or the front app change.
-            combine(shell.barEnabled, shell.tabs, frontApp) { enabled, tabs, front ->
-                enabled && tabs.isNotEmpty() && front != null && front != packageName && shell.apps.trackable(front)
-            }.collect { show -> if (show) showOverlay() else hideOverlay() }
+            combine(shell.barEnabled, shell.tabs, frontApp, revealed) { enabled, tabs, front, open ->
+                val eligible = enabled && tabs.isNotEmpty() && front != null && front != packageName && shell.apps.trackable(front)
+                when {
+                    !eligible -> Mode.Off
+                    open -> Mode.Bar
+                    else -> Mode.Strip
+                }
+            }.collect { mode ->
+                when (mode) {
+                    Mode.Off -> { hideOverlay(); hideStrip() }
+                    Mode.Strip -> { hideOverlay(); showStrip() }
+                    Mode.Bar -> { hideStrip(); showOverlay() }
+                }
+            }
+        }
+        // The bar tucks away again a few seconds after a swipe reveals it.
+        scope.launch {
+            revealed.collectLatest { open ->
+                if (open) {
+                    delay(5_000)
+                    revealed.value = false
+                }
+            }
         }
     }
 
@@ -89,6 +117,7 @@ class ShellAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlay()
+        hideStrip()
         instance = null
         scope.cancel()
         return super.onUnbind(intent)
@@ -111,6 +140,7 @@ class ShellAccessibilityService : AccessibilityService() {
                         homeActive = false,
                         onHome = { performGlobalAction(GLOBAL_ACTION_HOME) },
                         onOpen = { id ->
+                            revealed.value = false
                             val tab = tabs.firstOrNull { it.id == id }
                             if (tab != null && shell.isInLauncher(tab.sourceId)) {
                                 shell.open(id)
@@ -145,6 +175,43 @@ class ShellAccessibilityService : AccessibilityService() {
             overlay = view
             lifecycleOwner.start()
         }
+    }
+
+    /** Thin invisible strip along the bottom: a short swipe up reveals the bar. */
+    private fun showStrip() {
+        if (strip != null) return
+        val height = (28 * resources.displayMetrics.density).toInt()
+        val threshold = 24 * resources.displayMetrics.density
+        val view = View(this).apply {
+            var startY = 0f
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> startY = event.rawY
+                    MotionEvent.ACTION_MOVE -> if (startY - event.rawY > threshold) {
+                        revealed.value = true
+                        startY = Float.MAX_VALUE
+                    }
+                }
+                true
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM
+            title = "UltiLauncher tab bar edge"
+        }
+        runCatching { windowManager.addView(view, params) }.onSuccess { strip = view }
+    }
+
+    private fun hideStrip() {
+        val view = strip ?: return
+        runCatching { windowManager.removeView(view) }
+        strip = null
     }
 
     private fun hideOverlay() {
