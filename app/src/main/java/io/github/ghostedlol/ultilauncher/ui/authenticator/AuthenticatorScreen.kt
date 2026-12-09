@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.authenticator
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -179,7 +181,7 @@ fun AuthenticatorScreen(onClose: () -> Unit, modifier: Modifier = Modifier, view
             Text("Authenticator", style = type.serif(26.sp), modifier = Modifier.weight(1f).semantics { heading() })
             if (state.unlocked) AccentPill("Scan QR", ::scan)
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
                     .clickable(onClickLabel = "Close Authenticator", role = Role.Button, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { LineIcon(LineIcons.CLOSE, LauncherColors.IconLight, size = 18.dp, contentDescription = "Close") }
@@ -290,7 +292,7 @@ private fun CodeRow(account: OtpAccount, now: Long, onCopy: (String) -> Unit, on
             CountdownRing(left, account.period, urgent)
         } else {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
                     .clickable(onClickLabel = "Next code", role = Role.Button) { onNext(account) },
                 contentAlignment = Alignment.Center,
             ) { LineIcon(LineIcons.REFRESH, LauncherColors.IconLight, size = 18.dp, contentDescription = "Next code") }
@@ -310,7 +312,7 @@ private fun CountdownRing(secondsLeft: Int, period: Int, urgent: Boolean) {
             drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
             drawArc(color, -90f, 360f * secondsLeft / period, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         }
-        Text(secondsLeft.toString(), style = LauncherTheme.type.ui(11.sp, LauncherColors.TextMuted))
+        Text(secondsLeft.toString(), style = LauncherTheme.type.ui(11.sp, LauncherColors.TextMuted), modifier = Modifier.semantics { contentDescription = "$secondsLeft seconds left" })
     }
 }
 

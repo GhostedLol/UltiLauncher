@@ -1,5 +1,9 @@
 package io.github.ghostedlol.ultilauncher.browser.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +37,7 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 @Composable
 internal fun BarIcon(icon: String, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = LauncherColors.IconLight, onClick: () -> Unit) {
     Box(
-        modifier.size(40.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
+        modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(icon, tint.copy(alpha = if (enabled) 1f else 0.35f), size = 19.dp, contentDescription = label)
@@ -87,13 +91,15 @@ internal fun MenuRow(
     subtitle: String? = null,
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
+    toggled: Boolean? = null,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(LauncherShapes.Input)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = if (toggled != null) Role.Switch else Role.Button, onClick = onClick)
+            .semantics { if (toggled != null) toggleableState = ToggleableState(toggled) }
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

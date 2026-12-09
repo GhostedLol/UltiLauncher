@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.browser.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateUtils
@@ -74,6 +76,7 @@ fun BrowserSettingsSheet(onDismiss: () -> Unit, viewModel: BrowserViewModel = hi
                 BrowserIcons.SHIELD, LauncherColors.IconGreen, "Ad blocker",
                 subtitle = adBlockSubtitle(status, prefs.adBlock),
                 trailing = { Toggle(prefs.adBlock) { viewModel.setAdBlock(it) } },
+                toggled = prefs.adBlock,
                 onClick = { viewModel.setAdBlock(!prefs.adBlock) },
             )
             if (prefs.adBlock) {
@@ -90,12 +93,14 @@ fun BrowserSettingsSheet(onDismiss: () -> Unit, viewModel: BrowserViewModel = hi
                 LineIcons.CLOSE, LauncherColors.IconOrange, "Block pop-ups",
                 subtitle = "Pop-ups a page opens without a tap are blocked; you can allow one",
                 trailing = { Toggle(prefs.blockPopups) { viewModel.setBlockPopups(it) } },
+                toggled = prefs.blockPopups,
                 onClick = { viewModel.setBlockPopups(!prefs.blockPopups) },
             )
             MenuRow(
                 LineIcons.MONITOR, LauncherColors.IconTeal, "Desktop site by default",
                 subtitle = "New tabs ask sites for their desktop version",
                 trailing = { Toggle(prefs.desktopByDefault) { viewModel.setDesktopByDefault(it) } },
+                toggled = prefs.desktopByDefault,
                 onClick = { viewModel.setDesktopByDefault(!prefs.desktopByDefault) },
             )
 
@@ -109,11 +114,12 @@ fun BrowserSettingsSheet(onDismiss: () -> Unit, viewModel: BrowserViewModel = hi
                         modifier = Modifier
                             .clip(LauncherShapes.Pill)
                             .background(if (selected) LauncherColors.Accent else LauncherColors.Input)
+                            .semantics { this.selected = selected }
                             .clickable(role = Role.RadioButton, onClickLabel = "Use ${engine.label}") {
                                 viewModel.setCustomSearch("")
                                 viewModel.setEngine(engine)
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -196,6 +202,6 @@ private fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) {
             uncheckedTrackColor = LauncherColors.Input,
             uncheckedBorderColor = LauncherColors.InputBorder,
         ),
-        modifier = Modifier.padding(end = 4.dp),
+        modifier = Modifier.padding(end = 4.dp).clearAndSetSemantics {}, // the row carries the label and state
     )
 }

@@ -146,7 +146,7 @@ private fun Artwork(playing: NowPlaying, size: Dp, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) {
-            Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(art, contentDescription = "Album art", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             IconChip(LineIcons.MUSIC, LauncherColors.IconPink, size = size * 0.6f, iconSize = size * 0.32f)
         }
@@ -171,7 +171,7 @@ private fun Controls(playing: NowPlaying, actions: TileActions) {
                 .clickable(onClickLabel = if (playing.isPlaying) "Pause" else "Play", role = Role.Button, onClick = actions.mediaPlayPause),
             contentAlignment = Alignment.Center,
         ) {
-            LineIcon(if (playing.isPlaying) LineIcons.PAUSE else LineIcons.PLAY, LauncherColors.OnAccent, size = 16.dp, filled = true)
+            LineIcon(if (playing.isPlaying) LineIcons.PAUSE else LineIcons.PLAY, LauncherColors.OnAccent, size = 16.dp, filled = true, contentDescription = if (playing.isPlaying) "Pause" else "Play")
         }
         ControlButton(LineIcons.SKIP_NEXT, "Next", actions.mediaNext)
     }
@@ -183,6 +183,6 @@ private fun ControlButton(icon: String, label: String, onClick: () -> Unit) {
         Modifier.size(34.dp).clip(CircleShape).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(icon, LauncherColors.IconLight, size = 16.dp, filled = true)
+        LineIcon(icon, LauncherColors.IconLight, size = 16.dp, filled = true, contentDescription = label)
     }
 }

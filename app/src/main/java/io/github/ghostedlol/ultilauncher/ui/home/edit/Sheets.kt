@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.home.edit
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -203,6 +205,7 @@ fun TileSettingsSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(LauncherShapes.Input)
+                                .semantics { toggleableState = ToggleableState(selected) }
                                 .clickable(role = Role.Checkbox) { chosen = if (selected) chosen - app.key else chosen + app.key }
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,

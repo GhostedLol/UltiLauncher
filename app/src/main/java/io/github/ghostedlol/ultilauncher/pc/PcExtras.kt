@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.pc
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -197,6 +199,7 @@ fun PcExtras(online: Boolean, viewModel: PcExtrasViewModel = hiltViewModel()) {
                     uncheckedThumbColor = LauncherColors.IconMuted,
                     uncheckedBorderColor = LauncherColors.Input,
                 ),
+                modifier = Modifier.semantics { contentDescription = "Mirror notifications to PC" },
             )
         }
         if (mirrorOn) {
@@ -274,7 +277,8 @@ fun PcExtras(online: Boolean, viewModel: PcExtrasViewModel = hiltViewModel()) {
                     items(apps, key = { it.packageName }) { app ->
                         val off = app.packageName in excluded
                         Row(
-                            Modifier.fillMaxWidth().height(48.dp).clickable(role = Role.Checkbox) { viewModel.setExcluded(app.packageName, !off) },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { toggleableState = ToggleableState(off) }
+                                .clickable(role = Role.Checkbox) { viewModel.setExcluded(app.packageName, !off) },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {

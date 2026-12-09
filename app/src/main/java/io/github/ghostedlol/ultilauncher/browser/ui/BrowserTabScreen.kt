@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.browser.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -556,7 +558,9 @@ private fun Toolbar(
         BarIcon(LineIcons.PLUS, "New tab", onClick = onNewTab)
         if (showTabs) {
             Box(
-                Modifier.size(40.dp).clickable(onClickLabel = "Show tabs", onClick = onTabs),
+                Modifier.minimumInteractiveComponentSize().size(40.dp)
+                    .clickable(onClickLabel = "Show tabs", role = Role.Button, onClick = onTabs)
+                    .semantics { contentDescription = "Tabs, $tabCount open" },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -581,7 +585,7 @@ private fun BlockedPopupBar(host: String, onAllow: () -> Unit, onDismiss: () -> 
         Text(
             "Allow",
             style = LauncherTheme.type.ui(13.sp, LauncherColors.Accent, FontWeight.Medium),
-            modifier = Modifier.clip(LauncherShapes.Pill).clickable(onClick = onAllow).padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.clip(LauncherShapes.Pill).clickable(role = Role.Button, onClick = onAllow).padding(horizontal = 12.dp, vertical = 12.dp),
         )
         BarIcon(LineIcons.CLOSE, "Dismiss", onClick = onDismiss)
     }

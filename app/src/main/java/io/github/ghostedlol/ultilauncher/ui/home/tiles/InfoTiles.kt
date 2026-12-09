@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,14 +90,23 @@ fun SettingsButton(onClick: () -> Unit) {
         Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Tile settings", role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(LineIcons.SETTINGS, LauncherColors.TextMuted, size = 15.dp, strokeWidth = 1.6f)
+        LineIcon(LineIcons.SETTINGS, LauncherColors.TextMuted, size = 15.dp, strokeWidth = 1.6f, contentDescription = "Tile settings")
     }
 }
 
 @Composable
 fun StockRow(symbol: String, quote: Quote?, loaded: Boolean, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    Row(modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val summary = when {
+        !loaded -> "${quote?.name ?: symbol}, loading"
+        quote == null -> "$symbol, unavailable"
+        else -> "${quote.name}, ${price(quote.price)}, ${if (quote.change >= 0) "up" else "down"} ${percent(quote.changePercent).trimStart('+', '-')}"
+    }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 30.dp).semantics(mergeDescendants = true) { contentDescription = summary },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Column(Modifier.weight(1f)) {
             Text(quote?.name ?: symbol, style = type.ui(13.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -136,7 +147,15 @@ private fun StockBig(symbol: String, quote: Quote?, loaded: Boolean, modifier: M
 @Composable
 fun WeatherTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    Tile(modifier.clickable(onClickLabel = "Weather forecast", role = Role.Button) { actions.openUrl("https://www.google.com/search?q=weather") }) {
+    val summary = (data.weather as? WeatherState.Ready)?.weather?.let { w ->
+        val range = if (w.high != null && w.low != null) ", high ${w.high.toInt()}, low ${w.low.toInt()}" else ""
+        "Weather, ${w.temperature.toInt()} degrees, ${w.description}$range"
+    }
+    Tile(
+        modifier
+            .clickable(onClickLabel = "Weather forecast", role = Role.Button) { actions.openUrl("https://www.google.com/search?q=weather") }
+            .semantics { if (summary != null) contentDescription = summary },
+    ) {
         Column(Modifier.fillMaxSize().padding(14.dp)) {
             TileHeader("Weather", LineIcons.SUN, LauncherColors.IconYellow)
             Spacer(Modifier.weight(1f))
@@ -265,7 +284,10 @@ fun DeviceTile(config: TileConfig, data: TileData, actions: TileActions, modifie
     val wide = config.size == TileSize.Wide
     val threshold = PowerMath.parseThreshold(config.setting(TileDefaults.CHARGE_THRESHOLD))
     val text = device?.let { deviceTileText(it, threshold) }
-    Tile(modifier) {
+    val summary = if (device == null || text == null) "Device, loading" else {
+        listOfNotNull("Device, battery ${device.batteryPercent} percent", text.state, text.power, text.detail, text.storage).joinToString(", ")
+    }
+    Tile(modifier.semantics(mergeDescendants = true) { contentDescription = summary }) {
         Column(Modifier.fillMaxSize().padding(14.dp)) {
             TileHeader("Device", LineIcons.BATTERY, LauncherColors.Online) {
                 if (wide && text?.storage != null) {
@@ -277,7 +299,7 @@ fun DeviceTile(config: TileConfig, data: TileData, actions: TileActions, modifie
             if (device == null || text == null) {
                 Text("Loading…", style = type.ui(13.sp, LauncherColors.Placeholder))
             } else {
-                Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${device.batteryPercent}%", style = type.serif(30.sp, lineHeight = 32.sp))
                     val showsRate = text.power != null && device.charging && !device.full
                     // Small tiles have no room for both the label and the rate.

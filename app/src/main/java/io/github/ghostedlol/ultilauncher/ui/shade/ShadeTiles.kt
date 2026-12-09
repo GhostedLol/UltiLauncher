@@ -2,6 +2,13 @@ package io.github.ghostedlol.ultilauncher.ui.shade
 
 import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -80,7 +87,7 @@ fun ToggleTile(config: TileConfig, data: TileData, actions: TileActions, modifie
             .clip(LauncherShapes.Tile)
             .background(bg)
             .clickable(onClickLabel = kind.label, role = Role.Switch) { haptics.toggle(!state.on); actions.quickToggle(kind) }
-            .semantics { stateDescription = stateText },
+            .semantics { stateDescription = stateText; toggleableState = ToggleableState(state.on) },
     ) {
         if (roomy) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -138,7 +145,12 @@ fun BrightnessTile(data: TileData, actions: TileActions, modifier: Modifier = Mo
                     apply(change.position.x)
                 }
             }
-            .semantics { contentDescription = "Brightness ${(level * 100).toInt()} percent" },
+            .semantics {
+                contentDescription = "Brightness"
+                stateDescription = "${(level * 100).toInt()} percent"
+                progressBarRangeInfo = ProgressBarRangeInfo(level, 0.02f..1f)
+                setProgress { target -> apply(target * widthPx); true }
+            },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(level).background(LauncherColors.Accent.copy(alpha = 0.30f)))
         Row(
@@ -200,7 +212,7 @@ fun ClaudeBarTile(config: TileConfig, data: TileData, actions: TileActions, modi
                         .clickable(onClickLabel = "Send to Claude", role = Role.Button) { send() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 15.dp, strokeWidth = 2.4f)
+                    LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 15.dp, strokeWidth = 2.4f, contentDescription = "Send to Claude")
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -227,7 +239,7 @@ fun ClaudeBarTile(config: TileConfig, data: TileData, actions: TileActions, modi
 private fun ClaudeLink(label: String, icon: String, available: Boolean, onClick: () -> Unit) {
     val tint = if (available) LauncherColors.Accent else LauncherColors.Placeholder
     Row(
-        Modifier.height(28.dp).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        Modifier.heightIn(min = 28.dp).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -242,7 +254,7 @@ fun LauncherOptionsTile(data: TileData, actions: TileActions, modifier: Modifier
     val type = LauncherTheme.type
     Box(modifier.clip(LauncherShapes.Tile).background(LauncherColors.Tile)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Launcher", style = type.ui(13.sp, LauncherColors.Placeholder), modifier = Modifier.padding(bottom = 4.dp))
+            Text("Launcher", style = type.ui(13.sp, LauncherColors.Placeholder), modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
             OptionLine(LineIcons.GRID, "Edit tiles", "Move, resize and remove tiles here", "Edit", actions.editLayout)
             OptionLine(LineIcons.PALETTE, "Theme", data.themeName.ifEmpty { "Colours and fonts" }, "Change", actions.openOptions)
             OptionLine(LineIcons.SETTINGS, "All options", "Access, home sections, reset", "Open", actions.openOptions)
@@ -254,7 +266,7 @@ fun LauncherOptionsTile(data: TileData, actions: TileActions, modifier: Modifier
 private fun OptionLine(icon: String, title: String, subtitle: String, action: String, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -279,7 +291,7 @@ fun NotificationListTile(config: TileConfig, data: TileData, actions: TileAction
     Box(modifier.clip(LauncherShapes.Tile).background(LauncherColors.Tile)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Notifications", style = type.ui(13.sp, LauncherColors.Placeholder), modifier = Modifier.weight(1f))
+                Text("Notifications", style = type.ui(13.sp, LauncherColors.Placeholder), modifier = Modifier.weight(1f).semantics { heading() })
                 if (items.isNotEmpty()) {
                     Text(
                         "Clear all",

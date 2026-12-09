@@ -1,6 +1,11 @@
 package io.github.ghostedlol.ultilauncher.ui.workspace
 
 import io.github.ghostedlol.ultilauncher.ui.theme.Motion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -202,6 +207,7 @@ private fun ChipRow(chips: List<SurfaceItem>, onOpen: (String) -> Unit) {
             val (icon, color) = item.tile.type.look()
             Row(
                 Modifier
+                    .minimumInteractiveComponentSize()
                     .height(36.dp)
                     .clip(LauncherShapes.Pill)
                     .background(LauncherColors.Tile)
@@ -310,6 +316,29 @@ private fun WorkspaceSurface(
                                 }
                                 .clip(LauncherShapes.Tile)
                                 .background(LauncherColors.Tile)
+                                // Screen-reader alternative to dragging: nudge the window one cell.
+                                .semantics {
+                                    val r = baseItem.rect
+                                    val maxCol = grid.columns - r.colSpan
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Move ${windowTitle(tile)} left") {
+                                            if (r.col > 0) latestCallbacks.move(item.id, r.copy(col = r.col - 1))
+                                            r.col > 0
+                                        },
+                                        CustomAccessibilityAction("Move ${windowTitle(tile)} right") {
+                                            if (r.col < maxCol) latestCallbacks.move(item.id, r.copy(col = r.col + 1))
+                                            r.col < maxCol
+                                        },
+                                        CustomAccessibilityAction("Move ${windowTitle(tile)} up") {
+                                            if (r.row > 0) latestCallbacks.move(item.id, r.copy(row = r.row - 1))
+                                            r.row > 0
+                                        },
+                                        CustomAccessibilityAction("Move ${windowTitle(tile)} down") {
+                                            latestCallbacks.move(item.id, r.copy(row = r.row + 1))
+                                            true
+                                        },
+                                    )
+                                }
                                 .pointerInput(item.id, topId) {
                                     // Raise on touch without consuming, so taps inside the tile still work.
                                     awaitEachGesture {
@@ -413,6 +442,7 @@ private fun TitleBar(tile: TileConfig, related: Boolean, callbacks: WorkspaceCal
                 style = type.ui(12.sp, LauncherColors.TextMuted, FontWeight.Medium),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
             )
         }
         BarButton(LineIcons.CHEVRON_DOWN, "Minimise ${windowTitle(tile)}") { callbacks.minimise(tile.id) }

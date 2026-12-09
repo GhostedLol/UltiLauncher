@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.shade
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -166,7 +168,7 @@ private fun ShadeHeader(header: HeaderState?, data: TileData, editing: Boolean, 
         }
         return
     }
-    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column {
             Text(header?.time.orEmpty(), style = type.ui(30.sp, weight = FontWeight.Light).copy(lineHeight = 32.sp))
             if (header != null) {
@@ -183,7 +185,7 @@ private fun ShadeHeader(header: HeaderState?, data: TileData, editing: Boolean, 
 @Composable
 private fun HeaderIcon(icon: String, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(LauncherShapes.Pill).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        Modifier.minimumInteractiveComponentSize().size(40.dp).clip(LauncherShapes.Pill).clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(icon, LauncherColors.IconLight, size = 19.dp, strokeWidth = 1.7f, contentDescription = label)
