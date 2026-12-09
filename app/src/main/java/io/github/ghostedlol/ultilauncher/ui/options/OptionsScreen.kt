@@ -57,6 +57,8 @@ data class OptionsState(
     val shellBar: Boolean = true,
     val usageAccess: Boolean = false,
     val overlayAccess: Boolean = false,
+    val googleConfigured: Boolean = false,
+    val googleEmail: String? = null,
     val version: String = "",
 )
 
@@ -70,6 +72,8 @@ data class OptionsCallbacks(
     val notificationAccess: () -> Unit = {},
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
+    val googleAccount: () -> Unit = {},
+    val authenticator: () -> Unit = {},
     val defaultHome: () -> Unit = {},
     val toggleShellBar: () -> Unit = {},
     val usageAccess: () -> Unit = {},
@@ -134,6 +138,21 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             OptionRow(LineIcons.KEY, LauncherColors.IconGreen, "Passwords", "Saved logins, Chrome import, autofill", onClick = callbacks.passwords)
             Divider()
             OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Import cookies", "From a cookie export file", onClick = callbacks.importCookies)
+        }
+
+        Section("Google")
+        Group {
+            OptionRow(
+                LineIcons.PEOPLE, LauncherColors.IconBlue, "Google account",
+                when {
+                    state.googleEmail != null -> "${state.googleEmail} · tap to disconnect"
+                    state.googleConfigured -> "Connect for unread Gmail and recent Drive files"
+                    else -> "Google sign-in isn't configured (see docs/setup.md)"
+                },
+                onClick = callbacks.googleAccount,
+            )
+            Divider()
+            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Authenticator", "Codes behind your fingerprint or screen lock", onClick = callbacks.authenticator)
         }
 
         Section("Access")

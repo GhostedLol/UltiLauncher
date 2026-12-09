@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
+import io.github.ghostedlol.ultilauncher.data.google.GoogleState
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
 import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.quick.QuickState
@@ -45,6 +46,7 @@ data class TileData(
     /** Whether a Claude API key is saved (the shade's notification summary needs one). */
     val claudeKey: Boolean = false,
     val themeName: String = "",
+    val google: GoogleState = GoogleState(),
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -88,4 +90,7 @@ data class TileActions(
     /** Edit the layout of the surface the tile sits on. */
     val editLayout: () -> Unit = {},
     val toast: (String) -> Unit = {},
+    /** Google sign-in and permission flow (see ui/google/GoogleController). */
+    val googleConnect: () -> Unit = {},
+    val openAuthenticator: () -> Unit = {},
 )

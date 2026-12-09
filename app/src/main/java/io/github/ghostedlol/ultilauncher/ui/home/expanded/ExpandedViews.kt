@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -77,6 +78,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.StockRow
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.authenticatorRow
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.driveFileRow
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.driveRow
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.eventTime
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.gmail
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.googleCreateItems
@@ -335,8 +338,16 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
                 }
             }
 
+            val google = data.google
+            val summary = google.mail.takeIf { google.status == GoogleStatus.Ready }
             val mail = data.gmail()
-            SectionTitle(if (data.notificationAccess) "Inbox · ${mail.size} new" else "Inbox") {
+            SectionTitle(
+                when {
+                    summary != null -> "Inbox · ${summary.unread} unread"
+                    data.notificationAccess -> "Inbox · ${mail.size} new"
+                    else -> "Inbox"
+                },
+            ) {
                 Text(
                     "Open Gmail",
                     style = type.ui(12.sp, LauncherColors.Accent),
@@ -345,10 +356,38 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
             }
             Card {
                 when {
+                    summary != null -> GoogleRow(
+                        GoogleRowModel(
+                            LineIcons.MAIL, LauncherColors.IconRed,
+                            if (summary.unread == 0) "Inbox zero" else listOfNotNull(summary.sender, summary.subject).joinToString(" — ").ifEmpty { "Unread mail" },
+                            if (summary.unread == 0) "" else "${summary.unread} unread",
+                        ) { actions.openApp(Packages.GMAIL) },
+                    )
                     !data.notificationAccess -> Box(Modifier.padding(vertical = 8.dp)) { AccessPrompt("See new mail", actions) }
                     mail.isEmpty() -> Box(Modifier.padding(vertical = 10.dp)) { EmptyLine("No new mail") }
                     else -> mail.take(5).forEach { NotificationRow(it, data, actions, Modifier.padding(vertical = 8.dp)) }
                 }
+            }
+
+            SectionTitle("Recent files") {
+                Text(
+                    "Open Drive",
+                    style = type.ui(12.sp, LauncherColors.Accent),
+                    modifier = Modifier.clickable(role = Role.Button) { actions.openApp(Packages.DRIVE) },
+                )
+            }
+            Card {
+                if (google.status == GoogleStatus.Ready && google.files.isNotEmpty()) {
+                    google.files.forEachIndexed { i, file ->
+                        if (i > 0) HorizontalDivider(thickness = 1.dp, color = LauncherColors.Divider)
+                        GoogleRow(driveFileRow(file, actions))
+                    }
+                } else {
+                    GoogleRow(driveRow(data, actions))
+                }
+            }
+            if (google.status == GoogleStatus.Error && google.error != null) {
+                Text(google.error, style = type.ui(12.sp, LauncherColors.Placeholder), modifier = Modifier.padding(top = 6.dp))
             }
 
             SectionTitle("Create")
@@ -397,7 +436,11 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
                 }
             }
             Text(
-                "Drive files and Gmail beyond notifications need Google sign-in, which arrives in phase 4.",
+                when (google.status) {
+                    GoogleStatus.NotConfigured -> "Google sign-in isn't configured in this build. See docs/setup.md to add your own Google Cloud client ID."
+                    GoogleStatus.SignedOut -> "Connect Google in Launcher options to see unread mail and recent Drive files here."
+                    else -> google.account?.let { "Connected as ${it.email}" }.orEmpty()
+                },
                 style = type.ui(12.sp, LauncherColors.Placeholder),
                 modifier = Modifier.padding(top = 8.dp),
             )
