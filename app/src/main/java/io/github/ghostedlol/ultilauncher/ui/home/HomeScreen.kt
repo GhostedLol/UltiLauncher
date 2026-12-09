@@ -60,6 +60,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -81,6 +82,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_HOME
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_TAB_ID
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedTile
+import io.github.ghostedlol.ultilauncher.ui.authenticator.AuthenticatorScreen
+import io.github.ghostedlol.ultilauncher.ui.google.rememberGoogleController
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.browser.BrowserController
@@ -163,6 +166,7 @@ fun HomeScreen(
     val shade = rememberShadeState()
     var shadeEditing by rememberSaveable { mutableStateOf(false) }
     var windowBrightness by remember { mutableStateOf(false) }
+    var authenticatorOpen by rememberSaveable { mutableStateOf(false) }
     var settingsTileId by remember { mutableStateOf<String?>(null) }
     var categoryApp by remember { mutableStateOf<AppEntry?>(null) }
     var overlayInfoOpen by remember { mutableStateOf(false) }
@@ -214,6 +218,7 @@ fun HomeScreen(
     }
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    val google = rememberGoogleController(onMessage = ::toast)
 
     var resumed by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
@@ -238,6 +243,7 @@ fun HomeScreen(
             closeSearch()
             expandedId = null
             optionsOpen = false
+            authenticatorOpen = false
             editing = false
             shadeEditing = false
             shade.close(scope)
@@ -262,8 +268,9 @@ fun HomeScreen(
         }
         if (!shade.visible) shadeEditing = false
     }
-    BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != HOME_PAGE) {
+    BackHandler(enabled = authenticatorOpen || searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != HOME_PAGE) {
         when {
+            authenticatorOpen -> authenticatorOpen = false
             optionsOpen -> optionsOpen = false
             searchOpen -> closeSearch()
             expandedId != null -> expandedId = null
@@ -430,6 +437,8 @@ fun HomeScreen(
         pcSend = { pcFilePicker.launch(arrayOf("*/*")) },
         codeStart = { folder, task, model -> homeViewModel.codeStart(folder, task, model) },
         codeOpenSessions = { io.github.ghostedlol.ultilauncher.pc.CodeSessionsActivity.open(context) },
+        googleConnect = google.connect,
+        openAuthenticator = { authenticatorOpen = true },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },
@@ -638,7 +647,7 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, tileData.microsoft, resumes, barEnabled) {
+                state = remember(theme, showFavourites, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -650,6 +659,8 @@ fun HomeScreen(
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
                         microsoftAccount = homeViewModel.microsoft.accountName,
                         microsoftConfigured = homeViewModel.microsoft.setupInfo.clientIdPresent,
+                        googleConfigured = tileData.google.status != GoogleStatus.NotConfigured,
+                        googleEmail = tileData.google.account?.email,
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                     )
                 },
@@ -657,6 +668,8 @@ fun HomeScreen(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
                     setShowFavourites = homeViewModel::setShowFavourites,
+                    googleAccount = { if (tileData.google.account == null) google.connect() else google.disconnect() },
+                    authenticator = { authenticatorOpen = true },
                     editTiles = {
                         optionsOpen = false
                         editing = true
@@ -723,6 +736,11 @@ fun HomeScreen(
             )
         }
       }
+    }
+
+    // Full-screen overlay above the shell bar; closes on Back and Home.
+    AnimatedVisibility(authenticatorOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+        AuthenticatorScreen(onClose = { authenticatorOpen = false })
     }
 
     if (overlayInfoOpen) {

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
+import io.github.ghostedlol.ultilauncher.data.google.GoogleState
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
 import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.quick.QuickState
@@ -53,6 +54,7 @@ data class TileData(
     val pc: PcLinkState = PcLinkState.NotPaired,
     /** Claude Code on the paired PC (Code tab of the Claude tile). */
     val code: CodeTileState = CodeTileState(),
+    val google: GoogleState = GoogleState(),
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -104,4 +106,7 @@ data class TileActions(
     /** Code tab: start a Claude Code session (folder path, task, model) on the paired PC. */
     val codeStart: (String, String, CodeModel) -> Unit = { _, _, _ -> },
     val codeOpenSessions: () -> Unit = {},
+    /** Google sign-in and permission flow (see ui/google/GoogleController). */
+    val googleConnect: () -> Unit = {},
+    val openAuthenticator: () -> Unit = {},
 )

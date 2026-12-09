@@ -117,6 +117,9 @@ class SecretStore @Inject constructor(@ApplicationContext context: Context) {
 
 /** Key names, one block per feature, so parallel features don't collide. */
 object SecretKeys {
+    // Phase 4: Google (email + display name only; access tokens are never stored)
+    const val GOOGLE_ACCOUNT = "google.account"
+
     // Phase 5: Claude
     const val ANTHROPIC_API_KEY = "anthropic.api_key"
 

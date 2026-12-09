@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -13,6 +15,16 @@ val appVersionCode: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 val msClientId: String = (providers.gradleProperty("MS_CLIENT_ID").orNull ?: System.getenv("MS_CLIENT_ID") ?: "")
     .trim().filter { it.isLetterOrDigit() || it == '-' }
+// Web OAuth client ID for "Sign in with Google" (see docs/setup.md). Never committed:
+// taken from the environment, a Gradle property, or local.properties. Empty = sign-in shows "not configured".
+val googleWebClientId: String = (
+    System.getenv("GOOGLE_WEB_CLIENT_ID")
+        ?: providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orNull
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
+            Properties().apply { f.inputStream().use { load(it) } }.getProperty("GOOGLE_WEB_CLIENT_ID")
+        }
+        ?: ""
+    ).trim().replace("\\", "").replace("\"", "")
 
 // Release signing comes only from environment variables (GitHub Actions secrets).
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
@@ -32,6 +44,7 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     signingConfigs {
@@ -119,6 +132,10 @@ dependencies {
 
     // MSAL's Surface Duo helper only exists on a Microsoft-hosted feed and isn't needed on phones.
     implementation(libs.msal) { exclude(group = "com.microsoft.device.display") }
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.play.services.auth)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

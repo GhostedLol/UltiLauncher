@@ -13,6 +13,7 @@ import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
+import io.github.ghostedlol.ultilauncher.data.google.GoogleRepository
 import io.github.ghostedlol.ultilauncher.data.media.MediaRepository
 import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftRepository
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
@@ -73,6 +74,7 @@ class HomeViewModel @Inject constructor(
     private val pcRepository: PcRepository,
     private val pcTransfers: PcTransfers,
     private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
+    private val googleRepository: GoogleRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -186,7 +188,7 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-    val tileData: StateFlow<TileData> = combine(
+    private val tileDataBase: Flow<TileData> = combine(
         live,
         quotes,
         weather,
@@ -205,7 +207,10 @@ class HomeViewModel @Inject constructor(
             device = device,
             notificationsReady = true,
         )
-    }.combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
+    }
+
+    val tileData: StateFlow<TileData> = combine(tileDataBase, googleRepository.state) { data, google -> data.copy(google = google) }
+        .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
         .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
         .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
         .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
@@ -220,6 +225,12 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { seedFavourites() }
+        viewModelScope.launch {
+            while (true) {
+                delay(GOOGLE_REFRESH_MS)
+                googleRepository.refresh()
+            }
+        }
     }
 
     /** First run: phone, messages, browser, camera and Photos, whichever are installed. */
@@ -238,6 +249,7 @@ class HomeViewModel @Inject constructor(
 
     fun recheckPermissions() {
         permissionChecks.value++
+        googleRepository.refresh()
         // Runs on every resume; the repository skips the network when it refreshed a minute ago.
         if (tiles.value.orEmpty().any { it.type == TileType.Microsoft }) {
             viewModelScope.launch { microsoft.refresh() }
@@ -398,6 +410,7 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val WEATHER_REFRESH_MS = 30 * 60_000L
+        const val GOOGLE_REFRESH_MS = 10 * 60_000L
         const val STOCKS_REFRESH_MS = 5 * 60_000L
     }
 }
