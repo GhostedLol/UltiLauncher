@@ -14,7 +14,12 @@ data class NotificationItem(
     val autoCancel: Boolean,
     /** [android.app.Notification.category], when the app set one. */
     val category: String? = null,
+    /** The app's inline "Reply" action, when it offers one. */
+    val reply: ReplyAction? = null,
 )
+
+/** A notification's free-text reply action: fill [resultKey] and send [intent]. */
+data class ReplyAction(val intent: PendingIntent, val resultKey: String, val label: String)
 
 object MessagingApps {
     /** Packages treated as messaging even when they don't mark notifications as messages. */

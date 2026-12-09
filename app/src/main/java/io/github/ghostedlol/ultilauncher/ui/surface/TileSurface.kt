@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
@@ -59,7 +60,25 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
+import kotlin.math.abs
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import io.github.ghostedlol.ultilauncher.data.surface.sizesFor
+import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.core.VisibilityThreshold
 
 /** Which side of the screen a tile is dragged to in order to hand it to another surface. */
 enum class SurfaceEdge { Top, Bottom }
@@ -76,6 +95,9 @@ class SurfaceDragState {
     /** The edge strip the pointer is over right now, if any. */
     var edge by mutableStateOf<SurfaceEdge?>(null)
         internal set
+
+    /** The tile showing resize handles after a hold-and-release, if any. Set null to dismiss. */
+    var selectedId by mutableStateOf<String?>(null)
 }
 
 private val StripHeight = 56.dp
@@ -101,6 +123,15 @@ fun TileSurface(
     edgeDrop: EdgeDrop? = null,
     onMove: (id: String, target: GridRect) -> Unit = { _, _ -> },
     onAutoScroll: (Float) -> Float = { 0f },
+    /** Called when a tile's edge is dragged to a new allowed size; null hides the resize handles. */
+    onResize: ((id: String, size: TileSize) -> Unit)? = null,
+    /**
+     * Home-screen style arranging outside edit mode: hold a tile and drag to move it; hold and let
+     * go to show its resize handles (and [selectedOverlay]). The host should then not add its
+     * own long-press on tiles.
+     */
+    arrange: Boolean = false,
+    selectedOverlay: @Composable BoxScope.(SurfaceItem) -> Unit = {},
     editOverlay: @Composable BoxScope.(SurfaceItem) -> Unit = {},
     tile: @Composable BoxScope.(SurfaceItem) -> Unit,
 ) {
@@ -121,6 +152,23 @@ fun TileSurface(
     val base = held ?: items
 
     val dragId = dragState.draggingId
+    // Edge resize: which tile, which handle, and how far the finger has pulled (px).
+    var resizeId by remember { mutableStateOf<String?>(null) }
+    var resizeHandle by remember { mutableStateOf(ResizeHandle.Corner) }
+    var resizePull by remember { mutableStateOf(Offset.Zero) }
+    // After a resize lands, keep showing the new size until the saved layout arrives.
+    var resizeHeld by remember { mutableStateOf<Pair<String, TileSize>?>(null) }
+    LaunchedEffect(items) { resizeHeld = null }
+    LaunchedEffect(resizeHeld) {
+        if (resizeHeld != null) {
+            kotlinx.coroutines.delay(600)
+            resizeHeld = null
+        }
+    }
+    val latestOnResize by rememberUpdatedState(onResize)
+    val selectedId = dragState.selectedId.takeIf { arrange && !editing && it != null && items.any { i -> i.id == it } }
+    LaunchedEffect(editing, arrange) { if (editing || !arrange) dragState.selectedId = null }
+    BackHandler(enabled = selectedId != null) { dragState.selectedId = null }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var delta by remember { mutableStateOf(Offset.Zero) }
     var touch by remember { mutableStateOf(Offset.Zero) }
@@ -154,8 +202,76 @@ fun TileSurface(
         val latestOnMove by rememberUpdatedState(onMove)
         val latestPitch by rememberUpdatedState(pitchX)
 
+        @Composable
+        fun BoxScope.ResizeHandles(itemId: String, baseItem: SurfaceItem) {
+            if (latestOnResize != null && baseItem.tile.type.sizesFor(spec).size > 1 && dragId == null) {
+                                ResizeHandle.entries.forEach { handle ->
+                                    ResizeGrip(
+                                        handle = handle,
+                                        active = itemId == resizeId && resizeHandle == handle,
+                                        modifier = Modifier.align(handle.alignment).pointerInput(itemId, handle) {
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    resizeId = itemId
+                                                    resizeHandle = handle
+                                                    resizePull = Offset.Zero
+                                                    haptics.perform(HapticEvent.DragPickUp)
+                                                },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    resizePull += amount
+                                                },
+                                                onDragEnd = {
+                                                    val current = latestBase.firstOrNull { it.id == itemId }
+                                                    val pitchPx = with(density) { latestPitch.dp.toPx() }
+                                                    val rowPx = with(density) { (grid.rowUnitDp + grid.gapDp).dp.toPx() }
+                                                    val size = current?.let { snapSize(it, spec, handle, resizePull.x / pitchPx, resizePull.y / rowPx) }
+                                                    resizeId = null
+                                                    resizePull = Offset.Zero
+                                                    haptics.perform(HapticEvent.Drop)
+                                                    if (current != null && size != null && size != TileSize.fromFootprint(current.rect.colSpan, current.rect.rowSpan)) {
+                                                        resizeHeld = itemId to size
+                                                        latestOnResize?.invoke(itemId, size)
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    resizeId = null
+                                                    resizePull = Offset.Zero
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+        }
+
+        // Handles hide after a while untouched, or on a touch anywhere outside the selected tile.
+        LaunchedEffect(selectedId, resizeId) {
+            if (selectedId != null && resizeId == null) {
+                kotlinx.coroutines.delay(8_000)
+                dragState.selectedId = null
+            }
+        }
+        val selectedRect = selectedId?.let { id -> preview.firstOrNull { it.id == id }?.rect }
+        val latestSelectedRect by rememberUpdatedState(selectedRect)
         val rows = SurfaceEngine.rowCount(preview)
-        Box(Modifier.fillMaxWidth().height(grid.heightDp(rows).dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(grid.heightDp(rows).dp)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val r = latestSelectedRect ?: return@awaitEachGesture
+                        val pitch = latestPitch.dp.toPx()
+                        val rowPitch = (grid.rowUnitDp + grid.gapDp).dp.toPx()
+                        val slack = 24.dp.toPx()
+                        val inside = down.position.x in (r.col * pitch - slack)..((r.col + r.colSpan) * pitch + slack) &&
+                            down.position.y in (r.row * rowPitch - slack)..((r.row + r.rowSpan) * rowPitch + slack)
+                        if (!inside) dragState.selectedId = null
+                    }
+                },
+        ) {
             val drawOrder = remember(preview, dragId, spec.mode) {
                 val visible = preview.filterNot { it.placement.minimised }
                 val ordered = if (spec.mode == LayoutMode.Free) visible.sortedBy { it.placement.z } else visible
@@ -164,7 +280,19 @@ fun TileSurface(
             drawOrder.forEach { item ->
                 key(item.id) {
                     val baseItem = base.firstOrNull { it.id == item.id } ?: item
-                    val rect = item.rect
+                    val rowPitchPx = with(density) { (grid.rowUnitDp + grid.gapDp).dp.toPx() }
+                    val pitchPx = with(density) { pitchX.dp.toPx() }
+                    val resizing = item.id == resizeId
+                    val resizeTarget: TileSize? = if (resizing) {
+                        snapSize(baseItem, spec, resizeHandle, resizePull.x / pitchPx, resizePull.y / rowPitchPx)
+                    } else {
+                        null
+                    }
+                    LaunchedEffect(resizeTarget) { if (resizeTarget != null) haptics.perform(HapticEvent.Snap) }
+                    val settledSize = resizeHeld?.takeIf { it.first == item.id }?.second
+                    val rect = settledSize?.let { size ->
+                        item.rect.copy(col = item.rect.col.coerceAtMost(grid.columns - size.cols).coerceAtLeast(0), colSpan = size.cols, rowSpan = size.rows)
+                    } ?: item.rect
                     val xPx = with(density) { (rect.col * pitchX).dp.toPx() }.roundToInt()
                     val yPx = with(density) { (rect.row * (grid.rowUnitDp + grid.gapDp)).dp.toPx() }.roundToInt()
                     val w = (rect.colSpan * cellW + (rect.colSpan - 1) * grid.gapDp).dp
@@ -176,64 +304,139 @@ fun TileSurface(
                     } else {
                         animated
                     }
-                    val dragModifier = if (editing) {
-                        Modifier.pointerInput(item.id) {
+                    fun pickUp(start: Offset): Boolean {
+                        val current = latestBase.firstOrNull { it.id == item.id } ?: return false
+                        origin = Offset(
+                            with(density) { (current.rect.col * latestPitch).dp.toPx() },
+                            with(density) { (current.rect.row * (grid.rowUnitDp + grid.gapDp)).dp.toPx() },
+                        )
+                        delta = Offset.Zero
+                        touch = start
+                        dragState.selectedId = null
+                        dragState.draggingId = item.id
+                        haptics.perform(HapticEvent.DragPickUp)
+                        return true
+                    }
+                    fun dragBy(amount: Offset) {
+                        delta += amount
+                        val drop = latestEdgeDrop
+                        val y = pointerY()
+                        val windowH = view.rootView.height
+                        dragState.edge = when {
+                            drop == null -> null
+                            drop.edge == SurfaceEdge.Top && y < stripPx -> SurfaceEdge.Top
+                            drop.edge == SurfaceEdge.Bottom && y > windowH - stripPx -> SurfaceEdge.Bottom
+                            else -> null
+                        }
+                    }
+                    fun drop() {
+                        val id = dragState.draggingId
+                        val edgeNow = dragState.edge
+                        val tgt = latestTarget
+                        val changed = latestPreview != latestBase
+                        dragState.draggingId = null
+                        dragState.edge = null
+                        if (id != null) {
+                            haptics.perform(HapticEvent.Drop)
+                            if (edgeNow != null) {
+                                latestEdgeDrop?.onDrop?.invoke(id)
+                            } else if (tgt != null && changed) {
+                                held = latestPreview
+                                latestOnMove(id, tgt)
+                            }
+                        }
+                    }
+                    fun cancelDrag() {
+                        dragState.draggingId = null
+                        dragState.edge = null
+                    }
+                    val dragModifier = when {
+                        editing -> Modifier.pointerInput(item.id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { start ->
-                                    val current = latestBase.firstOrNull { it.id == item.id } ?: return@detectDragGesturesAfterLongPress
-                                    origin = Offset(
-                                        with(density) { (current.rect.col * latestPitch).dp.toPx() },
-                                        with(density) { (current.rect.row * (grid.rowUnitDp + grid.gapDp)).dp.toPx() },
-                                    )
-                                    delta = Offset.Zero
-                                    touch = start
-                                    dragState.draggingId = item.id
-                                    haptics.perform(HapticEvent.DragPickUp)
-                                },
+                                onDragStart = { pickUp(it) },
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    delta += amount
-                                    val drop = latestEdgeDrop
-                                    val y = pointerY()
-                                    val windowH = view.rootView.height
-                                    dragState.edge = when {
-                                        drop == null -> null
-                                        drop.edge == SurfaceEdge.Top && y < stripPx -> SurfaceEdge.Top
-                                        drop.edge == SurfaceEdge.Bottom && y > windowH - stripPx -> SurfaceEdge.Bottom
-                                        else -> null
-                                    }
+                                    dragBy(amount)
                                 },
-                                onDragEnd = {
-                                    val id = dragState.draggingId
-                                    val edgeNow = dragState.edge
-                                    val tgt = latestTarget
-                                    val changed = latestPreview != latestBase
-                                    dragState.draggingId = null
-                                    dragState.edge = null
-                                    if (id != null) {
-                                        haptics.perform(HapticEvent.Drop)
-                                        if (edgeNow != null) {
-                                            latestEdgeDrop?.onDrop?.invoke(id)
-                                        } else if (tgt != null && changed) {
-                                            held = latestPreview
-                                            latestOnMove(id, tgt)
-                                        }
-                                    }
-                                },
-                                onDragCancel = {
-                                    dragState.draggingId = null
-                                    dragState.edge = null
-                                },
+                                onDragEnd = { drop() },
+                                onDragCancel = { cancelDrag() },
                             )
                         }
-                    } else {
-                        Modifier
+                        arrange -> Modifier.pointerInput(item.id) {
+                            // Watches in the Initial pass so a hold works over the tile's own buttons,
+                            // without taking their taps or the page's scrolling.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val slop = viewConfiguration.touchSlop
+                                val short = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    awaitLiftOrMove(down, slop)
+                                    true
+                                }
+                                if (short != null) return@awaitEachGesture
+                                haptics.perform(HapticEvent.LongPress)
+                                var dragging = false
+                                var canceled = false
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    event.changes.forEach { it.consume() }
+                                    if (change == null) {
+                                        canceled = true
+                                        break
+                                    }
+                                    if (!change.pressed) break
+                                    if (!dragging) {
+                                        val moved = change.position - down.position
+                                        if (moved.getDistance() > slop && pickUp(down.position)) {
+                                            dragging = true
+                                            dragBy(moved)
+                                        }
+                                    } else {
+                                        dragBy(change.positionChange())
+                                    }
+                                }
+                                when {
+                                    dragging && canceled -> cancelDrag()
+                                    dragging -> drop()
+                                    !canceled -> {
+                                        val sizes = latestBase.firstOrNull { it.id == item.id }?.tile?.type?.sizesFor(spec).orEmpty()
+                                        dragState.selectedId = item.id
+                                        if (sizes.size < 2 || latestOnResize == null) haptics.perform(HapticEvent.Snap)
+                                    }
+                                }
+                            }
+                        }
+                        else -> Modifier
+                    }
+                    // While a handle is held the tile follows the finger freely; it snaps on release.
+                    val baseW = (rect.colSpan * cellW + (rect.colSpan - 1) * grid.gapDp).dp
+                    val baseH = grid.heightDp(rect.rowSpan).dp
+                    val minW = (2 * cellW + grid.gapDp).dp
+                    val minH = grid.heightDp(1).dp
+                    val maxW = (grid.columns * cellW + (grid.columns - 1) * grid.gapDp).dp
+                    val freeW = if (resizing && resizeHandle != ResizeHandle.Bottom) (baseW + with(density) { resizePull.x.toDp() }).coerceIn(minW, maxW) else baseW
+                    val freeH = if (resizing && resizeHandle != ResizeHandle.Right) (baseH + with(density) { resizePull.y.toDp() }).coerceAtLeast(minH) else baseH
+                    val animW by animateDpAsState(w, Motion.dragSnap(Dp.VisibilityThreshold), label = "tile-w")
+                    val animH by animateDpAsState(h, Motion.dragSnap(Dp.VisibilityThreshold), label = "tile-h")
+                    val shownW = if (resizing) freeW else animW
+                    val shownH = if (resizing) freeH else animH
+                    if (resizing && resizeTarget != null) {
+                        // Where it will land: a faint outline at the snapped size.
+                        val tw = (resizeTarget.cols * cellW + (resizeTarget.cols - 1) * grid.gapDp).dp
+                        val th = grid.heightDp(resizeTarget.rows).dp
+                        Box(
+                            Modifier
+                                .offset { offset }
+                                .size(tw, th)
+                                .zIndex(2f)
+                                .border(2.dp, LauncherColors.Accent.copy(alpha = 0.55f), LauncherShapes.Tile),
+                        )
                     }
                     Box(
                         Modifier
                             .offset { offset }
-                            .size(w, h)
-                            .zIndex(if (isDragged) 1f else 0f)
+                            .size(shownW, shownH)
+                            .zIndex(if (isDragged || item.id == resizeId) 1f else 0f)
                             .graphicsLayer {
                                 if (isDragged) {
                                     scaleX = 1.03f
@@ -270,8 +473,14 @@ fun TileSurface(
                                     )
                                 },
                             ) { editOverlay(baseItem) }
+                            ResizeHandles(item.id, baseItem)
                         } else {
-                            tile(baseItem)
+                            Box(Modifier.fillMaxSize().then(dragModifier)) { tile(baseItem) }
+                            if (item.id == selectedId) {
+                                Box(Modifier.fillMaxSize().border(2.dp, LauncherColors.Accent, LauncherShapes.Tile))
+                                selectedOverlay(baseItem)
+                                ResizeHandles(item.id, baseItem)
+                            }
                         }
                     }
                 }
@@ -298,6 +507,64 @@ fun TileSurface(
                 }
             }
         }
+    }
+}
+
+/** Returns when the finger lifts, moves past [slop], or something else takes the gesture. */
+private suspend fun AwaitPointerEventScope.awaitLiftOrMove(down: PointerInputChange, slop: Float) {
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val change = event.changes.firstOrNull { it.id == down.id } ?: return
+        if (!change.pressed || change.isConsumed) return
+        if ((change.position - down.position).getDistance() > slop) return
+    }
+}
+
+/** The three grips on a tile in edit mode: right edge (width), bottom edge (height), corner (both). */
+internal enum class ResizeHandle(val alignment: Alignment, val label: String) {
+    Right(Alignment.CenterEnd, "Drag to change width"),
+    Bottom(Alignment.BottomCenter, "Drag to change height"),
+    Corner(Alignment.BottomEnd, "Drag to resize"),
+}
+
+/**
+ * The allowed size closest to where the finger has pulled the [handle] to. [pullCols] and
+ * [pullRows] are the pull in grid cells (fractions allowed). An edge only changes its own
+ * direction when the tile has a size that does; otherwise the nearest size by area wins.
+ */
+internal fun snapSize(item: SurfaceItem, spec: SurfaceSpec, handle: ResizeHandle, pullCols: Float, pullRows: Float): TileSize? {
+    val sizes = item.tile.type.sizesFor(spec)
+    if (sizes.isEmpty()) return null
+    val r = item.rect
+    val wantCols = r.colSpan + if (handle == ResizeHandle.Bottom) 0f else pullCols
+    val wantRows = r.rowSpan + if (handle == ResizeHandle.Right) 0f else pullRows
+    return sizes.minBy { s ->
+        val dc = abs(s.cols - wantCols)
+        val dr = abs(s.rows - wantRows)
+        when (handle) {
+            ResizeHandle.Right -> dc * 4 + dr
+            ResizeHandle.Bottom -> dr * 4 + dc
+            ResizeHandle.Corner -> dc * 2 + dr * 2
+        }
+    }
+}
+
+@Composable
+private fun ResizeGrip(handle: ResizeHandle, active: Boolean, modifier: Modifier = Modifier) {
+    val color = if (active) LauncherColors.Accent else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f)
+    val (gw, gh) = when (handle) {
+        ResizeHandle.Right -> 6.dp to 36.dp
+        ResizeHandle.Bottom -> 36.dp to 6.dp
+        ResizeHandle.Corner -> 14.dp to 14.dp
+    }
+    // A generous touch target around a small visible grip.
+    Box(modifier.size(if (handle == ResizeHandle.Bottom) 72.dp else 36.dp, if (handle == ResizeHandle.Right) 72.dp else 36.dp).semantics { contentDescription = handle.label }, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(gw, gh)
+                .clip(if (handle == ResizeHandle.Corner) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 14.dp, topEnd = 3.dp, bottomStart = 3.dp, bottomEnd = 6.dp) else CircleShape)
+                .background(color),
+        )
     }
 }
 

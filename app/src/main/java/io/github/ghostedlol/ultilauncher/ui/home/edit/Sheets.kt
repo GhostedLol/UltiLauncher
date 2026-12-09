@@ -85,6 +85,15 @@ fun TileType.look(): Pair<String, Color> = when (this) {
     TileType.ClaudeBar -> LineIcons.CHAT to LauncherColors.IconPurple
     TileType.LauncherOptions -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
     TileType.NotificationList -> LineIcons.BELL to LauncherColors.IconYellow
+    TileType.Clock -> LineIcons.CLOCK to LauncherColors.IconBlue
+    TileType.Timer -> LineIcons.CLOCK to LauncherColors.IconOrange
+    TileType.Photos -> LineIcons.CAMERA to LauncherColors.IconYellow
+    TileType.People -> LineIcons.PEOPLE to LauncherColors.IconPink
+    TileType.RecentApps -> LineIcons.GRID to LauncherColors.IconPurple
+    TileType.AndroidSettings -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
+    TileType.Countdown -> LineIcons.EVENT to LauncherColors.IconGreen
+    TileType.Continue -> LineIcons.ARROW_RIGHT to LauncherColors.IconTeal
+    TileType.PcRemote -> LineIcons.MONITOR to LauncherColors.IconPurple
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -225,6 +234,17 @@ fun TileSettingsSheet(
                     }
                 }
                 SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
+            }
+            TileType.Countdown -> {
+                var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
+                var date by remember { mutableStateOf(tile.setting(TileDefaults.DATE).orEmpty()) }
+                Field(title, { title = it }, "What are you counting down to?", KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                Field(date, { date = it }, "Date (YYYY-MM-DD)", KeyboardOptions(keyboardType = KeyboardType.Number))
+                val valid = runCatching { java.time.LocalDate.parse(date.trim()) }.isSuccess
+                if (!valid) {
+                    Text("Use a date like 2026-12-25", style = type.ui(12.sp, LauncherColors.Down), modifier = Modifier.padding(start = 20.dp, top = 6.dp))
+                }
+                SaveRow { if (valid) onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.DATE to date.trim())) }
             }
             TileType.Toggle -> {
                 var kind by remember { mutableStateOf(QuickKind.fromKey(tile.setting(TileDefaults.KIND))) }

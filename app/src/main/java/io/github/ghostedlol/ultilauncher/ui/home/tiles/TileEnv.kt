@@ -30,6 +30,11 @@ sealed interface WeatherState {
     data class Ready(val weather: Weather) : WeatherState
 }
 
+sealed interface PhotosState {
+    data object NeedsPermission : PhotosState
+    data class Ready(val photos: List<android.net.Uri>) : PhotosState
+}
+
 /** Everything the tiles read. Defaults are honest empty states (used by previews and tests). */
 @Immutable
 data class TileData(
@@ -55,6 +60,13 @@ data class TileData(
     /** Claude Code on the paired PC (Code tab of the Claude tile). */
     val code: CodeTileState = CodeTileState(),
     val google: GoogleState = GoogleState(),
+    /** Apps used last, newest first (Recent apps tile). */
+    val recentApps: List<AppEntry> = emptyList(),
+    /** Open apps, browser tabs and mini Claude from the tab bar (Continue tile). */
+    val openTabs: List<io.github.ghostedlol.ultilauncher.shell.ShellTab> = emptyList(),
+    /** Your favourite apps (home row), in order; the messages tile uses the chat apps among them. */
+    val favourites: List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry> = emptyList(),
+    val photos: PhotosState = PhotosState.NeedsPermission,
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -109,4 +121,16 @@ data class TileActions(
     /** Google sign-in and permission flow (see ui/google/GoogleController). */
     val googleConnect: () -> Unit = {},
     val openAuthenticator: () -> Unit = {},
+    /** Brings a tab-bar tab (app, browser tab, mini Claude) to the front. */
+    val openTab: (String) -> Unit = {},
+    /** Replies inline through the notification's own Reply action. */
+    val replyNotification: (io.github.ghostedlol.ultilauncher.notifications.NotificationItem, String) -> Unit = { _, _ -> },
+    val openPcRemote: () -> Unit = {},
+    val openSystemSettings: (io.github.ghostedlol.ultilauncher.system.SettingsShortcut) -> Unit = {},
+    /** Starts a timer of this many minutes in the Clock app (0 opens the Clock app's timers). */
+    val startTimer: (Int) -> Unit = {},
+    val openClock: () -> Unit = {},
+    val requestPhotos: () -> Unit = {},
+    /** Opens one photo, or the gallery when null. */
+    val openPhoto: (android.net.Uri?) -> Unit = {},
 )

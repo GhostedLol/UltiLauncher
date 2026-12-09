@@ -78,6 +78,7 @@ class HomeViewModel @Inject constructor(
     private val googleRepository: GoogleRepository,
     val opener: Opener,
     private val appManager: io.github.ghostedlol.ultilauncher.shell.apps.AppManager,
+    val photosRepository: io.github.ghostedlol.ultilauncher.data.photos.PhotosRepository,
 ) : ViewModel() {
 
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -220,6 +221,17 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    /** The drawer's Recent card, also used by the Recent apps tile. */
+    private val recentApps: Flow<List<AppEntry>> = drawer.map { groups ->
+        groups?.firstOrNull { it.first == AppCategory.Recent }?.second.orEmpty()
+    }.distinctUntilChanged()
+
+    /** Newest photos once access is granted; re-checked with the other permissions. */
+    private val photos: Flow<io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState> = permissionChecks.flatMapLatest {
+        if (!photosRepository.hasPermission()) flowOf(io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState.NeedsPermission)
+        else photosRepository.latest().map { io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState.Ready(it) }
+    }.distinctUntilChanged()
+
     /** Google's state, re-fetched every [GOOGLE_REFRESH_MS] only while home is being collected (not while stopped). */
     private val googleWhileShown: Flow<io.github.ghostedlol.ultilauncher.data.google.GoogleState> = channelFlow {
         val ticker = launch {
@@ -239,6 +251,8 @@ class HomeViewModel @Inject constructor(
         .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
         .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
         .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
+        .combine(recentApps) { data, recent -> data.copy(recentApps = recent) }
+        .combine(photos) { data, p -> data.copy(photos = p) }
         .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)

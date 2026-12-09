@@ -81,7 +81,7 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditOverlay
-import io.github.ghostedlol.ultilauncher.ui.home.tiles.longPressAnywhere
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.SelectedTileActions
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -106,6 +106,7 @@ data class HomeCallbacks(
     val shadeSettle: (Float) -> Unit = {},
     /** A tile was dropped on [GridRect] while editing. */
     val moveTile: (String, GridRect) -> Unit = { _, _ -> },
+    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.tiles.TileSize) -> Unit = { _, _ -> },
     /** Dragging a tile to the top edge hands it to the shade. */
     val edgeDrop: EdgeDrop? = null,
 )
@@ -193,7 +194,12 @@ fun HomeContent(
                         dragState = dragState,
                         edgeDrop = callbacks.edgeDrop,
                         onMove = callbacks.moveTile,
+                        onResize = callbacks.resizeTile,
                         onAutoScroll = { scroll.dispatchRawDelta(it) },
+                        arrange = true,
+                        selectedOverlay = { item ->
+                            SelectedTileActions(item.tileForDrawing(), edit, callbacks.openTileSettings, Modifier.align(Alignment.TopEnd))
+                        },
                         editOverlay = { item ->
                             TileEditOverlay(
                                 item.tileForDrawing(),
@@ -207,7 +213,6 @@ fun HomeContent(
                         val tile = item.tileForDrawing()
                         Box(
                             Modifier.fillMaxSize()
-                                .longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing)
                                 .semantics {
                                     customActions = listOf(CustomAccessibilityAction("Edit home layout") { startEditing(); true })
                                 },

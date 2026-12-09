@@ -79,6 +79,15 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.ClaudeBar -> ClaudeBarTile(config, data, actions, modifier)
         TileType.LauncherOptions -> LauncherOptionsTile(data, actions, modifier)
         TileType.NotificationList -> NotificationListTile(config, data, actions, modifier)
+        TileType.Clock -> ClockTile(config, actions, modifier)
+        TileType.Timer -> TimerTile(config, actions, modifier)
+        TileType.Photos -> PhotosTile(config, data, actions, modifier)
+        TileType.People -> PeopleTile(config, data, actions, modifier)
+        TileType.RecentApps -> RecentAppsTile(config, data, actions, modifier)
+        TileType.AndroidSettings -> AndroidSettingsTile(config, actions, modifier)
+        TileType.Countdown -> CountdownTile(config, actions, modifier)
+        TileType.Continue -> ContinueTile(config, data, actions, modifier)
+        TileType.PcRemote -> PcRemoteTile(config, data, actions, modifier)
     }
 }
 
@@ -116,10 +125,30 @@ fun TileEditOverlay(
                 EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
                 if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
                 edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
-                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to Workspace") { move(config) } }
+                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to For you") { move(config) } }
                 EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
             }
         }
+    }
+}
+
+/**
+ * The small action pill on a tile picked with hold-and-release (next to its resize handles):
+ * settings, move to the other surface, remove.
+ */
+@Composable
+fun SelectedTileActions(config: TileConfig, edit: TileEditActions, onSettings: (TileConfig) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .padding(8.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.72f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
+        edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
+        EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
     }
 }
 

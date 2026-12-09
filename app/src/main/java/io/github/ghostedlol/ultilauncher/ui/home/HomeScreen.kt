@@ -119,8 +119,12 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeCallbacks
 import io.github.ghostedlol.ultilauncher.ui.workspace.AlsoOpenSheet
-import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspaceCallbacks
-import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspacePage
+import io.github.ghostedlol.ultilauncher.ui.feed.FeedPage
+import io.github.ghostedlol.ultilauncher.ui.foryou.ForYouCallbacks
+import io.github.ghostedlol.ultilauncher.ui.foryou.ForYouPage
+import io.github.ghostedlol.ultilauncher.pc.remote.PcRemoteScreen
+import io.github.ghostedlol.ultilauncher.pc.remote.SendableTab
+import android.provider.AlarmClock
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeContent
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeHost
 import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
@@ -137,11 +141,13 @@ private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, 
 private val standaloneNotifications = TileConfig("standalone-notifications", TileType.Notifications, TileSize.Small)
 
 /** Pager pages, left to right: Workspace, Home (the start page), Apps. */
-private const val WORKSPACE_PAGE = 0
-private const val HOME_PAGE = 1
-private const val APPS_PAGE = 2
+private const val FEED_PAGE = 0
+private const val FOR_YOU_PAGE = 1
+private const val HOME_PAGE = 2
+private const val APPS_PAGE = 3
+private const val PAGE_COUNT = 4
 
-/** Root: workspace, home and apps in a pager, with search, full views and options on top. */
+/** Root: feed, for you, home and apps in a pager, with search, full views and options on top. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
@@ -179,14 +185,15 @@ fun HomeScreen(
     val shadeItems by surfaceViewModel.shade.collectAsStateWithLifecycle()
     val workspaceItems by surfaceViewModel.workspace.collectAsStateWithLifecycle()
     val quick by surfaceViewModel.quick.collectAsStateWithLifecycle()
-    val tileData = remember(rawTileData, quick, claudeKey, theme) {
-        rawTileData.copy(quick = quick, claudeKey = claudeKey == true, themeName = theme.label)
+    val tileData = remember(rawTileData, quick, claudeKey, theme, shellTabs, favourites) {
+        rawTileData.copy(quick = quick, claudeKey = claudeKey == true, themeName = theme.label, openTabs = shellTabs, favourites = favourites.orEmpty())
     }
     val query by searchViewModel.query.collectAsStateWithLifecycle()
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
-    val pager = rememberPagerState(initialPage = HOME_PAGE) { 3 }
-    var workspaceDragging by remember { mutableStateOf(false) }
+    val pager = rememberPagerState(initialPage = HOME_PAGE) { PAGE_COUNT }
+    var forYouEditing by rememberSaveable { mutableStateOf(false) }
+    var pcRemoteOpen by rememberSaveable { mutableStateOf(false) }
     var alsoOpenTileId by remember { mutableStateOf<String?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -276,6 +283,8 @@ fun HomeScreen(
             optionsOpen = false
             authenticatorOpen = false
             editing = false
+            forYouEditing = false
+            pcRemoteOpen = false
             shadeEditing = false
             shade.close(scope)
             pager.animateScrollToPage(HOME_PAGE)
@@ -306,13 +315,14 @@ fun HomeScreen(
         }
         if (!shade.visible) shadeEditing = false
     }
-    BackHandler(enabled = authenticatorOpen || searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != HOME_PAGE) {
+    BackHandler(enabled = authenticatorOpen || searchOpen || optionsOpen || expandedId != null || editing || forYouEditing || pager.currentPage != HOME_PAGE) {
         when {
             authenticatorOpen -> authenticatorOpen = false
             optionsOpen -> optionsOpen = false
             searchOpen -> closeSearch()
             expandedId != null -> expandedId = null
             editing -> editing = false
+            forYouEditing -> forYouEditing = false
             else -> scope.launch { pager.animateScrollToPage(HOME_PAGE) }
         }
     }
@@ -389,6 +399,10 @@ fun HomeScreen(
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         homeViewModel.recheckPermissions()
         if (!granted) toast("Weather needs your approximate location.")
+    }
+    val photosPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        homeViewModel.recheckPermissions()
+        if (!granted) toast("Photos stay hidden. You can allow them later in Launcher options.")
     }
     fun requestNotificationAccess() {
         val component = LauncherNotificationListener.component(context).flattenToString()
@@ -538,6 +552,38 @@ fun HomeScreen(
         codeOpenSessions = { io.github.ghostedlol.ultilauncher.pc.CodeSessionsActivity.open(context) },
         googleConnect = google.connect,
         openAuthenticator = { authenticatorOpen = true },
+        openTab = shell::open,
+        replyNotification = { item, text ->
+            if (LauncherNotificationListener.reply(context, item, text)) toast("Sent") else toast("Couldn't send. Opening the chat.").also { opener.openApp(item.packageName) }
+        },
+        openPcRemote = { pcRemoteOpen = true },
+        openSystemSettings = { shortcut ->
+            if (!opener.start(shortcut.intent())) opener.start(shortcut.fallbackIntent())
+        },
+        startTimer = { seconds ->
+            val intent = if (seconds > 0) {
+                Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            } else {
+                Intent(AlarmClock.ACTION_SHOW_TIMERS)
+            }
+            if (opener.start(intent)) {
+                if (seconds > 0) toast("Timer set for ${formatTimer(seconds)}")
+            } else {
+                toast("No clock app can set timers")
+            }
+        },
+        openClock = { if (!opener.start(Intent(AlarmClock.ACTION_SHOW_ALARMS))) toast("No clock app found") },
+        requestPhotos = { photosPermission.launch(homeViewModel.photosRepository.permission) },
+        openPhoto = { uri ->
+            val intent = if (uri != null) {
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
+            }
+            if (!opener.start(intent)) toast("No gallery app found")
+        },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },
@@ -564,18 +610,21 @@ fun HomeScreen(
         moveToSurfaceLabel = "Move to Home",
         moveToWorkspace = { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.WORKSPACE, it.id) },
     )
-    val workspaceCallbacks = WorkspaceCallbacks(
-        open = surfaceViewModel::openWindow,
-        minimise = surfaceViewModel::minimiseWindow,
-        focus = surfaceViewModel::focusWindow,
-        move = { id, rect -> surfaceViewModel.move(SurfaceId.WORKSPACE, id, rect) },
-        resize = { id, size -> surfaceViewModel.resizeTo(SurfaceId.WORKSPACE, id, size) },
-        remove = { surfaceViewModel.remove(SurfaceId.WORKSPACE, it) },
-        openSettings = { settingsTileId = it.id },
-        alsoOpen = { alsoOpenTileId = it.id },
-        moveToSurface = { id, to -> surfaceViewModel.moveToSurface(SurfaceId.WORKSPACE, to, id) },
+    val forYouCallbacks = ForYouCallbacks(
+        openPcRemote = { pcRemoteOpen = true },
         addTile = { addSheetFor = SurfaceId.WORKSPACE },
-        dragging = { workspaceDragging = it },
+        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.WORKSPACE, id, rect) },
+        resizeTile = { id, size -> surfaceViewModel.resizeTo(SurfaceId.WORKSPACE, id, size) },
+        restoreTile = surfaceViewModel::openWindow,
+        openTileSettings = { settingsTileId = it.id },
+    )
+    val forYouEditActions = TileEditActions(
+        moveUp = { surfaceViewModel.shift(SurfaceId.WORKSPACE, it.id, -1) },
+        moveDown = { surfaceViewModel.shift(SurfaceId.WORKSPACE, it.id, 1) },
+        resize = { surfaceViewModel.cycleSize(SurfaceId.WORKSPACE, it.id) },
+        remove = { surfaceViewModel.remove(SurfaceId.WORKSPACE, it.id) },
+        moveToSurface = { surfaceViewModel.moveToSurface(SurfaceId.WORKSPACE, SurfaceId.HOME, it.id) },
+        moveToSurfaceLabel = "Move to Home",
     )
 
     val favouriteKeys = favourites?.mapTo(HashSet()) { it.key }.orEmpty()
@@ -609,6 +658,7 @@ fun HomeScreen(
             if (tiny) barRevealed = true
         },
         moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
+        resizeTile = { id, size -> surfaceViewModel.resizeTo(SurfaceId.HOME, id, size) },
         edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
     )
 
@@ -640,7 +690,7 @@ fun HomeScreen(
             HorizontalPager(
                 pager,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = !editing && !workspaceDragging,
+                userScrollEnabled = !editing && !forYouEditing,
                 modifier = Modifier.graphicsLayer {
                     scaleX = homeScale
                     scaleY = homeScale
@@ -648,14 +698,21 @@ fun HomeScreen(
                 },
             ) { page ->
                 when (page) {
-                    WORKSPACE_PAGE -> WorkspacePage(
+                    FEED_PAGE -> FeedPage(
+                        data = tileData,
+                        actions = tileActions,
+                        visible = pager.currentPage == FEED_PAGE && resumed,
+                        openVideo = { opener.openUrl(it) },
+                        openLink = { opener.openUrl(it) },
+                    )
+                    FOR_YOU_PAGE -> ForYouPage(
                         items = workspaceItems,
                         data = tileData,
                         actions = tileActions,
-                        callbacks = workspaceCallbacks,
-                        expandedId = expandedId,
-                        liveWeb = liveWeb && pager.currentPage == WORKSPACE_PAGE,
-                        sharedScope = this@SharedTransitionLayout,
+                        callbacks = forYouCallbacks,
+                        edit = forYouEditActions,
+                        editing = forYouEditing,
+                        onEditingChange = { forYouEditing = it },
                     )
                     HOME_PAGE -> HomeContent(
                         header = header,
@@ -744,6 +801,7 @@ fun HomeScreen(
                         openOptions = { optionsOpen = true },
                         openTileSettings = { settingsTileId = it.id },
                         moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.SHADE, id, rect) },
+                        resizeTile = { id, size -> surfaceViewModel.resizeTo(SurfaceId.SHADE, id, size) },
                     ),
                     editing = shadeEditing,
                     edit = shadeEditActions,
@@ -833,6 +891,18 @@ fun HomeScreen(
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
                 ),
+            )
+        }
+
+        // PC remote: pulled down from For you, or from its tile.
+        androidx.compose.animation.AnimatedVisibility(
+            pcRemoteOpen,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(320, easing = ExpandEasing)) { -it / 6 },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(240)) { -it / 6 },
+        ) {
+            PcRemoteScreen(
+                onClose = { pcRemoteOpen = false },
+                openTabs = shellTabs.mapNotNull { tab -> tab.url?.let { SendableTab(tab.title, it) } },
             )
         }
 
@@ -936,7 +1006,7 @@ fun HomeScreen(
                 }
             },
             onDismiss = { addSheetFor = null },
-            title = if (target == SurfaceId.WORKSPACE) "Add to workspace" else "Add a tile",
+            title = if (target == SurfaceId.WORKSPACE) "Add to For you" else "Add a tile",
         )
     }
     alsoOpenTileId?.let { id ->
@@ -986,4 +1056,11 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+private fun formatTimer(seconds: Int): String = when {
+    seconds % 3600 == 0 -> "${seconds / 3600} h"
+    seconds >= 3600 -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
+    seconds % 60 == 0 -> "${seconds / 60} min"
+    else -> "$seconds s"
 }

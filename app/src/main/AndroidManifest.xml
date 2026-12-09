@@ -10,6 +10,12 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Google tile: upcoming events from the phone's calendars. Asked on first use. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Photos tile: newest pictures, asked for only when the tile is added. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Timer tile: starts a timer in the Clock app without opening it. Normal permission. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Weather tile: approximate location for the forecast. Asked on first use. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Shade: Internet toggle shows Wi-Fi / mobile data / offline. Normal permission. -->
