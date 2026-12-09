@@ -85,6 +85,15 @@ fun TileType.look(): Pair<String, Color> = when (this) {
     TileType.ClaudeBar -> LineIcons.CHAT to LauncherColors.IconPurple
     TileType.LauncherOptions -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
     TileType.NotificationList -> LineIcons.BELL to LauncherColors.IconYellow
+    TileType.Clock -> LineIcons.CLOCK to LauncherColors.IconBlue
+    TileType.Timer -> LineIcons.CLOCK to LauncherColors.IconOrange
+    TileType.Photos -> LineIcons.CAMERA to LauncherColors.IconYellow
+    TileType.People -> LineIcons.PEOPLE to LauncherColors.IconPink
+    TileType.RecentApps -> LineIcons.GRID to LauncherColors.IconPurple
+    TileType.AndroidSettings -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
+    TileType.Countdown -> LineIcons.EVENT to LauncherColors.IconGreen
+    TileType.Continue -> LineIcons.ARROW_RIGHT to LauncherColors.IconTeal
+    TileType.PcRemote -> LineIcons.MONITOR to LauncherColors.IconPurple
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -226,6 +235,17 @@ fun TileSettingsSheet(
                 }
                 SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
             }
+            TileType.Countdown -> {
+                var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
+                var date by remember { mutableStateOf(tile.setting(TileDefaults.DATE).orEmpty()) }
+                Field(title, { title = it }, "What are you counting down to?", KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                Field(date, { date = it }, "Date (YYYY-MM-DD)", KeyboardOptions(keyboardType = KeyboardType.Number))
+                val valid = runCatching { java.time.LocalDate.parse(date.trim()) }.isSuccess
+                if (!valid) {
+                    Text("Use a date like 2026-12-25", style = type.ui(12.sp, LauncherColors.Down), modifier = Modifier.padding(start = 20.dp, top = 6.dp))
+                }
+                SaveRow { if (valid) onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.DATE to date.trim())) }
+            }
             TileType.Toggle -> {
                 var kind by remember { mutableStateOf(QuickKind.fromKey(tile.setting(TileDefaults.KIND))) }
                 Column(Modifier.padding(horizontal = 12.dp)) {
@@ -256,7 +276,7 @@ fun CategorySheet(app: AppEntry, onPick: (AppCategory?) -> Unit, onDismiss: () -
             item {
                 CategoryRow("Automatic", LineIcons.REFRESH, LauncherColors.TextMuted, selected = false) { onPick(null) }
             }
-            items(AppCategory.entries) { c ->
+            items(io.github.ghostedlol.ultilauncher.data.apps.assignableCategories) { c ->
                 val (icon, color) = c.look()
                 CategoryRow(c.label, icon, color, selected = c == app.category) { onPick(c) }
             }
@@ -284,6 +304,7 @@ private fun CategoryRow(label: String, icon: String, color: Color, selected: Boo
 
 /** Icon and colour for each drawer category. */
 fun AppCategory.look(): Pair<String, Color> = when (this) {
+    AppCategory.Recent -> LineIcons.CLOCK to LauncherColors.IconPurple
     AppCategory.Communication -> LineIcons.CHAT to LauncherColors.IconTeal
     AppCategory.Social -> LineIcons.PEOPLE to LauncherColors.IconPink
     AppCategory.Google -> LineIcons.SEARCH to LauncherColors.IconBlue

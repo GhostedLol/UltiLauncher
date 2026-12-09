@@ -11,7 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +55,10 @@ fun appIconShape(size: Dp = 52.dp): Shape {
 fun AppIcon(entry: AppEntry, modifier: Modifier = Modifier, size: Dp = 52.dp, showBadge: Boolean = false) {
     val loader = LocalAppIconLoader.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap: ImageBitmap? by produceState(loader?.cached(entry, px), entry.key, px, loader) {
-        if (value == null && loader != null) value = loader.load(entry, px)
+    // Keyed on the app: a reused slot (lazy lists, reordering) must never keep the previous app's icon.
+    var bitmap: ImageBitmap? by remember(entry.key, px, loader) { mutableStateOf(loader?.cached(entry, px)) }
+    LaunchedEffect(entry.key, px, loader) {
+        if (bitmap == null && loader != null) bitmap = loader.load(entry, px)
     }
     val shape = appIconShape(size)
     val look = LocalLook.current

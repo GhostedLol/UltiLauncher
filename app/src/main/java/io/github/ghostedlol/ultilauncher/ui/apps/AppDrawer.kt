@@ -74,7 +74,8 @@ fun AppDrawer(
 ) {
     val type = LauncherTheme.type
     var filter by rememberSaveable { mutableStateOf("") }
-    val all = remember(groups) { groups?.flatMap { it.second }.orEmpty() }
+    // Recent repeats apps that are also in their category: leave it out of the count and the filter.
+    val all = remember(groups) { groups?.filter { it.first != AppCategory.Recent }?.flatMap { it.second }.orEmpty() }
     val shown: List<Pair<AppCategory?, List<AppEntry>>>? = remember(groups, filter) {
         when {
             groups == null -> null

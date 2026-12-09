@@ -53,26 +53,38 @@ class PcTransfers @Inject constructor(
     suspend fun receive(file: PcFile, onProgress: (TransferProgress) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val client = requireClient()
-            val resolver = context.contentResolver
-            val ext = file.name.substringAfterLast('.', "").lowercase()
-            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, file.name)
-                put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/UltiLauncher")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw PcException("Can't create the file in Downloads")
-            try {
-                val out = resolver.openOutputStream(target) ?: throw PcException("Can't write to Downloads")
-                out.use { client.download(file.id, it) { n -> onProgress(TransferProgress(0, 1, file.name, n, file.size)) } }
-                resolver.update(target, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            } catch (e: Exception) {
-                resolver.delete(target, null, null)
-                throw e
-            }
+            saveToDownloads(file.name) { out -> client.download(file.id, out) { n -> onProgress(TransferProgress(0, 1, file.name, n, file.size)) } }
             runCatching { client.forgetFile(file.id) }
             Unit
+        }
+    }
+
+    /** Downloads any file from the PC's file browser into Downloads/UltiLauncher. */
+    suspend fun receivePath(entry: PcEntry, onProgress: (TransferProgress) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val client = requireClient()
+            saveToDownloads(entry.name) { out -> client.downloadPath(entry.path, out) { n -> onProgress(TransferProgress(0, 1, entry.name, n, entry.size)) } }
+        }
+    }
+
+    private fun saveToDownloads(name: String, write: (java.io.OutputStream) -> Unit) {
+        val resolver = context.contentResolver
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/UltiLauncher")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw PcException("Can't create the file in Downloads")
+        try {
+            val out = resolver.openOutputStream(target) ?: throw PcException("Can't write to Downloads")
+            out.use(write)
+            resolver.update(target, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(target, null, null)
+            throw e
         }
     }
 

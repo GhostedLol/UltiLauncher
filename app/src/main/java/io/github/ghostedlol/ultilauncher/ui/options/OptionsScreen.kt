@@ -101,6 +101,8 @@ data class OptionsCallbacks(
     val addTile: () -> Unit = {},
     val resetTiles: () -> Unit = {},
     val notificationAccess: () -> Unit = {},
+    val permissionsTour: () -> Unit = {},
+    val openSystemSettings: (io.github.ghostedlol.ultilauncher.system.SettingsShortcut) -> Unit = {},
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
     val googleAccount: () -> Unit = {},
@@ -131,6 +133,7 @@ data class OptionsCallbacks(
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
@@ -250,6 +253,8 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
 
         Section("Access")
         Group {
+            OptionRow(LineIcons.CHECK, LauncherColors.IconGreen, "Permissions tour", "Every permission in one place, with what it unlocks", onClick = callbacks.permissionsTour)
+            Divider()
             OptionRow(
                 LineIcons.BELL, LauncherColors.IconYellow, "Notification access",
                 "Messages, notifications, Gmail and now playing",
@@ -345,6 +350,26 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             OptionRow(LineIcons.HOME, LauncherColors.IconPurple, "Default home app", "Choose UltiLauncher as your home screen", onClick = callbacks.defaultHome)
             Divider()
             OptionRow(LineIcons.SETTINGS, LauncherColors.IconLightStatic, "App info", "Permissions, storage, restricted settings", onClick = callbacks.appInfo)
+        }
+        Section("Android settings")
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            io.github.ghostedlol.ultilauncher.system.AndroidSettings.shortcuts.forEach { shortcut ->
+                Row(
+                    Modifier
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(LauncherColors.Tile)
+                        .clickable(role = Role.Button, onClickLabel = "Open ${shortcut.label} settings") { callbacks.openSystemSettings(shortcut) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    LineIcon(shortcut.icon, LauncherColors.IconLight, size = 15.dp)
+                    Text(shortcut.label, style = type.ui(13.sp, LauncherColors.Text))
+                }
+            }
         }
         if (state.version.isNotEmpty()) {
             Text("UltiLauncher ${state.version}", style = type.ui(12.sp, LauncherColors.Placeholder), modifier = Modifier.padding(top = 20.dp, start = 4.dp))

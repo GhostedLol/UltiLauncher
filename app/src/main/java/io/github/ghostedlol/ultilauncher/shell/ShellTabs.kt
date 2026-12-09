@@ -27,6 +27,8 @@ data class ShellTab(
     val badge: Int = 0,
     /** Position chosen by long-press reorder; null = not reordered yet. */
     val order: Int? = null,
+    /** The page's address for web tabs (null for apps and private tabs); used to send a tab elsewhere. */
+    val url: String? = null,
 )
 
 interface ShellTabSource {

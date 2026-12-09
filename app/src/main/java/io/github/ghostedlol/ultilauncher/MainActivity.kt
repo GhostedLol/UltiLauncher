@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.ghostedlol.ultilauncher.shell.ShellController
+import io.github.ghostedlol.ultilauncher.shell.system.GuardState
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowCompat
@@ -61,18 +62,16 @@ class MainActivity : FragmentActivity() {
         // Android trimmed the launcher) shows the same colour home will draw, not a different one.
         windowLook.let { (color, wallpaper) -> applyWindow(color, wallpaper) }
         LauncherCommands.fromIntent(intent)?.let(LauncherCommands::post)
-        // The header draws its own clock and the top edge opens the quick panel,
-        // so the status bar stays hidden; a swipe from the top edge still reveals it.
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars())
-        }
+        // The header draws its own clock and the top edge opens the quick panel, so the status
+        // bar is hidden (see applySystemBars).
+        applySystemBars(shell.barEnabled.value, shell.systemUiState.value == GuardState.Active)
         // The launcher draws its own bottom tab bar, so the system navigation bar is hidden on
         // this window (a swipe from the edge reveals it briefly). Safe mode turns this off.
         // This only affects this window: other apps keep Android's navigation.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                shell.barEnabled.collect { applyNavigationBar(it) }
+                kotlinx.coroutines.flow.combine(shell.barEnabled, shell.systemUiState) { bar, guard -> bar to (guard == GuardState.Active) }
+                    .collect { (bar, guarded) -> applySystemBars(bar, guarded) }
             }
         }
         // Wallpaper behind home is opt-in: the window only shows it (and drops its solid
@@ -131,17 +130,27 @@ class MainActivity : FragmentActivity() {
                 .putInt("color", value.first).putBoolean("wallpaper", value.second).apply()
         }
 
-    private fun applyNavigationBar(hidden: Boolean) {
+    /**
+     * Normally the bars are hidden and an edge swipe shows them briefly. While "Hide Android's
+     * navigation" is active, Shizuku empties the status bar and switches off home/recents, so the
+     * bars stay shown (transparent and empty): an edge swipe then has nothing to pop in.
+     */
+    private fun applySystemBars(barEnabled: Boolean, guarded: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (hidden) controller.hide(WindowInsetsCompat.Type.navigationBars())
+        if (guarded) {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            return
+        }
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        if (barEnabled) controller.hide(WindowInsetsCompat.Type.navigationBars())
         else controller.show(WindowInsetsCompat.Type.navigationBars())
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Dialogs, the keyboard and system panels can bring the bar back; hide it again.
-        if (hasFocus) applyNavigationBar(shell.barEnabled.value)
+        if (hasFocus) applySystemBars(shell.barEnabled.value, shell.systemUiState.value == GuardState.Active)
     }
 
     override fun onStart() {
@@ -163,6 +172,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onPause() {
+        shell.onLauncherPaused()
         // Give the choice back so the system can lower the rate when we are not in front.
         RefreshRate.clear(window)
         super.onPause()

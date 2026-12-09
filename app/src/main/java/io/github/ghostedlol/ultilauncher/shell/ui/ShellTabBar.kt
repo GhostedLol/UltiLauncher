@@ -25,7 +25,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -341,8 +340,9 @@ private fun UsagePrompt(onAllow: () -> Unit, onDismiss: () -> Unit) {
 fun PackageIcon(packageName: String, size: Dp) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap: ImageBitmap? by produceState<ImageBitmap?>(null, packageName, px) {
-        value = withContext(Dispatchers.IO) {
+    var bitmap: ImageBitmap? by remember(packageName, px) { mutableStateOf(null) }
+    LaunchedEffect(packageName, px) {
+        bitmap = withContext(Dispatchers.IO) {
             runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(px, px).asImageBitmap() }.getOrNull()
         }
     }

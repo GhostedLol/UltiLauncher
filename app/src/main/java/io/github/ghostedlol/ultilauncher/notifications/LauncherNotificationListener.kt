@@ -73,7 +73,19 @@ class LauncherNotificationListener : NotificationListenerService() {
             contentIntent = n.contentIntent,
             autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
             category = n.category,
+            reply = n.replyAction(),
         )
+    }
+
+    /** The first action that takes free text (the "Reply" button in the shade). */
+    private fun Notification.replyAction(): ReplyAction? {
+        val all = actions ?: return null
+        for (action in all) {
+            val input = action.remoteInputs?.firstOrNull { it.allowFreeFormInput } ?: continue
+            val intent = action.actionIntent ?: continue
+            return ReplyAction(intent, input.resultKey, input.label?.toString()?.takeIf { it.isNotBlank() } ?: "Reply")
+        }
+        return null
     }
 
     companion object {
@@ -103,6 +115,21 @@ class LauncherNotificationListener : NotificationListenerService() {
             }
             if (sent && item.autoCancel) dismiss(item.key)
             return sent
+        }
+
+        /** Sends [text] through the notification's own reply action, as the shade's Reply box does. */
+        fun reply(context: Context, item: NotificationItem, text: String): Boolean {
+            val reply = item.reply ?: return false
+            val intent = android.content.Intent().addFlags(android.content.Intent.FLAG_RECEIVER_FOREGROUND)
+            val results = android.os.Bundle().apply { putCharSequence(reply.resultKey, text) }
+            val input = android.app.RemoteInput.Builder(reply.resultKey).build()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(input), intent, results)
+            return try {
+                reply.intent.send(context, 0, intent)
+                true
+            } catch (_: PendingIntent.CanceledException) {
+                false
+            }
         }
 
         fun dismiss(key: String) {

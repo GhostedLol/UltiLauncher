@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -56,7 +58,6 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
 fun TileData.messages() = notifications.filter { it.isMessage }
 
-fun TileData.messagingShortcuts() = MessagingApps.shortcuts.mapNotNull { app(it) }
 
 private fun rowsFor(size: TileSize) = when (size) {
     TileSize.Small, TileSize.Toggle, TileSize.Bar -> 0
@@ -65,35 +66,147 @@ private fun rowsFor(size: TileSize) = when (size) {
     TileSize.Large -> 4
 }
 
-/** Messages hub: shortcuts to your chat apps and the latest messages from all of them. */
+/**
+ * Chat apps for the messages tile: the messaging apps among your favourites, in favourites
+ * order; when none are favourited, the installed ones from [MessagingApps.shortcuts].
+ */
+fun TileData.messagingShortcuts(): List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry> {
+    val chat = MessagingApps.packages + MessagingApps.shortcuts
+    val favs = favourites.filter { it.packageName in chat }
+    return favs.ifEmpty { MessagingApps.shortcuts.mapNotNull { app(it) } }
+}
+
+/**
+ * Messages hub. Left: your chat apps as shortcuts, filled top-left down, then the next column.
+ * Right: the latest messages, each with Reply when the app allows it.
+ */
 @Composable
 fun MessagesTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val messages = data.messages()
+    val shortcuts = data.messagingShortcuts()
+    val small = config.size == TileSize.Small
     Tile(modifier) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TileHeader("Messages", LineIcons.CHAT, LauncherColors.IconTeal, onClick = { actions.expand(config) }) {
-                if (messages.isNotEmpty()) CountBadge(messages.size, LauncherColors.IconTeal)
+        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val columns = when {
+                small -> 2
+                config.size == TileSize.Large || config.size == TileSize.Medium -> 2
+                else -> 1
             }
-            val shortcuts = data.messagingShortcuts()
             if (shortcuts.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    shortcuts.take(if (config.size == TileSize.Small) 4 else 7).forEach { app ->
-                        AppIcon(app, Modifier.clickable(onClickLabel = "Open ${app.label}", role = Role.Button) { actions.launch(app) }, size = 30.dp)
+                ShortcutColumns(shortcuts, columns, data, actions, if (small) Modifier.fillMaxSize() else Modifier.fillMaxHeight())
+            }
+            if (!small || shortcuts.isEmpty()) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TileHeader("Messages", LineIcons.CHAT, LauncherColors.IconTeal, onClick = { actions.expand(config) }) {
+                        if (messages.isNotEmpty()) CountBadge(messages.size, LauncherColors.IconTeal)
+                    }
+                    when {
+                        !data.notificationAccess -> AccessPrompt("See new messages here", actions, compact = true)
+                        messages.isEmpty() -> EmptyLine("No new messages")
+                        else -> ReplyList(messages, data, actions, rows = (rowsFor(config.size)).coerceAtLeast(1))
                     }
                 }
             }
-            when {
-                !data.notificationAccess -> AccessPrompt("See new messages here", actions, compact = config.size == TileSize.Small)
-                config.size == TileSize.Small -> Text(
-                    messages.firstOrNull()?.let { "${it.title}: ${it.text}" } ?: "No new messages",
-                    style = LauncherTheme.type.ui(12.sp, LauncherColors.TextMuted),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                messages.isEmpty() -> EmptyLine("No new messages")
-                else -> messages.take(rowsFor(config.size)).forEach { NotificationRow(it, data, actions) }
+        }
+    }
+}
+
+/** Icons in columns: top to bottom, then the next column to the right. */
+@Composable
+private fun ShortcutColumns(
+    apps: List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry>,
+    columns: Int,
+    data: TileData,
+    actions: TileActions,
+    modifier: Modifier,
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val icon = 34.dp
+        val gap = 10.dp
+        val perColumn = ((maxHeight + gap) / (icon + gap)).toInt().coerceAtLeast(1)
+        val unread = data.messages().groupingBy { it.packageName }.eachCount()
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            apps.take(perColumn * columns).chunked(perColumn).forEach { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    column.forEach { app ->
+                        Box {
+                            AppIcon(app, Modifier.clickable(onClickLabel = "Open ${app.label}", role = Role.Button) { actions.launch(app) }, size = icon)
+                            val count = unread[app.packageName] ?: 0
+                            if (count > 0) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(LauncherColors.IconRed),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(if (count > 9) "9+" else "$count", style = LauncherTheme.type.ui(8.sp, Color.White, FontWeight.Bold))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+/** Message rows with an inline reply box (one open at a time). */
+@Composable
+private fun ReplyList(messages: List<NotificationItem>, data: TileData, actions: TileActions, rows: Int) {
+    var replying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val open = messages.firstOrNull { it.key == replying }
+    if (open != null) {
+        NotificationRow(open, data, actions, iconSize = 24.dp)
+        ReplyBox(open, onSend = { text ->
+            actions.replyNotification(open, text)
+            replying = null
+        }, onCancel = { replying = null })
+        return
+    }
+    messages.take(rows).forEach { item ->
+        NotificationRow(item, data, actions, iconSize = 26.dp) {
+            if (item.reply != null) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(LauncherColors.IconTile)
+                        .clickable(onClickLabel = "Reply to ${item.title}", role = Role.Button) { replying = item.key },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(LineIcons.ARROW_LEFT, LauncherColors.IconLight, size = 14.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplyBox(item: NotificationItem, onSend: (String) -> Unit, onCancel: () -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable(item.key) { androidx.compose.runtime.mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(item.key) { runCatching { focus.requestFocus() } }
+    Row(
+        Modifier.fillMaxWidth().clip(CircleShape).background(LauncherColors.Input).padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+            if (text.isEmpty()) Text(item.reply?.label ?: "Reply", style = LauncherTheme.type.ui(13.sp, LauncherColors.Placeholder))
+            androidx.compose.foundation.text.BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = LauncherTheme.type.ui(13.sp, LauncherColors.Text),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(LauncherColors.Accent),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { if (text.isNotBlank()) onSend(text.trim()) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = "Cancel reply", role = Role.Button, onClick = onCancel),
+            contentAlignment = Alignment.Center,
+        ) { LineIcon(LineIcons.CLOSE, LauncherColors.IconMuted, size = 14.dp) }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(if (text.isBlank()) LauncherColors.IconTile else LauncherColors.Accent)
+                .clickable(enabled = text.isNotBlank(), onClickLabel = "Send reply", role = Role.Button) { onSend(text.trim()) },
+            contentAlignment = Alignment.Center,
+        ) { LineIcon(LineIcons.SEND, if (text.isBlank()) LauncherColors.IconMuted else LauncherColors.OnAccent, size = 14.dp) }
     }
 }
 

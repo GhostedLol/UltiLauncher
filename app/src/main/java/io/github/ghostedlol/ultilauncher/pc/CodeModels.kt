@@ -10,6 +10,11 @@ object Capability {
     const val MEDIA = "media"
     const val OPEN_URL = "open-url"
     const val SCRCPY = "scrcpy"
+    const val NOTES = "notes"
+    const val APPS = "apps"
+    const val BROWSE = "browse"
+    const val INPUT = "input"
+    const val SCREENSHOT = "screenshot"
 }
 
 object PcCapabilities {

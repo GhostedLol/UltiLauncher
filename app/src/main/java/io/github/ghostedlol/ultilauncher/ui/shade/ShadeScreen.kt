@@ -51,7 +51,7 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditOverlay
-import io.github.ghostedlol.ultilauncher.ui.home.tiles.longPressAnywhere
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.SelectedTileActions
 import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDrop
 import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDropStrip
 import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceDragState
@@ -70,6 +70,7 @@ data class ShadeCallbacks(
     val openOptions: () -> Unit = {},
     val openTileSettings: (TileConfig) -> Unit = {},
     val moveTile: (String, GridRect) -> Unit = { _, _ -> },
+    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.tiles.TileSize) -> Unit = { _, _ -> },
 )
 
 /**
@@ -118,10 +119,13 @@ fun ShadeContent(
                         dragState = dragState,
                         edgeDrop = edgeDrop,
                         onMove = callbacks.moveTile,
+                        onResize = callbacks.resizeTile,
                         onAutoScroll = { scroll.dispatchRawDelta(it) },
+                        arrange = true,
+                        selectedOverlay = { item -> SelectedTileActions(item.tileForDrawing(), edit, callbacks.openTileSettings, Modifier.align(Alignment.TopEnd)) },
                         editOverlay = { item -> TileEditOverlay(item.tileForDrawing(), isFirst = items.firstOrNull()?.id == item.id, isLast = items.lastOrNull()?.id == item.id, edit = edit, onSettings = callbacks.openTileSettings) },
                     ) { item ->
-                        Box(Modifier.fillMaxSize().longPressAnywhere(enabled = !editing && item.tile.type != TileType.Web, onLongPress = callbacks.startEditing)) {
+                        Box(Modifier.fillMaxSize()) {
                             TileContent(item.tileForDrawing(), data, actions, liveWeb = false, onLongPress = callbacks.startEditing, modifier = Modifier.fillMaxSize())
                         }
                     }

@@ -8,7 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.apps.AppRepository
-import io.github.ghostedlol.ultilauncher.data.apps.groupByCategory
+import io.github.ghostedlol.ultilauncher.data.apps.drawerGroups
+import io.github.ghostedlol.ultilauncher.data.apps.drawerGroups
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
@@ -79,7 +80,8 @@ class HomeViewModel @Inject constructor(
     val opener: Opener,
     notificationRepository: io.github.ghostedlol.ultilauncher.notifications.NotificationRepository,
     private val backup: io.github.ghostedlol.ultilauncher.data.settings.BackupRepository,
-    appManager: io.github.ghostedlol.ultilauncher.shell.apps.AppManager,
+    private val appManager: io.github.ghostedlol.ultilauncher.shell.apps.AppManager,
+    val photosRepository: io.github.ghostedlol.ultilauncher.data.photos.PhotosRepository,
 ) : ViewModel() {
 
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -98,9 +100,9 @@ class HomeViewModel @Inject constructor(
         io.github.ghostedlol.ultilauncher.data.device.batteryLevels(context)
             .stateIn(viewModelScope, whileShown, null)
 
-    /** Null while apps load. Hidden apps are left out. */
-    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = combine(appRepository.apps, hiddenKeys) { apps, hidden ->
-        apps?.filterNot { it.key in hidden }?.let(::groupByCategory)
+    /** Null while apps load. Hidden apps are left out; a Recent card leads. */
+    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = combine(appRepository.apps, appManager.recent, hiddenKeys) { apps, recent, hidden ->
+        apps?.filterNot { it.key in hidden }?.let { drawerGroups(it, recent) }
     }.stateIn(viewModelScope, whileShown, null)
 
     /** Up to four apps opened most recently, for the top of the drawer. */
@@ -196,6 +198,13 @@ class HomeViewModel @Inject constructor(
 
     fun setHaptics(on: Boolean) {
         viewModelScope.launch { settings.setHaptics(on) }
+    }
+
+    /** Null while loading. */
+    val tourDone: StateFlow<Boolean?> = settings.tourDone.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setTourDone(done: Boolean) {
+        viewModelScope.launch { settings.setTourDone(done) }
     }
 
     /** Null while the layout loads. */
@@ -296,6 +305,17 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    /** The drawer's Recent card, also used by the Recent apps tile. */
+    private val recentApps: Flow<List<AppEntry>> = drawer.map { groups ->
+        groups?.firstOrNull { it.first == AppCategory.Recent }?.second.orEmpty()
+    }.distinctUntilChanged()
+
+    /** Newest photos once access is granted; re-checked with the other permissions. */
+    private val photos: Flow<io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState> = permissionChecks.flatMapLatest {
+        if (!photosRepository.hasPermission()) flowOf(io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState.NeedsPermission)
+        else photosRepository.latest().map { io.github.ghostedlol.ultilauncher.ui.home.tiles.PhotosState.Ready(it) }
+    }.distinctUntilChanged()
+
     /** Google's state, re-fetched every [GOOGLE_REFRESH_MS] only while home is being collected (not while stopped). */
     private val googleWhileShown: Flow<io.github.ghostedlol.ultilauncher.data.google.GoogleState> = channelFlow {
         val ticker = launch {
@@ -315,6 +335,8 @@ class HomeViewModel @Inject constructor(
         .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
         .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
         .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
+        .combine(recentApps) { data, recent -> data.copy(recentApps = recent) }
+        .combine(photos) { data, p -> data.copy(photos = p) }
         .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)

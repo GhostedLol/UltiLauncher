@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +85,7 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditOverlay
-import io.github.ghostedlol.ultilauncher.ui.home.tiles.longPressAnywhere
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.SelectedTileActions
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -109,6 +110,7 @@ data class HomeCallbacks(
     val shadeSettle: (Float) -> Unit = {},
     /** A tile was dropped on [GridRect] while editing. */
     val moveTile: (String, GridRect) -> Unit = { _, _ -> },
+    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.tiles.TileSize) -> Unit = { _, _ -> },
     /** Dragging a tile to the top edge hands it to the shade. */
     val edgeDrop: EdgeDrop? = null,
     /** Double tap on empty space (between tiles, the header, margins). */
@@ -205,7 +207,12 @@ fun HomeContent(
                         dragState = dragState,
                         edgeDrop = callbacks.edgeDrop,
                         onMove = callbacks.moveTile,
+                        onResize = callbacks.resizeTile,
                         onAutoScroll = { scroll.dispatchRawDelta(it) },
+                        arrange = true,
+                        selectedOverlay = { item ->
+                            SelectedTileActions(item.tileForDrawing(), edit, callbacks.openTileSettings, Modifier.align(Alignment.TopEnd))
+                        },
                         editOverlay = { item ->
                             TileEditOverlay(
                                 item.tileForDrawing(),
@@ -219,7 +226,6 @@ fun HomeContent(
                         val tile = item.tileForDrawing()
                         Box(
                             Modifier.fillMaxSize()
-                                .longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing)
                                 .semantics {
                                     customActions = listOf(CustomAccessibilityAction("Edit home layout") { startEditing(); true })
                                 },
@@ -334,14 +340,18 @@ private fun GrabHandle(callbacks: HomeCallbacks, modifier: Modifier = Modifier) 
     val view = LocalView.current
     // Reading the cutout inset recomposes this when the window's insets arrive or change.
     val cutoutInset = WindowInsets.displayCutout.getTop(density)
-    val top = remember(cutoutInset, view.width) {
+    // While the status bar is shown (Android's navigation hidden), start below it: touches on it
+    // go to Android, not the launcher.
+    val statusInset = WindowInsets.statusBars.getTop(density)
+    val top = remember(cutoutInset, statusInset, view.width) {
         val rect = view.rootWindowInsets?.displayCutout?.boundingRectTop
         val centre = view.width / 2
-        if (rect == null || rect.isEmpty || centre !in rect.left..rect.right) {
+        val belowCutout = if (rect == null || rect.isEmpty || centre !in rect.left..rect.right) {
             6.dp
         } else {
             with(density) { rect.bottom.toDp() } + 4.dp
         }
+        maxOf(belowCutout, with(density) { statusInset.toDp() } + 2.dp)
     }
     val description = stringResource(R.string.cd_quick_settings)
     Box(

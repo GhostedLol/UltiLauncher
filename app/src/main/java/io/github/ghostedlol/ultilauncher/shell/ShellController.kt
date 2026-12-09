@@ -51,6 +51,8 @@ class ShellController @Inject constructor(
     /** False in safe mode: the system bar is left alone and no bar is drawn. */
     val barEnabled: StateFlow<Boolean> = store.barEnabled.stateIn(scope, SharingStarted.Eagerly, true)
 
+    private val launcherInFront = MutableStateFlow(false)
+
     /** The user's "hide Android's own navigation" choice. Always off in safe mode. */
     val hideSystemUi: StateFlow<Boolean> = store.hideSystemUi.stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -75,7 +77,7 @@ class ShellController @Inject constructor(
         // Apply or clear the Shizuku restrictions whenever any of the above changes.
         scope.launch {
             systemUiHidden.collect { on ->
-                systemUi.apply(if (on) SystemUiHides() else SystemUiHides(shade = false, recents = false, navigationBar = false))
+                systemUi.apply(if (on) SystemUiHides() else SystemUiHides(shade = false, recents = false, navigationBar = false, statusIcons = false))
             }
         }
     }
@@ -117,8 +119,14 @@ class ShellController @Inject constructor(
 
     /** Call when the launcher comes to the front: re-read usage events and the permission. */
     fun onLauncherResumed() {
+        launcherInFront.value = true
         apps.syncUsage()
         accessChecks.value++
+    }
+
+    /** The launcher went behind another app (or the screen turned off): give navigation back. */
+    fun onLauncherPaused() {
+        launcherInFront.value = false
     }
 
     fun showHome() {

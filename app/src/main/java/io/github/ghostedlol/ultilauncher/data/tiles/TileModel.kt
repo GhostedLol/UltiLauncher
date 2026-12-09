@@ -61,6 +61,17 @@ enum class TileType(
     ClaudeBar("Claude bar", "Ask Claude, screenshot, summarise, code task", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
     LauncherOptions("Launcher options", "Edit home, theme and all options", listOf(TileSize.Wide, TileSize.Medium), TileSize.Medium, expandable = false),
     NotificationList("Notification list", "Notifications with a Claude summary on top", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = false),
+
+    // More tiles for everyday use. They can live on any surface.
+    Clock("Clock", "Time, date and your next alarm", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    Timer("Timer", "One-tap timers in the Clock app", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    Photos("Photos", "Your newest photos and screenshots", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
+    People("People", "The latest message from each person", listOf(TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = false),
+    RecentApps("Recent apps", "The apps you used last", listOf(TileSize.Small, TileSize.Wide), TileSize.Wide, expandable = false),
+    AndroidSettings("Android settings", "Wi-Fi, Bluetooth, display, battery and more", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
+    Countdown("Countdown", "Days until a date you choose", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
+    Continue("Continue", "Pick up open apps, tabs and music", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
+    PcRemote("PC remote", "Touchpad, files and apps on your PC", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
     ;
 
     companion object {
@@ -97,12 +108,16 @@ object TileDefaults {
     /** Quick toggle kind: internet, bluetooth, flashlight, dnd, rotate or battery. */
     const val KIND = "kind"
 
+    /** Countdown target, ISO date (2026-12-25). */
+    const val DATE = "date"
+
     fun settings(type: TileType): Map<String, String> = when (type) {
         TileType.Web -> mapOf(URL to "https://www.google.com")
         TileType.Stocks -> mapOf(SYMBOLS to "^GSPC,^IXIC,BTC-USD")
         TileType.AppFolder -> mapOf(TITLE to "Folder")
         TileType.Device -> mapOf(CHARGE_THRESHOLD to "15")
         TileType.Toggle -> mapOf(KIND to "internet")
+        TileType.Countdown -> mapOf(TITLE to "Holiday", DATE to java.time.LocalDate.now().plusDays(30).toString())
         else -> emptyMap()
     }
 

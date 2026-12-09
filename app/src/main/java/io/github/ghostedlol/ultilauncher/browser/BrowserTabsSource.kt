@@ -33,6 +33,7 @@ class BrowserTabsSource @Inject constructor(private val controller: BrowserContr
                 lastUsed = tab.lastUsed,
                 // Private pages never leave a picture behind.
                 thumbnail = if (tab.incognito) null else thumbs[tab.id],
+                url = if (tab.incognito) null else tab.url.takeIf { it.startsWith("http") },
             )
         }
     }

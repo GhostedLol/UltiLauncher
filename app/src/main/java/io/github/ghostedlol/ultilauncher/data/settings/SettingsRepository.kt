@@ -108,6 +108,15 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[ONBOARDED] = true }
     }
 
+    /** Null while loading; false until the permissions tour was finished or skipped. */
+    val tourDone: Flow<Boolean> = dataStore.data
+        .map { it[TOUR_DONE] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setTourDone(done: Boolean) {
+        dataStore.edit { it[TOUR_DONE] = done }
+    }
+
     /** App key → category chosen by the user. */
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
@@ -163,7 +172,7 @@ class SettingsRepository @Inject constructor(
 
     private fun decodeOverrides(json: String): Map<String, AppCategory> = runCatching {
         val obj = JSONObject(json)
-        obj.keys().asSequence().mapNotNull { key -> AppCategory.fromName(obj.optString(key))?.let { key to it } }.toMap()
+        obj.keys().asSequence().mapNotNull { key -> AppCategory.fromName(obj.optString(key))?.takeIf { it != AppCategory.Recent }?.let { key to it } }.toMap()
     }.getOrDefault(emptyMap())
 
     private companion object {
@@ -172,6 +181,7 @@ class SettingsRepository @Inject constructor(
         val MIRROR_EXCLUDED = stringSetPreferencesKey("mirror_excluded_apps")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val TOUR_DONE = booleanPreferencesKey("permissions_tour_done")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
         val WALLPAPER = booleanPreferencesKey("wallpaper")
         val WALLPAPER_DIM = floatPreferencesKey("wallpaper_dim")
