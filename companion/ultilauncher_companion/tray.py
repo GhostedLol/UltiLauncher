@@ -43,8 +43,16 @@ def show_pairing_window(companion: Companion) -> None:
 
         from PIL import ImageTk
 
-        uri = companion.new_pairing_uri()
         root = tk.Tk()
+        try:
+            uri = companion.new_pairing_uri()
+        except (RuntimeError, ValueError) as exc:
+            from tkinter import messagebox
+
+            root.withdraw()
+            messagebox.showerror("Pair phone - UltiLauncher", str(exc), parent=root)
+            root.destroy()
+            return
         root.title("Pair phone - UltiLauncher")
         root.resizable(False, False)
         root.attributes("-topmost", True)
@@ -164,8 +172,31 @@ def run_tray(companion: Companion) -> None:
         for folder in folders:
             yield pystray.MenuItem(f"Remove {folder}", remove_code_folder(folder))
 
+    def set_advertise(mode: str) -> Any:
+        def action(_icon: Any, _item: Any) -> None:
+            companion.advertise = mode
+
+        return action
+
+    def advertise_is(mode: str) -> Any:
+        return lambda _item: companion.advertise == mode
+
     menu = pystray.Menu(
         pystray.MenuItem("Pair phone", pair, default=True),
+        pystray.MenuItem(
+            "Pair over",
+            pystray.Menu(
+                pystray.MenuItem(
+                    "Local network", set_advertise("lan"), checked=advertise_is("lan"), radio=True
+                ),
+                pystray.MenuItem(
+                    "Tailscale",
+                    set_advertise("tailscale"),
+                    checked=advertise_is("tailscale"),
+                    radio=True,
+                ),
+            ),
+        ),
         pystray.MenuItem("Send file to phone", send),
         pystray.MenuItem("Code folders...", pystray.Menu(code_folders_menu)),
         pystray.MenuItem("Paired devices", pystray.Menu(devices_menu)),

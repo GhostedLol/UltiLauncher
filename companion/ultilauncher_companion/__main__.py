@@ -20,6 +20,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="ultilauncher-companion")
     parser.add_argument("--headless", action="store_true", help="server only, no tray icon")
     parser.add_argument("--host", default="0.0.0.0", help="address to listen on (LAN)")  # noqa: S104
+    parser.add_argument(
+        "--advertise",
+        default=None,
+        help="address in the pairing QR: lan (default), tailscale, or an IPv4 "
+        "(or set ULTILAUNCHER_ADVERTISE)",
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument(
         "--pair",
@@ -28,7 +34,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    companion = Companion(host=args.host, port=args.port)
+    companion = Companion(host=args.host, port=args.port, advertise=args.advertise)
     if args.headless:
         if args.pair:
             uri = companion.new_pairing_uri()

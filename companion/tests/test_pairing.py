@@ -102,3 +102,16 @@ def test_auth_required(client, header):
         ("post", "/api/power/lock"),
     ]:
         assert getattr(client, method)(path, headers=headers).status_code == 401, path
+
+
+def test_advertised_ip_modes(monkeypatch):
+    from ultilauncher_companion import netinfo
+
+    assert netinfo.advertised_ip("192.168.1.9") == "192.168.1.9"
+    monkeypatch.setattr(netinfo, "tailscale_ip", lambda: "100.101.102.103")
+    assert netinfo.advertised_ip("tailscale") == "100.101.102.103"
+    monkeypatch.setattr(netinfo, "tailscale_ip", lambda: None)
+    with pytest.raises(RuntimeError):
+        netinfo.advertised_ip("tailscale")
+    with pytest.raises(ValueError):
+        netinfo.advertised_ip("nope")
