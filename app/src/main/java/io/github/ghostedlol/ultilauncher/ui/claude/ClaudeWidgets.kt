@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.claude
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -108,7 +110,7 @@ internal fun ClaudeFrame(
 @Composable
 internal fun TopButton(icon: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
+        Modifier.minimumInteractiveComponentSize().size(36.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(icon, LauncherColors.IconLight.copy(alpha = if (enabled) 1f else 0.35f), size = 17.dp, contentDescription = label)
@@ -192,14 +194,14 @@ fun ModelEffortSheet(model: ClaudeModel, effort: ClaudeEffort, onPick: (ClaudeMo
 private fun OptionLine(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().semantics { this.selected = selected }.clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = type.ui(15.sp, weight = FontWeight.Medium))
             Text(subtitle, style = type.ui(12.sp, LauncherColors.TextMuted))
         }
-        if (selected) LineIcon(LineIcons.CHECK, LauncherColors.Accent, size = 18.dp, contentDescription = "Selected")
+        if (selected) LineIcon(LineIcons.CHECK, LauncherColors.Accent, size = 18.dp)
     }
 }
 
@@ -211,10 +213,10 @@ internal fun AttachButton(onPicked: (Uri) -> Unit, size: Dp = 30.dp) {
     val doc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onPicked) }
     Box {
         Box(
-            Modifier.size(size).clip(CircleShape).clickable(onClickLabel = "Attach an image or PDF", role = Role.Button) { open = true },
+            Modifier.minimumInteractiveComponentSize().size(size).clip(CircleShape).clickable(onClickLabel = "Attach an image or PDF", role = Role.Button) { open = true },
             contentAlignment = Alignment.Center,
         ) {
-            LineIcon(LineIcons.PLUS, LauncherColors.IconLight, size = 18.dp)
+            LineIcon(LineIcons.PLUS, LauncherColors.IconLight, size = 18.dp, contentDescription = "Attach an image or PDF")
         }
         DropdownMenu(open, { open = false }, containerColor = LauncherColors.Tile) {
             DropdownMenuItem(
@@ -250,7 +252,7 @@ internal fun AttachmentChips(items: List<AttachmentRef>, onRemove: ((AttachmentR
                 Text(a.name, style = LauncherTheme.type.ui(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
                 if (onRemove != null) {
                     Box(Modifier.size(18.dp).clickable(onClickLabel = "Remove ${a.name}", role = Role.Button) { onRemove(a) }, contentAlignment = Alignment.Center) {
-                        LineIcon(LineIcons.CLOSE, LauncherColors.TextMuted, size = 10.dp)
+                        LineIcon(LineIcons.CLOSE, LauncherColors.TextMuted, size = 10.dp, contentDescription = "Remove ${a.name}")
                     }
                 }
             }
@@ -306,13 +308,13 @@ internal fun ClaudeComposer(
                 chip,
                 style = type.ui(12.sp, LauncherColors.TextMuted),
                 modifier = Modifier.clip(LauncherShapes.Pill).clickable(onClickLabel = "Choose model and effort", role = Role.Button, onClick = onChip)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp).minimumInteractiveComponentSize(),
             )
-            Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClickLabel = "Speak your message", role = Role.Button, onClick = onMic), contentAlignment = Alignment.Center) {
-                LineIcon(LineIcons.MIC, LauncherColors.IconLight, size = 18.dp)
+            Box(Modifier.minimumInteractiveComponentSize().size(34.dp).clip(CircleShape).clickable(onClickLabel = "Speak your message", role = Role.Button, onClick = onMic), contentAlignment = Alignment.Center) {
+                LineIcon(LineIcons.MIC, LauncherColors.IconLight, size = 18.dp, contentDescription = "Speak your message")
             }
             Box(
-                Modifier.padding(start = 6.dp).size(34.dp).clip(CircleShape)
+                Modifier.padding(start = 6.dp).minimumInteractiveComponentSize().size(34.dp).clip(CircleShape)
                     .background(LauncherColors.Accent.copy(alpha = if (streaming || canSend) 1f else 0.4f))
                     .clickable(enabled = streaming || canSend, onClickLabel = if (streaming) "Stop" else "Send to Claude", role = Role.Button) {
                         if (streaming) onStop() else onSend()
@@ -320,9 +322,9 @@ internal fun ClaudeComposer(
                 contentAlignment = Alignment.Center,
             ) {
                 if (streaming) {
-                    LineIcon(STOP_ICON, LauncherColors.OnAccent, size = 15.dp, filled = true)
+                    LineIcon(STOP_ICON, LauncherColors.OnAccent, size = 15.dp, filled = true, contentDescription = "Stop")
                 } else {
-                    LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 16.dp, strokeWidth = 2.4f)
+                    LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 16.dp, strokeWidth = 2.4f, contentDescription = "Send to Claude")
                 }
             }
         }

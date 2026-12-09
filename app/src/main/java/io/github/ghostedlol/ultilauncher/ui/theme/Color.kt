@@ -34,7 +34,7 @@ enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) 
         LauncherPalette(
             background = Color(0xFF16121E), tile = Color(0xFF211A2D), input = Color(0xFF2A2239),
             inputBorder = Color(0xFF3B3050), divider = Color(0xFF2C2439), text = Color(0xFFEFEAF7),
-            textMuted = Color(0xFFA79FBA), placeholder = Color(0xFF8F86A5), searchPill = Color(0xFF231C30),
+            textMuted = Color(0xFFA79FBA), placeholder = Color(0xFF938AA9), searchPill = Color(0xFF231C30),
             handle = Color(0xFF42375A), iconMuted = Color(0xFFC5BCD8), iconLight = Color(0xFFDDD5EE),
             iconTile = Color(0xFF2B2339), accent = Color(0xFFB39CFF), onAccent = Color(0xFF1D1530),
             offline = Color(0xFF5D536E),
@@ -45,7 +45,7 @@ enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) 
         LauncherPalette(
             background = Color(0xFF1D1D1D), tile = Color(0xFF252525), input = Color(0xFF2B2B2B),
             inputBorder = Color(0xFF383838), divider = Color(0xFF2E2E2E), text = Color(0xFFECECEC),
-            textMuted = Color(0xFF9A9A9A), placeholder = Color(0xFF8C8C8C), searchPill = Color(0xFF262626),
+            textMuted = Color(0xFF9A9A9A), placeholder = Color(0xFF929292), searchPill = Color(0xFF262626),
             handle = Color(0xFF3A3A3A), iconMuted = Color(0xFFBDBDBD), iconLight = Color(0xFFD4D4D4),
             iconTile = Color(0xFF2A2A2A), accent = Color(0xFFA78BFA), onAccent = Color(0xFF1D1530),
             offline = Color(0xFF5A5A5A),
@@ -56,7 +56,7 @@ enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) 
         LauncherPalette(
             background = Color(0xFF0F141B), tile = Color(0xFF18202B), input = Color(0xFF202A37),
             inputBorder = Color(0xFF2F3B4C), divider = Color(0xFF222C39), text = Color(0xFFE9EEF6),
-            textMuted = Color(0xFF95A2B5), placeholder = Color(0xFF7F8B9E), searchPill = Color(0xFF1A2330),
+            textMuted = Color(0xFF95A2B5), placeholder = Color(0xFF8793A6), searchPill = Color(0xFF1A2330),
             handle = Color(0xFF344152), iconMuted = Color(0xFFB7C2D2), iconLight = Color(0xFFD2DAE6),
             iconTile = Color(0xFF212B38), accent = Color(0xFF8DB6FA), onAccent = Color(0xFF0D1A2E),
             offline = Color(0xFF515D6E),

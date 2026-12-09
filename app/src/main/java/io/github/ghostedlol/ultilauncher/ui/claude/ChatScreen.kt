@@ -1,5 +1,10 @@
 package io.github.ghostedlol.ultilauncher.ui.claude
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,12 +101,22 @@ internal fun ChatScreen(
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is Row_.User -> UserBubble(row.msg)
-                        is Row_.Block -> MarkdownBlockView(row.block, Modifier.fillMaxWidth())
+                        is Row_.Block -> MarkdownBlockView(
+                            row.block,
+                            // Announce the finished reply politely; announcing every streamed token would flood the reader.
+                            Modifier.fillMaxWidth().then(
+                                if (!state.streaming && row == rows.lastOrNull()) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                            ),
+                        )
                         is Row_.Actions -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             SmallAction("Copy") { copyToClipboard(context, "Claude", row.msg.text) }
                         }
                         is Row_.Note -> NoteRow(row.msg, state, onRetry, onOpenSettings)
-                        Row_.Thinking -> Text("Thinking…", style = LauncherTheme.type.ui(14.sp, LauncherColors.Placeholder))
+                        Row_.Thinking -> Text(
+                            "Thinking…",
+                            style = LauncherTheme.type.ui(14.sp, LauncherColors.Placeholder),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                 }
             }
@@ -167,7 +182,7 @@ private fun SmallAction(label: String, onClick: () -> Unit) {
     Text(
         label,
         style = LauncherTheme.type.ui(12.sp, LauncherColors.TextMuted),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp).minimumInteractiveComponentSize(),
     )
 }
 
@@ -176,7 +191,11 @@ private fun NoteRow(msg: ChatMessage, state: ChatState, onRetry: () -> Unit, onO
     val isLast = state.chat?.messages?.lastOrNull()?.id == msg.id
     val failed = msg.stop == "error"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(msg.error.orEmpty(), style = LauncherTheme.type.ui(13.sp, if (failed) LauncherColors.Down else LauncherColors.TextMuted))
+        Text(
+            msg.error.orEmpty(),
+            style = LauncherTheme.type.ui(13.sp, if (failed) LauncherColors.Down else LauncherColors.TextMuted),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
         if (failed && isLast && !state.streaming) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (state.errorKind == ClaudeErrorKind.InvalidKey) {

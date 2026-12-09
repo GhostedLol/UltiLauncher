@@ -190,6 +190,6 @@ fun DismissButton(onClick: () -> Unit) {
         Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Dismiss", role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(LineIcons.CLOSE, LauncherColors.Placeholder, size = 14.dp)
+        LineIcon(LineIcons.CLOSE, LauncherColors.Placeholder, size = 14.dp, contentDescription = "Dismiss")
     }
 }

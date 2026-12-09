@@ -1,5 +1,9 @@
 package io.github.ghostedlol.ultilauncher.ui.surface
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -236,9 +240,36 @@ fun TileSurface(
                                 }
                             },
                     ) {
-                        tile(baseItem)
                         if (editing) {
-                            Box(Modifier.fillMaxSize().then(dragModifier)) { editOverlay(baseItem) }
+                            // The overlay owns the semantics while editing; the tile underneath is blocked.
+                            Box(Modifier.fillMaxSize().clearAndSetSemantics {}) { tile(baseItem) }
+                            Box(
+                                Modifier.fillMaxSize().then(dragModifier).semantics {
+                                    // Screen-reader alternative to dragging: nudge the tile one cell.
+                                    val r = baseItem.rect
+                                    val maxCol = grid.columns - r.colSpan
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Move left") {
+                                            if (r.col > 0) latestOnMove(item.id, r.copy(col = r.col - 1))
+                                            r.col > 0
+                                        },
+                                        CustomAccessibilityAction("Move right") {
+                                            if (r.col < maxCol) latestOnMove(item.id, r.copy(col = r.col + 1))
+                                            r.col < maxCol
+                                        },
+                                        CustomAccessibilityAction("Move up") {
+                                            if (r.row > 0) latestOnMove(item.id, r.copy(row = r.row - 1))
+                                            r.row > 0
+                                        },
+                                        CustomAccessibilityAction("Move down") {
+                                            latestOnMove(item.id, r.copy(row = r.row + 1))
+                                            true
+                                        },
+                                    )
+                                },
+                            ) { editOverlay(baseItem) }
+                        } else {
+                            tile(baseItem)
                         }
                     }
                 }

@@ -1,5 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.workspace
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,6 +82,7 @@ fun AlsoOpenSheet(
                         Modifier
                             .fillMaxWidth()
                             .clip(LauncherShapes.Input)
+                            .semantics { toggleableState = ToggleableState(selected) }
                             .clickable(role = Role.Checkbox) { chosen = if (selected) chosen - other.id else chosen + other.id }
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,

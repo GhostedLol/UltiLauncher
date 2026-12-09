@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -131,7 +132,7 @@ private fun TabLabel(label: String, selected: Boolean, onClick: () -> Unit) {
             weight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         ),
         modifier = Modifier
-            .height(24.dp)
+            .heightIn(min = 24.dp)
             .semantics { this.selected = selected }
             .clickable(role = Role.Tab, onClick = onClick)
             .drawBehind {
@@ -176,7 +177,7 @@ private fun ChatPage(config: TileConfig, data: TileData, actions: TileActions) {
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        LineIcon(LineIcons.PLUS, LauncherColors.IconLight, size = 18.dp)
+                        LineIcon(LineIcons.PLUS, LauncherColors.IconLight, size = 18.dp, contentDescription = "New chat with attachments")
                     }
                     MicButton { actions.voiceInput { spoken -> text = spoken } }
                     Spacer(Modifier.weight(1f))
@@ -262,7 +263,7 @@ private fun MicButton(onClick: () -> Unit) {
         Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = "Speak your message", role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(LineIcons.MIC, LauncherColors.IconLight, size = 17.dp)
+        LineIcon(LineIcons.MIC, LauncherColors.IconLight, size = 17.dp, contentDescription = "Speak your message")
     }
 }
 
@@ -277,7 +278,7 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
             .clickable(enabled = enabled, onClickLabel = "Send to Claude", role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 15.dp, strokeWidth = 2.4f)
+        LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 15.dp, strokeWidth = 2.4f, contentDescription = "Send to Claude")
     }
 }
 

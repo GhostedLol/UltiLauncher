@@ -1,5 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.options
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,7 +112,7 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Launcher options", style = type.serif(26.sp), modifier = Modifier.weight(1f).semantics { heading() })
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
                     .clickable(onClickLabel = "Close options", role = Role.Button, onClick = callbacks.close),
                 contentAlignment = Alignment.Center,
             ) {
@@ -268,7 +271,9 @@ private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thick
 private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, trailing: String? = null, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick)
+            .semantics { if (toggle != null) toggleableState = ToggleableState(toggle) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

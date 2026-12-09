@@ -1,5 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.home
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -175,7 +178,7 @@ fun HomeContent(
                 HomeHeader(
                     header,
                     onLongPress = callbacks.openOptions,
-                    modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().height(64.dp),
+                    modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().heightIn(min = 64.dp),
                 )
                 if (editing) {
                     EditBar(callbacks)
@@ -200,7 +203,13 @@ fun HomeContent(
                         },
                     ) { item ->
                         val tile = item.tileForDrawing()
-                        Box(Modifier.fillMaxSize().longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing)) {
+                        Box(
+                            Modifier.fillMaxSize()
+                                .longPressAnywhere(enabled = !editing && tile.type != TileType.Web, onLongPress = startEditing)
+                                .semantics {
+                                    customActions = listOf(CustomAccessibilityAction("Edit home layout") { startEditing(); true })
+                                },
+                        ) {
                             SharedTile(tile, data, tileActions, expandedId, liveWeb && !editing, startEditing, sharedScope)
                         }
                     }

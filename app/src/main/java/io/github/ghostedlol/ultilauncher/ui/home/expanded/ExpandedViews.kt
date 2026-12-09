@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.home.expanded
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -169,6 +170,7 @@ private fun Frame(
 private fun HomePill(onClick: () -> Unit) {
     Row(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(36.dp)
             .clip(LauncherShapes.Pill)
             .background(LauncherColors.SearchPill)
@@ -185,7 +187,7 @@ private fun HomePill(onClick: () -> Unit) {
 @Composable
 private fun BarButton(icon: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape)
+        Modifier.minimumInteractiveComponentSize().size(36.dp).clip(CircleShape)
             .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -482,7 +484,7 @@ private fun NotificationsFull(data: TileData, actions: TileActions, callbacks: E
             Text(
                 "Clear all",
                 style = LauncherTheme.type.ui(13.sp, LauncherColors.Accent),
-                modifier = Modifier.clickable(role = Role.Button, onClick = actions.dismissAllNotifications).padding(8.dp),
+                modifier = Modifier.clickable(role = Role.Button, onClick = actions.dismissAllNotifications).padding(8.dp).minimumInteractiveComponentSize(),
             )
         }
     }) {

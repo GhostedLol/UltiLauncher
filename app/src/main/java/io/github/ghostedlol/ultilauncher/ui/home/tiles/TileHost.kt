@@ -99,7 +99,7 @@ fun TileEditOverlay(
             .fillMaxSize()
             .clip(LauncherShapes.Tile)
             .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(enabled = true, onClickLabel = null, role = null, onClick = {}),
+            .pointerInput(Unit) {}, // swallow touches without exposing a button to screen readers
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
