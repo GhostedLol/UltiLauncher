@@ -23,6 +23,10 @@
          (Usage access); asked on first use, never required. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
+    <!-- Screenshot to Claude: one-frame screen capture runs as a foreground service (asked on first use). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
     <queries>
         <!-- Verify the Google Fonts provider before using downloadable fonts. -->
         <package android:name="com.google.android.gms" />
@@ -215,5 +219,49 @@
                     android:scheme="msauth" />
             </intent-filter>
         </activity>
+
+        <!-- Screenshot to Claude: system consent, then a one-frame capture. -->
+        <activity
+            android:name=".capture.ScreenCaptureActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".capture.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- System Quick Settings tiles; add them with the pencil (edit tiles) in the system shade. -->
+        <service
+            android:name=".quicksettings.AskClaudeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_ask"
+            android:label="Ask Claude"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".quicksettings.ScreenshotClaudeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_screenshot"
+            android:label="Screenshot to Claude"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".quicksettings.LauncherOptionsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_options"
+            android:label="Launcher options"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

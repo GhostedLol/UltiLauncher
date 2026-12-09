@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.ghostedlol.ultilauncher.data.apps.AppIconLoader
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import io.github.ghostedlol.ultilauncher.ui.components.LocalAppIconLoader
 import io.github.ghostedlol.ultilauncher.ui.home.HomeScreen
 import io.github.ghostedlol.ultilauncher.ui.home.HomeViewModel
@@ -41,6 +42,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        LauncherCommands.fromIntent(intent)?.let(LauncherCommands::post)
         // The header draws its own clock and the top edge opens the quick panel,
         // so the status bar stays hidden; a swipe from the top edge still reveals it.
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -90,6 +92,7 @@ class MainActivity : FragmentActivity() {
     /** Home pressed while the launcher is already in front: return to page 1. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        LauncherCommands.fromIntent(intent)?.let(LauncherCommands::post)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             homeViewModel.onHomePressed()
         }
