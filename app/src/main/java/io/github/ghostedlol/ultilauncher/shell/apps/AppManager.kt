@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
 import io.github.ghostedlol.ultilauncher.notifications.NotificationRepository
+import io.github.ghostedlol.ultilauncher.shell.shizuku.ShizukuManager
 import io.github.ghostedlol.ultilauncher.shell.ShellStore
 import io.github.ghostedlol.ultilauncher.shell.ShellTab
 import io.github.ghostedlol.ultilauncher.shell.ShellTabSource
@@ -49,12 +50,16 @@ import javax.inject.Singleton
  *   reappears in the bar the next time it comes to the front.
  * - No thumbnails: screenshots of other apps need MediaProjection. Tabs show the app icon
  *   and name.
+ * - With Shizuku connected ([ShizukuManager]) the list follows Android's real tasks: each app
+ *   carries its task id, switching focuses that task, closing ends it, and apps swiped away in
+ *   recents leave the bar. Any Shizuku failure falls back to the behaviour above.
  */
 @Singleton
 class AppManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: ShellStore,
     private val notifications: NotificationRepository,
+    val shizuku: ShizukuManager,
     @ApplicationScope private val scope: CoroutineScope,
 ) : ShellTabSource {
 
@@ -72,7 +77,18 @@ class AppManager @Inject constructor(
             val saved = store.openApps().filter { isInstalled(it.packageName) }
             apps.update { current -> (saved + current).distinctBy { it.id } }
             ready.complete(Unit)
+            launch { shizuku.connected.collect { if (it) syncTasks() } }
             apps.drop(1).collect { store.setOpenApps(it) }
+        }
+    }
+
+    /** Fills task ids from Shizuku and drops apps whose task is gone. No-op without Shizuku. */
+    fun syncTasks() {
+        if (!shizuku.connected.value) return
+        scope.launch {
+            val tasks = shizuku.tasks() ?: return@launch
+            ready.await()
+            apps.update { it.withTasks(tasks) }
         }
     }
 
@@ -109,6 +125,8 @@ class AppManager @Inject constructor(
         if (!trackable(packageName)) return
         val now = System.currentTimeMillis()
         update { it.applyUsage(listOf(UsageEvt(packageName, UsageEvt.Type.Resumed, now)), ::trackable, ::labelOf) }
+        // A newly seen app needs its task id for exact switching.
+        if (apps.value.none { it.packageName == packageName && it.taskId != null }) syncTasks()
     }
 
     /** Whether the user has granted usage access in system settings. */
@@ -124,7 +142,11 @@ class AppManager @Inject constructor(
 
     /** Reads foreground events since the last call. Cheap; call when the launcher comes to the front. */
     fun syncUsage() {
-        if (!hasUsageAccess()) return
+        shizuku.refresh()
+        if (!hasUsageAccess()) {
+            syncTasks()
+            return
+        }
         val from = lastSync
         val to = System.currentTimeMillis()
         lastSync = to
@@ -134,6 +156,7 @@ class AppManager @Inject constructor(
                 ready.await()
                 apps.update { it.applyUsage(events, ::trackable, ::labelOf) }
             }
+            syncTasks()
         }
     }
 
@@ -157,16 +180,36 @@ class AppManager @Inject constructor(
 
     override fun activate(tabId: String) {
         val app = apps.value.firstOrNull { "$SOURCE_ID:${it.id}" == tabId } ?: return
+        val taskId = app.taskId
+        if (taskId == null || !shizuku.connected.value) {
+            switchTo(app)
+            return
+        }
+        scope.launch {
+            // Shizuku: focus the exact task; relaunch if Android refuses or the task is gone.
+            if (shizuku.moveToFront(taskId)) touch(app) else switchTo(app)
+        }
+    }
+
+    private fun switchTo(app: OpenApp) {
         if (!bringToFront(app)) {
             // Gone or not launchable any more.
             update { it.closed(app.id) }
             return
         }
+        touch(app)
+    }
+
+    private fun touch(app: OpenApp) {
         update { list -> list.map { if (it.id == app.id) it.copy(lastUsed = System.currentTimeMillis()) else it } }
     }
 
     override fun close(tabId: String) {
+        val app = apps.value.firstOrNull { "$SOURCE_ID:${it.id}" == tabId }
         update { list -> list.filterNot { "$SOURCE_ID:${it.id}" == tabId } }
+        // With Shizuku the app's task really ends, like swiping it away in recents.
+        val taskId = app?.taskId ?: return
+        if (shizuku.connected.value) scope.launch { shizuku.removeTask(taskId) }
     }
 
     private fun bringToFront(app: OpenApp): Boolean {

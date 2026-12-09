@@ -161,6 +161,8 @@ Make the launcher's tab bar and shade the ones you use in every app.
 
 ## 3.13 Shizuku: real task tabs
 
+First part done (Launcher options row, task ids, exact switching, real close, sync with recents). Still to do: one tab per task for apps with several windows, thumbnails, front app from Shizuku, freeform launch, custom pinned tabs, and the on-device tests below.
+
 [Shizuku](https://shizuku.rikka.app/) lets an app call system APIs with ADB (shell) rights, without root. Optional: everything keeps working without it.
 
 - Setup: install Shizuku (free, open source), start it once per reboot with Wireless debugging (needs Wi-Fi), grant the launcher access. Launcher options shows the status and a "Start Shizuku" link.

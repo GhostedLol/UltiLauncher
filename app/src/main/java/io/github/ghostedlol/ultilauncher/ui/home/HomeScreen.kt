@@ -85,6 +85,7 @@ import io.github.ghostedlol.ultilauncher.shell.ShellSurface
 import io.github.ghostedlol.ultilauncher.shell.ShellViewModel
 import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
 import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
+import io.github.ghostedlol.ultilauncher.shell.shizuku.ShizukuState
 import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost
@@ -774,8 +775,10 @@ fun HomeScreen(
             val granted = { permission: String ->
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
+            val shizukuState by shell.apps.shizuku.state.collectAsStateWithLifecycle()
+            val shizukuConnected by shell.apps.shizuku.connected.collectAsStateWithLifecycle()
             OptionsScreen(
-                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort, shizukuState, shizukuConnected) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -783,6 +786,8 @@ fun HomeScreen(
                         shellBar = barEnabled,
                         usageAccess = shell.hasUsageAccess,
                         overlayAccess = ShellAccessibilityService.isEnabled(context),
+                        shizuku = shizukuSubtitle(shizukuState, shizukuConnected),
+                        shizukuConnected = shizukuConnected,
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -823,6 +828,7 @@ fun HomeScreen(
                         opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     },
                     overlayAccess = { overlayInfoOpen = true },
+                    shizuku = shell.apps.shizuku::nextStep,
                     safeMode = {
                         shell.setBarEnabled(false)
                         opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -941,4 +947,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/** What the Shizuku options row says, by setup step. */
+private fun shizukuSubtitle(state: ShizukuState, connected: Boolean): String = when (state) {
+    ShizukuState.NotInstalled -> "Optional: real app tabs (exact window, real close). Tap to get Shizuku"
+    ShizukuState.NotRunning -> "Installed, not running. Tap to open Shizuku and start it (needed after every reboot)"
+    ShizukuState.NeedsPermission -> "Running. Tap to allow UltiLauncher"
+    ShizukuState.Ready -> if (connected) "Connected: tabs switch to and close real app windows" else "Allowed, connecting…"
 }

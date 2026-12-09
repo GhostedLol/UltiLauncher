@@ -9,6 +9,9 @@ All notable changes to UltiLauncher. Versions follow [semantic versioning](https
 - Over other apps the bar marks the app in front as the active tab, ignores taps on it, hides on the lock screen and follows rotation.
 - The shade's notification tiles take no space when there are no notifications (they still show while editing).
 
+### Added
+- Optional Shizuku support (Launcher options → Tab bar → Shizuku): tabs switch to an app's exact task, closing a tab ends the task, and apps swiped away in recents leave the bar. Falls back to relaunching when Shizuku is off or Android refuses. See docs/setup.md.
+
 ## [1.0.0]
 
 First release. Built in ten phases; everything below was written and unit-tested in CI, but most of it has not been run on a physical Pixel 8 Pro by the developer yet (see "Not yet verified on a device").

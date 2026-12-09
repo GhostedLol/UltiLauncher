@@ -62,6 +62,9 @@ data class OptionsState(
     val shellBar: Boolean = true,
     val usageAccess: Boolean = false,
     val overlayAccess: Boolean = false,
+    /** Shizuku row subtitle and whether it is connected. */
+    val shizuku: String = "Optional: real app tabs. Needs the Shizuku app",
+    val shizukuConnected: Boolean = false,
     val googleConfigured: Boolean = false,
     val googleEmail: String? = null,
     val version: String = "",
@@ -89,6 +92,7 @@ data class OptionsCallbacks(
     val toggleShellBar: () -> Unit = {},
     val usageAccess: () -> Unit = {},
     val overlayAccess: () -> Unit = {},
+    val shizuku: () -> Unit = {},
     val safeMode: () -> Unit = {},
     val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
@@ -211,6 +215,12 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 LineIcons.MONITOR, LauncherColors.IconTeal, "Tab bar over other apps",
                 "Optional accessibility service. Off by default; Android's own navigation stays",
                 status = state.overlayAccess, onClick = callbacks.overlayAccess,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.KEY, LauncherColors.IconGreen, "Shizuku",
+                state.shizuku,
+                status = state.shizukuConnected, onClick = callbacks.shizuku,
             )
             Divider()
             OptionRow(

@@ -1,12 +1,14 @@
 package io.github.ghostedlol.ultilauncher.shell.apps
 
+import io.github.ghostedlol.ultilauncher.shell.shizuku.ShellTask
+
 /** Most apps the manager keeps; the least recently used drops first. */
 const val MAX_OPEN_APPS = 12
 
 /**
- * One app the manager believes is open. [taskId] is only ever filled when Android tells us
- * (it never does for other apps: `ActivityManager.getAppTasks` lists only our own tasks), so
- * it is normally null and switching relaunches the app's launcher intent instead.
+ * One app the manager believes is open. [taskId] is filled only when Shizuku is connected
+ * (a normal app can't see other apps' tasks); otherwise it is null and switching relaunches
+ * the app's launcher intent instead.
  * There is no thumbnail: stock Android gives a launcher no way to screenshot other apps.
  */
 data class OpenApp(
@@ -65,7 +67,24 @@ fun List<OpenApp>.applyUsage(
     return result.trimTo(max)
 }
 
-/** Removes the app from the bar. Android keeps the app running; see [AppManager.close]. */
+/**
+ * Folds Shizuku's real task list in: each app gets the id of its newest task (so switching
+ * focuses that exact task) and apps of the main user whose task is gone (swiped away in
+ * recents, or ended) leave the bar. Apps of other profiles are kept: their tasks aren't listed.
+ */
+fun List<OpenApp>.withTasks(tasks: List<ShellTask>): List<OpenApp> {
+    val newest = tasks.groupBy { it.packageName }.mapValues { (_, list) -> list.maxBy { it.lastActive } }
+    return mapNotNull { app ->
+        val task = newest[app.packageName]
+        when {
+            task != null -> app.copy(taskId = task.taskId, className = app.className ?: task.className)
+            app.userSerial == 0L -> null
+            else -> app
+        }
+    }
+}
+
+/** Removes the app from the bar. Without Shizuku Android keeps the app running; see [AppManager.close]. */
 fun List<OpenApp>.closed(id: String): List<OpenApp> = filterNot { it.id == id }
 
 private fun List<OpenApp>.trimTo(max: Int): List<OpenApp> {

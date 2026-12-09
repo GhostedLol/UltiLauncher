@@ -94,6 +94,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     testOptions {
@@ -143,6 +144,10 @@ dependencies {
     implementation(libs.play.services.auth)
 
     implementation(libs.hilt.android)
+
+    // Optional Shizuku (ADB-level access without root) for real task tabs.
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)

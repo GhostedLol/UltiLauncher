@@ -161,6 +161,15 @@
         <!-- Optional and off by default: shows the tab bar over other apps and tells the launcher
              which app is in front. It never reads screen content. Turned on by the user in
              system Accessibility settings, suggested from Launcher options. -->
+        <!-- Shizuku hands its binder to the launcher through this provider (optional, see ShizukuManager). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <service
             android:name=".shell.overlay.ShellAccessibilityService"
             android:exported="true"
