@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
 import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -66,6 +70,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+/** Where a tab dragged up out of the bar is dropped: the left, middle or right third of the bar. */
+enum class TabDrop(val label: String, val icon: String) {
+    Pc("Send to PC", LineIcons.MONITOR),
+    Close("Close", LineIcons.CLOSE),
+    Tablet("Send to tablet", LineIcons.TABLET),
+    ;
+
+    companion object {
+        /** The zone under [x] in a bar [width] wide. */
+        fun at(x: Float, width: Float): TabDrop = when {
+            width <= 0f -> Close
+            x < width / 3f -> Pc
+            x > width * 2f / 3f -> Tablet
+            else -> Close
+        }
+    }
+}
+
 /** Height of the bar's tab row. */
 val ShellBarHeight = 44.dp
 
@@ -74,7 +96,10 @@ val ShellBarHeight = 44.dp
  * style of the Claude tile's tabs (flat, 2dp accent underline under the active one).
  *
  * Tap opens, X or swipe-up closes, long-press then drag reorders (reported once on release
- * through [onReorder]). The tab row scrolls sideways when there are many tabs.
+ * through [onReorder]). Long-press then drag *up* lifts the tab into a floating pill and the bar
+ * turns into three drop zones — Send to PC (left), Close (middle), Send to tablet (right) —
+ * reported through [onDrop]; dragging back down cancels. The row scrolls sideways when there
+ * are many tabs.
  *
  * Stateless so it can be drawn by the home screen, the accessibility overlay and screenshot
  * tests alike. [activeTabId] is the in-launcher tab in front, or null.
@@ -89,6 +114,7 @@ fun ShellTabBar(
     onClose: (String) -> Unit,
     onReorder: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
+    onDrop: ((String, TabDrop) -> Unit)? = null,
     usagePrompt: Boolean = false,
     onUsageAllow: () -> Unit = {},
     onUsageDismiss: () -> Unit = {},
@@ -99,6 +125,13 @@ fun ShellTabBar(
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragDx by remember { mutableFloatStateOf(0f) }
     val widths = remember { mutableStateMapOf<String, Float>() }
+    val tabX = remember { mutableStateMapOf<String, Float>() }
+    var barX by remember { mutableFloatStateOf(0f) }
+    var barWidth by remember { mutableFloatStateOf(0f) }
+    var dragDy by remember { mutableFloatStateOf(0f) }
+    var fingerX by remember { mutableFloatStateOf(0f) }
+    var lifted by remember { mutableStateOf(false) }
+    val liftThreshold = with(LocalDensity.current) { 22.dp.toPx() }
 
     // Follow the sources unless the user is in the middle of a drag.
     LaunchedEffect(tabIds, dragging) {
@@ -112,7 +145,16 @@ fun ShellTabBar(
 
     Column(modifier.fillMaxWidth().background(LauncherColors.Background)) {
         if (usagePrompt) UsagePrompt(onUsageAllow, onUsageDismiss)
-        Row(Modifier.fillMaxWidth().height(ShellBarHeight), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.fillMaxWidth().height(ShellBarHeight).onGloballyPositioned {
+                barX = it.positionInRoot().x
+                barWidth = it.size.width.toFloat()
+            },
+        ) {
+        Row(
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (lifted) 0f else 1f },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             HomeButton(active = homeActive, onClick = onHome)
             Row(
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
@@ -134,8 +176,23 @@ fun ShellTabBar(
                                 order.addAll(tabIds)
                                 dragging = id
                                 dragDx = 0f
+                                dragDy = 0f
+                                lifted = false
                             },
-                            onDrag = { dx ->
+                            onDrag = { dx, dy, x ->
+                                fingerX = (tabX[id] ?: 0f) + x - barX
+                                dragDy += dy
+                                if (onDrop != null) {
+                                    val up = dragDy < -liftThreshold
+                                    val back = dragDy > -liftThreshold / 2
+                                    if (!lifted && up) {
+                                        lifted = true
+                                        haptics.perform(HapticEvent.DragPickUp)
+                                    } else if (lifted && back) {
+                                        lifted = false
+                                    }
+                                }
+                                if (lifted) return@BarTab
                                 dragDx += dx
                                 val index = order.indexOf(id)
                                 val nextWidth = order.getOrNull(index + 1)?.let { widths[it] } ?: 0f
@@ -150,17 +207,90 @@ fun ShellTabBar(
                                     dragDx += previousWidth
                                 }
                             },
-                            onDragEnd = {
+                            onDragEnd = { cancelled ->
+                                val drop = if (lifted && !cancelled) TabDrop.at(fingerX, barWidth) else null
                                 dragging = null
                                 dragDx = 0f
+                                dragDy = 0f
+                                lifted = false
                                 haptics.perform(HapticEvent.Drop)
-                                onReorder(order.toList())
+                                if (drop != null) onDrop?.invoke(id, drop) else onReorder(order.toList())
                             },
-                            modifier = Modifier.onSizeChanged { widths[id] = it.width.toFloat() },
+                            modifier = Modifier
+                                .onSizeChanged { widths[id] = it.width.toFloat() }
+                                .onGloballyPositioned { tabX[id] = it.positionInRoot().x },
                         )
                     }
                 }
             }
+        }
+        val liftedTab = dragging?.let { byId[it] }
+        if (lifted && liftedTab != null) {
+            DropZones(TabDrop.at(fingerX, barWidth), fingerX, liftedTab)
+        }
+        }
+    }
+}
+
+/** The bar while a tab is lifted: three zones and the tab as a pill under the finger. */
+@Composable
+private fun DropZones(hover: TabDrop, fingerX: Float, tab: ShellTab) {
+    val type = LauncherTheme.type
+    val density = LocalDensity.current
+    var pillWidth by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TabDrop.entries.forEach { zone ->
+                val on = zone == hover
+                val tint = when {
+                    !on -> LauncherColors.Placeholder
+                    zone == TabDrop.Close -> LauncherColors.Down
+                    else -> LauncherColors.Accent
+                }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (on) tint.copy(alpha = 0.18f) else LauncherColors.Tile)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (zone == TabDrop.Pc) Arrangement.Start else if (zone == TabDrop.Tablet) Arrangement.End else Arrangement.Center,
+                ) {
+                    LineIcon(zone.icon, tint, size = 16.dp)
+                    Text(
+                        zone.label,
+                        style = type.ui(12.sp, tint, if (on) FontWeight.SemiBold else FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        }
+        // The lifted tab, centred under the finger.
+        Row(
+            Modifier
+                .align(Alignment.CenterStart)
+                .graphicsLayer { translationX = fingerX - pillWidth / 2 }
+                .onSizeChanged { pillWidth = it.width.toFloat() }
+                .clip(RoundedCornerShape(16.dp))
+                .background(LauncherColors.Text)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            when {
+                tab.packageName != null -> PackageIcon(tab.packageName, 16.dp)
+                tab.icon != null -> LineIcon(tab.icon, LauncherColors.Background, size = 14.dp)
+            }
+            Text(
+                tab.title,
+                style = type.ui(12.sp, LauncherColors.Background, FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = with(density) { 96.dp }),
+            )
         }
     }
 }
@@ -200,8 +330,10 @@ private fun BarTab(
     onOpen: () -> Unit,
     onClose: () -> Unit,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
-    onDragEnd: () -> Unit,
+    /** dx, dy and the finger's x inside the tab. */
+    onDrag: (Float, Float, Float) -> Unit,
+    /** true when the gesture was cancelled rather than released. */
+    onDragEnd: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val type = LauncherTheme.type
@@ -234,10 +366,10 @@ private fun BarTab(
                     onDragStart = { dragStart() },
                     onDrag = { change, amount ->
                         change.consume()
-                        dragMove(amount.x)
+                        dragMove(amount.x, amount.y, change.position.x)
                     },
-                    onDragEnd = { dragEnd() },
-                    onDragCancel = { dragEnd() },
+                    onDragEnd = { dragEnd(false) },
+                    onDragCancel = { dragEnd(true) },
                 )
             }
             .pointerInput(tab.id) {

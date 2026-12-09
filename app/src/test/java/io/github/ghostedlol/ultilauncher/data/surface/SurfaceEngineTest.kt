@@ -60,14 +60,14 @@ class SurfaceEngineTest {
     @Test
     fun `flow places the first run default home layout row by row`() {
         val items = SurfaceEngine.fromTiles(TileDefaults.layout, home)
-        assertEquals(GridRect(0, 0, 4, 3), items.rect("claude"))
-        assertEquals(GridRect(0, 3, 4, 4), items.rect("google"))
-        assertEquals(GridRect(0, 7, 2, 2), items.rect("microsoft"))
-        assertEquals(GridRect(2, 7, 2, 2), items.rect("pc"))
-        assertEquals(GridRect(0, 9, 4, 3), items.rect("messages"))
-        assertEquals(GridRect(0, 12, 4, 2), items.rect("video"))
-        assertEquals(GridRect(0, 14, 2, 2), items.rect("notifications"))
-        assertEquals(GridRect(2, 14, 2, 2), items.rect("playing"))
+        assertEquals(GridRect(0, 0, 4, 2), items.rect("claude"))
+        assertEquals(GridRect(0, 2, 4, 4), items.rect("google"))
+        assertEquals(GridRect(0, 6, 2, 2), items.rect("microsoft"))
+        assertEquals(GridRect(2, 6, 2, 2), items.rect("pc"))
+        assertEquals(GridRect(0, 8, 4, 3), items.rect("messages"))
+        assertEquals(GridRect(0, 11, 4, 2), items.rect("video"))
+        assertEquals(GridRect(0, 13, 2, 2), items.rect("notifications"))
+        assertEquals(GridRect(2, 13, 2, 2), items.rect("playing"))
         items.assertNoOverlap()
     }
 
@@ -356,9 +356,10 @@ class SurfaceEngineTest {
         assertEquals(GridRect(0, 1, 2, 1), shade.rect("shade-toggle-internet"))
         assertEquals(GridRect(2, 1, 2, 1), shade.rect("shade-toggle-bluetooth"))
         assertEquals(GridRect(2, 3, 2, 1), shade.rect("shade-toggle-battery"))
-        assertEquals(GridRect(0, 4, 4, 2), shade.rect("shade-claude"))
-        assertEquals(GridRect(0, 6, 4, 3), shade.rect("shade-options"))
-        assertEquals(GridRect(0, 9, 4, 4), shade.rect("shade-notifications"))
+        assertEquals(GridRect(2, 5, 2, 1), shade.rect("shade-toggle-dark"))
+        assertEquals(GridRect(0, 6, 4, 2), shade.rect("shade-claude"))
+        assertEquals(GridRect(0, 8, 4, 3), shade.rect("shade-options"))
+        assertEquals(GridRect(0, 11, 4, 4), shade.rect("shade-notifications"))
         assertNotNull(SurfaceDefaults.items(SurfaceId.WORKSPACE))
     }
 }

@@ -1,11 +1,19 @@
 package io.github.ghostedlol.ultilauncher.shell
 
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
+import io.github.ghostedlol.ultilauncher.pc.PcRepository
+import io.github.ghostedlol.ultilauncher.shell.ui.TabDrop
 import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
 import io.github.ghostedlol.ultilauncher.shell.system.GuardState
 import io.github.ghostedlol.ultilauncher.shell.system.SystemUiGuard
 import io.github.ghostedlol.ultilauncher.shell.system.SystemUiHides
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +39,8 @@ class ShellController @Inject constructor(
     val apps: AppManager,
     private val systemUi: SystemUiGuard,
     @ApplicationScope private val scope: CoroutineScope,
+    @ApplicationContext private val context: Context,
+    private val pc: PcRepository,
 ) {
 
     /** Every tab, in bar order. */
@@ -128,6 +138,45 @@ class ShellController @Inject constructor(
         val tab = tabs.value.firstOrNull { it.id == tabId } ?: return
         sources.firstOrNull { it.id == tab.sourceId }?.close(tab.id)
         if ((_surface.value as? ShellSurface.InLauncher)?.tabId == tab.id) showHome()
+    }
+
+    /**
+     * A tab dragged up out of the bar and dropped on a zone. Web tabs go to the PC's browser or,
+     * for the tablet, to Android's share sheet (Quick Share / Nearby Share reaches the tablet).
+     * App tabs have no address, so they go as a Play Store link to the tablet and can't go to the PC.
+     */
+    fun drop(tabId: String, target: TabDrop) {
+        val tab = tabs.value.firstOrNull { it.id == tabId } ?: return
+        when (target) {
+            TabDrop.Close -> close(tabId)
+            TabDrop.Pc -> {
+                val url = tab.url
+                val client = pc.client()
+                when {
+                    url == null -> toast("Only web tabs can be sent to the PC")
+                    client == null -> toast("Pair a PC first")
+                    else -> scope.launch {
+                        val sent = withContext(Dispatchers.IO) { runCatching { client.openUrl(url) } }
+                        toast(if (sent.isSuccess) "Opened on the PC" else "Couldn't reach the PC")
+                    }
+                }
+            }
+            TabDrop.Tablet -> {
+                val link = tab.url ?: tab.packageName?.let { "https://play.google.com/store/apps/details?id=$it" }
+                if (link == null) {
+                    toast("This tab has nothing to send")
+                    return
+                }
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link).putExtra(Intent.EXTRA_SUBJECT, tab.title)
+                runCatching {
+                    context.startActivity(Intent.createChooser(send, "Send to tablet").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure { toast("No way to share found") }
+            }
+        }
+    }
+
+    private fun toast(text: String) {
+        scope.launch(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
     }
 
     /** Saves the order the user dragged the visible tabs into. */

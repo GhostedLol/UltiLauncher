@@ -888,6 +888,7 @@ fun HomeScreen(
                 onOpen = shell::open,
                 onClose = shell::close,
                 onReorder = shell::commitOrder,
+                onDrop = shell::drop,
                 usagePrompt = usagePrompt,
                 onUsageAllow = {
                     shell.markUsagePrompted()

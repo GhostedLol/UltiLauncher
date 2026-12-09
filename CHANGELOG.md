@@ -2,6 +2,27 @@
 
 All notable changes to UltiLauncher. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Home and pages
+- Pages: Feed (notifications, YouTube, Reddit, RSS) ← For you (Continue, People, your tiles) ← Home → Apps. Pull down on For you opens the PC remote; pull down anywhere on home opens the shade.
+- Tiles move like Android widgets: hold and drag to move; hold and release to select, then drag the side or corner handles to resize (snaps to the tile's sizes on release). Same on home, For you and the shade.
+- Add-tile sheet grouped by purpose (Everyday, Messages and people, Apps, Media, Web and info, PC and Claude, Shade).
+- Messages tile: favourite messaging apps as shortcuts on the left, messages with inline reply on the right.
+- Permissions tour covering every permission the launcher uses (first run, and again from Launcher options).
+
+### Shade
+- Two stages: a short pull shows only the notifications (sized to fit), a longer pull opens the whole shade. Swipe notifications away; Launcher options sit behind a gear instead of a tile.
+- New Android-style toggles: mobile data, airplane mode, location, hotspot, dark theme, NFC, sound and screen cast. With Shizuku granted, Bluetooth, battery saver, data, airplane, location, NFC and dark theme switch directly; otherwise their settings open.
+
+### Tab bar
+- Hold a tab and drag it up: it lifts into a pill and the bar becomes Send to PC / Close / Send to tablet. PC opens web tabs in the PC's browser; tablet uses Android's share sheet (Quick Share).
+- In other apps, a wider, more forgiving swipe strip above the gesture area brings up the bar (accessibility overlay).
+- Android's navigation is only restricted while the launcher is in front, so other apps can never lock you in.
+
+### Claude
+- Removed everything that needed an Anthropic API key (chat, summaries, screenshot-to-Claude, Quick Settings tiles). The Claude tile now opens the Claude app or starts `claude remote-control` on the paired PC and opens its link.
+
 ## [1.0.0]
 
 First release. Built in ten phases; everything below was written and unit-tested in CI, but most of it has not been run on a physical Pixel 8 Pro by the developer yet (see "Not yet verified on a device").

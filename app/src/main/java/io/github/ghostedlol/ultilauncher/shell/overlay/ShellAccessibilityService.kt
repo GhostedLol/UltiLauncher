@@ -154,6 +154,7 @@ class ShellAccessibilityService : AccessibilityService() {
                         },
                         onClose = shell::close,
                         onReorder = shell::commitOrder,
+                        onDrop = shell::drop,
                     )
                 }
             }

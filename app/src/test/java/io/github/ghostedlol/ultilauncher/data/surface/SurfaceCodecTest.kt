@@ -16,7 +16,7 @@ class SurfaceCodecTest {
 
     /** A home layout an existing user could have: every size, settings, a duplicate type and a web tile. */
     private val legacyTiles = listOf(
-        TileConfig("claude", TileType.Claude, TileSize.Large),
+        TileConfig("claude", TileType.Claude, TileSize.Medium),
         TileConfig("a1", TileType.Web, TileSize.Medium, mapOf(TileDefaults.URL to "https://example.com/a?b=c&d=e")),
         TileConfig("a2", TileType.Stocks, TileSize.Small, mapOf(TileDefaults.SYMBOLS to "AAPL,^GSPC")),
         TileConfig("a3", TileType.Weather, TileSize.Small),
