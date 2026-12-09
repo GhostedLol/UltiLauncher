@@ -33,6 +33,25 @@ Phase 7 additions (each is listed in /api/version "capabilities" only when usabl
     scrcpy:
     POST   /api/mirror/start          {phone_ip, port?}
     GET    /api/mirror/status         POST /api/mirror/stop
+
+Remote additions:
+    notes:
+    POST   /api/notes                 {text, title?, open?} -> {name}  saved under Documents
+    apps:
+    GET    /api/apps                  {apps: [{id, name}]}  Start-menu shortcuts
+    POST   /api/apps/launch           {id}
+    browse:
+    GET    /api/browse                ?path=  -> {path, parent, entries: [...]}, each entry
+                                      {name, path, dir, size, modified}; no path: the roots
+    GET    /api/browse/file           ?path=  the file itself
+    input:
+    POST   /api/input/move            {dx, dy}
+    POST   /api/input/click           {button: left|right|middle, double?}
+    POST   /api/input/scroll          {amount}   (120 = one notch up)
+    POST   /api/input/key             {key}      see remote.KEYS
+    POST   /api/input/text            {text}
+    screenshot:
+    GET    /api/screenshot            ?width=  -> image/jpeg
 """
 
 import platform
@@ -41,7 +60,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -68,6 +87,18 @@ from .notify import Notifier
 from .openurl import UrlOpener, validate_url
 from .pairing import Device, PairingManager, RateLimited
 from .power import COMMANDS, PowerController, PowerUnsupported
+from .remote import (
+    BUTTONS,
+    KEYS,
+    MAX_NOTE_CHARS,
+    MAX_TYPE_CHARS,
+    AppLauncher,
+    FileBrowser,
+    NoteBox,
+    RemoteInput,
+    RemoteUnsupported,
+    Screenshots,
+)
 from .sysinfo import collect_status
 
 PROTOCOL = 1
@@ -88,6 +119,11 @@ class AppState:
     media: MediaController = field(default_factory=MediaController)
     opener: UrlOpener = field(default_factory=UrlOpener)
     mirror: MirrorController = field(default_factory=MirrorController)
+    notes: NoteBox | None = None
+    apps: AppLauncher = field(default_factory=AppLauncher)
+    browser: FileBrowser = field(default_factory=FileBrowser)
+    input: RemoteInput = field(default_factory=RemoteInput)
+    screenshots: Screenshots = field(default_factory=Screenshots)
 
     def capabilities(self) -> list[str]:
         caps = list(BASE_CAPABILITIES)
@@ -100,6 +136,15 @@ class AppState:
         caps.append("open-url")
         if self.mirror.available:
             caps.append("scrcpy")
+        if self.notes is not None:
+            caps.append("notes")
+        if self.apps.available:
+            caps.append("apps")
+        caps.append("browse")
+        if self.input.available:
+            caps.append("input")
+        if self.screenshots.available:
+            caps.append("screenshot")
         return caps
 
 
@@ -143,12 +188,45 @@ class MirrorBody(BaseModel):
     port: int | None = Field(default=None, ge=1, le=65535)
 
 
+class NoteBody(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_NOTE_CHARS)
+    title: str = Field(default="", max_length=100)
+    open: bool = False
+
+
+class LaunchBody(BaseModel):
+    id: str = Field(max_length=64)
+
+
+class MoveBody(BaseModel):
+    dx: int = Field(ge=-4000, le=4000)
+    dy: int = Field(ge=-4000, le=4000)
+
+
+class ClickBody(BaseModel):
+    button: str = Field(default="left", max_length=10)
+    double: bool = False
+
+
+class ScrollBody(BaseModel):
+    amount: int = Field(ge=-2400, le=2400)
+
+
+class KeyBody(BaseModel):
+    key: str = Field(max_length=20)
+
+
+class TextBody(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_TYPE_CHARS)
+
+
 def create_app(state: AppState | None = None) -> FastAPI:
     if state is None:
         from .paths import data_dir, downloads_dir
 
         state = AppState(PairingManager(data_dir() / "devices.json"), downloads_dir())
         state.code = CodeRunner(CodeFolders(data_dir() / "code_folders.json"))
+        state.notes = NoteBox(Path.home() / "Documents" / "UltiLauncher Notes")
     app = FastAPI(title="UltiLauncher Companion", version=__version__)
     app.state.companion = state
 
@@ -357,5 +435,110 @@ def create_app(state: AppState | None = None) -> FastAPI:
     @app.post("/api/mirror/stop")
     def mirror_stop(_: Auth) -> dict[str, bool]:
         return {"stopped": state.mirror.stop()}
+
+    # --- Remote: notes, apps, files, input, screenshot -----------------------------------
+
+    @app.post("/api/notes")
+    def save_note(body: NoteBody, _: Auth) -> dict[str, str]:
+        if state.notes is None:
+            raise HTTPException(501, "Notes are not set up on this PC")
+        path = state.notes.save(body.text, body.title, body.open)
+        if state.notifier.available:
+            title = body.title or "Note from your phone"
+            state.notifier.post("UltiLauncher", title, body.text[:200], f"note:{path.name}")
+        return {"name": path.name}
+
+    @app.get("/api/apps")
+    def list_apps(_: Auth) -> dict[str, Any]:
+        return {"apps": [{"id": a.id, "name": a.name} for a in state.apps.list()]}
+
+    @app.post("/api/apps/launch")
+    def launch_app(body: LaunchBody, _: Auth) -> dict[str, str]:
+        try:
+            app_ = state.apps.launch(body.id)
+        except OSError as exc:
+            raise HTTPException(502, "The PC could not open that app") from exc
+        if app_ is None:
+            raise HTTPException(404, "No such app")
+        return {"name": app_.name}
+
+    @app.get("/api/browse")
+    def browse(
+        _: Auth, path: Annotated[str | None, Query(max_length=1000)] = None
+    ) -> dict[str, Any]:
+        def entry(e) -> dict[str, Any]:
+            return {
+                "name": e.name,
+                "path": e.path,
+                "dir": e.is_dir,
+                "size": e.size,
+                "modified": e.modified,
+            }
+
+        if not path:
+            roots = [entry(e) for e in state.browser.roots()]
+            return {"path": "", "parent": None, "entries": roots}
+        try:
+            folder = state.browser.resolve(path)
+            entries = state.browser.list(path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "No such folder") from exc
+        except PermissionError as exc:
+            raise HTTPException(403, "Windows won't let the companion open that folder") from exc
+        parent = str(folder.parent) if folder.parent != folder else ""
+        return {"path": str(folder), "parent": parent, "entries": [entry(e) for e in entries]}
+
+    @app.get("/api/browse/file")
+    def browse_file(path: Annotated[str, Query(max_length=1000)], _: Auth) -> FileResponse:
+        try:
+            target = state.browser.file(path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "No such file") from exc
+        return FileResponse(target, filename=target.name, media_type="application/octet-stream")
+
+    def remote_input(action) -> dict[str, str]:
+        try:
+            action()
+        except RemoteUnsupported as exc:
+            raise HTTPException(501, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(400, "Unknown button or key") from exc
+        return {"status": "ok"}
+
+    @app.post("/api/input/move")
+    def input_move(body: MoveBody, _: Auth) -> dict[str, str]:
+        return remote_input(lambda: state.input.move(body.dx, body.dy))
+
+    @app.post("/api/input/click")
+    def input_click(body: ClickBody, _: Auth) -> dict[str, str]:
+        if body.button not in BUTTONS:
+            raise HTTPException(400, "button is left, right or middle")
+        return remote_input(lambda: state.input.click(body.button, body.double))
+
+    @app.post("/api/input/scroll")
+    def input_scroll(body: ScrollBody, _: Auth) -> dict[str, str]:
+        return remote_input(lambda: state.input.scroll(body.amount))
+
+    @app.post("/api/input/key")
+    def input_key(body: KeyBody, _: Auth) -> dict[str, str]:
+        if body.key not in KEYS:
+            raise HTTPException(400, "Unknown key")
+        return remote_input(lambda: state.input.key(body.key))
+
+    @app.post("/api/input/text")
+    def input_text(body: TextBody, _: Auth) -> dict[str, str]:
+        return remote_input(lambda: state.input.type_text(body.text))
+
+    @app.get("/api/screenshot")
+    def screenshot(_: Auth, width: Annotated[int, Query(ge=320, le=3840)] = 1920) -> Response:
+        try:
+            data = state.screenshots.take(width)
+        except RemoteUnsupported as exc:
+            raise HTTPException(501, str(exc)) from exc
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     return app

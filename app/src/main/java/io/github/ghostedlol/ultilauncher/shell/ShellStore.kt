@@ -49,7 +49,20 @@ class ShellStore @Inject constructor(private val dataStore: DataStore<Preference
         dataStore.edit { it[USAGE_PROMPTED] = true }
     }
 
+    /** Package name to when it was last in front, for the drawer's Recent card. */
+    suspend fun recentApps(): Map<String, Long> = decodeRecent(dataStore.data.first()[RECENT_APPS])
+
+    suspend fun setRecentApps(recent: Map<String, Long>) {
+        dataStore.edit { it[RECENT_APPS] = org.json.JSONObject(recent.mapValues { (_, v) -> v }).toString() }
+    }
+
+    private fun decodeRecent(json: String?): Map<String, Long> = runCatching {
+        val obj = org.json.JSONObject(json ?: return emptyMap())
+        obj.keys().asSequence().associateWith { obj.optLong(it) }
+    }.getOrDefault(emptyMap())
+
     private companion object {
+        val RECENT_APPS = stringPreferencesKey("shell_recent_apps")
         val ORDER = stringPreferencesKey("shell_tab_order")
         val OPEN_APPS = stringPreferencesKey("shell_open_apps")
         val BAR_ENABLED = booleanPreferencesKey("shell_bar_enabled")

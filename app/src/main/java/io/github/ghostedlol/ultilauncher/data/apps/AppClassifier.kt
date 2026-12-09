@@ -24,6 +24,19 @@ object AppClassifier {
     /** Exact packages or package prefixes (ending in "."). */
     private val rules = listOf(
         Rule(
+            AppCategory.Games,
+            packages = listOf(
+                "com.mojang.", "com.roblox.client", "com.supercell.", "com.epicgames.", "com.king.", "com.miHoYo.",
+                "com.HoYoverse.", "com.activision.", "com.ea.gp.", "com.ea.game.", "com.tencent.ig", "com.dts.freefireth",
+                "com.kiloo.", "com.innersloth.", "com.chess", "com.valvesoftware.android.steam.community", "com.nintendo.",
+                "com.playstation.", "com.xbox.", "com.gameloft.", "com.rovio.", "com.halfbrick.", "com.zynga.",
+                "com.netflix.NGP.", "com.scopely.", "com.playrix.", "com.miniclip.", "com.ketchapp.", "com.voodoo.",
+                "com.nianticlabs.", "com.garena.", "com.pubg.", "com.krafton.", "com.riotgames.", "com.blizzard.",
+                "com.square_enix.", "com.bandainamcoent.", "com.sega.", "com.ubisoft.", "com.limelight",
+                "com.valvesoftware.steamlink",
+            ),
+        ),
+        Rule(
             AppCategory.Communication,
             packages = listOf(
                 "com.whatsapp", "com.whatsapp.w4b", "com.google.android.apps.messaging", "com.samsung.android.messaging",
@@ -108,7 +121,7 @@ object AppClassifier {
         ),
         Rule(
             AppCategory.Microsoft,
-            packages = listOf("com.microsoft.", "com.skype.", "com.mojang."),
+            packages = listOf("com.microsoft.", "com.skype."),
         ),
         Rule(
             AppCategory.Shopping,
@@ -160,19 +173,25 @@ object AppClassifier {
         Rule(AppCategory.News, words = listOf("news", "reader", "books", "kindle", "magazine", "podcast")),
     )
 
+    /**
+     * Order: known packages, then the app's own specific category (a game called "Pizza Tower"
+     * is a game, not food), then words in the name, then the broad declared categories.
+     */
     fun classify(packageName: String, label: String, declaredCategory: Int): AppCategory {
         val pkg = packageName
         val words = label.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
         rules.firstOrNull { rule -> rule.packages.any { matches(pkg, it) } }?.let { return it.category }
+        when (declaredCategory) {
+            GAME -> return AppCategory.Games
+            AUDIO -> return AppCategory.Music
+            VIDEO -> return AppCategory.Video
+            IMAGE -> return AppCategory.Photos
+            SOCIAL -> return AppCategory.Social
+            MAPS -> return AppCategory.Travel
+        }
         rules.firstOrNull { rule -> rule.words.any { it in words } }?.let { return it.category }
         return when (declaredCategory) {
-            GAME -> AppCategory.Games
-            AUDIO -> AppCategory.Music
-            VIDEO -> AppCategory.Video
-            IMAGE -> AppCategory.Photos
-            SOCIAL -> AppCategory.Social
             NEWS -> AppCategory.News
-            MAPS -> AppCategory.Travel
             PRODUCTIVITY -> AppCategory.Productivity
             else -> if (pkg.startsWith("com.android.")) AppCategory.Tools else AppCategory.Other
         }

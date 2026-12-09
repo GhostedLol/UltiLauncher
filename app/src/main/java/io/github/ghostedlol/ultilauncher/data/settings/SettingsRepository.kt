@@ -104,7 +104,7 @@ class SettingsRepository @Inject constructor(
 
     private fun decodeOverrides(json: String): Map<String, AppCategory> = runCatching {
         val obj = JSONObject(json)
-        obj.keys().asSequence().mapNotNull { key -> AppCategory.fromName(obj.optString(key))?.let { key to it } }.toMap()
+        obj.keys().asSequence().mapNotNull { key -> AppCategory.fromName(obj.optString(key))?.takeIf { it != AppCategory.Recent }?.let { key to it } }.toMap()
     }.getOrDefault(emptyMap())
 
     private companion object {

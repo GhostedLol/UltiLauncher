@@ -16,6 +16,8 @@ data class AppEntry(
 
 /** Drawer groups, in display order. */
 enum class AppCategory(val label: String) {
+    /** The drawer's first card: the last apps you opened, newest first. Never assigned to an app. */
+    Recent("Recent"),
     Communication("Communication"),
     Social("Social"),
     Google("Google"),
@@ -42,8 +44,22 @@ enum class AppCategory(val label: String) {
     }
 }
 
+/** Categories an app can be put in (everything except [AppCategory.Recent]). */
+val assignableCategories: List<AppCategory> get() = AppCategory.entries.filter { it != AppCategory.Recent }
+
 /** Apps grouped for the drawer, in [AppCategory] order, empty groups dropped. */
 fun groupByCategory(apps: List<AppEntry>): List<Pair<AppCategory, List<AppEntry>>> =
     apps.groupBy { it.category }
         .toSortedMap(compareBy { it.ordinal })
         .map { (category, list) -> category to list }
+
+/**
+ * The drawer: a Recent card on top ([recent] package names, newest first, at most [limit]),
+ * then [groupByCategory]. A package with several launcher entries shows its main-profile one.
+ */
+fun drawerGroups(apps: List<AppEntry>, recent: List<String>, limit: Int = 8): List<Pair<AppCategory, List<AppEntry>>> {
+    val byPackage = apps.groupBy { it.packageName }.mapValues { (_, list) -> list.minBy { it.userSerial } }
+    val recentApps = recent.asSequence().distinct().mapNotNull { byPackage[it] }.take(limit).toList()
+    val groups = groupByCategory(apps)
+    return if (recentApps.isEmpty()) groups else listOf(AppCategory.Recent to recentApps) + groups
+}

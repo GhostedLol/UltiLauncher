@@ -8,7 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.apps.AppRepository
-import io.github.ghostedlol.ultilauncher.data.apps.groupByCategory
+import io.github.ghostedlol.ultilauncher.data.apps.drawerGroups
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
@@ -77,6 +77,7 @@ class HomeViewModel @Inject constructor(
     private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
     private val googleRepository: GoogleRepository,
     val opener: Opener,
+    private val appManager: io.github.ghostedlol.ultilauncher.shell.apps.AppManager,
 ) : ViewModel() {
 
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -87,8 +88,9 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, whileShown, null)
 
     /** Null while apps load. */
-    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = appRepository.apps
-        .map { apps -> apps?.let(::groupByCategory) }
+    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = combine(appRepository.apps, appManager.recent) { apps, recent ->
+        apps?.let { drawerGroups(it, recent) }
+    }
         .stateIn(viewModelScope, whileShown, null)
 
     val allApps: StateFlow<List<AppEntry>?> = appRepository.apps

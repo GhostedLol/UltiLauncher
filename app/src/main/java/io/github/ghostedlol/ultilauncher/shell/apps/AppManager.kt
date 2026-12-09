@@ -21,6 +21,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -67,11 +70,22 @@ class AppManager @Inject constructor(
     /** Where the next usage-events query starts. */
     private var lastSync = System.currentTimeMillis() - FIRST_LOOKBACK_MS
 
+    /** Package to last time it was in front; outlives closing its tab. */
+    private val history = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** Apps you used, newest first (at most [RECENT_KEEP]). Feeds the drawer's Recent card. */
+    val recent: StateFlow<List<String>> = history
+        .map { map -> map.entries.sortedByDescending { it.value }.map { it.key } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     init {
         scope.launch {
             val saved = store.openApps().filter { isInstalled(it.packageName) }
+            history.value = store.recentApps()
             apps.update { current -> (saved + current).distinctBy { it.id } }
             ready.complete(Unit)
+            launch { apps.collect { list -> history.update { mergeRecent(it, list) } } }
+            launch { history.drop(1).collect { store.setRecentApps(it) } }
             apps.drop(1).collect { store.setOpenApps(it) }
         }
     }
@@ -203,6 +217,15 @@ class AppManager @Inject constructor(
     }
 
     companion object {
+        const val RECENT_KEEP = 30
+
+        /** Keeps the newest use of each package, trimmed to [RECENT_KEEP]. */
+        fun mergeRecent(history: Map<String, Long>, open: List<OpenApp>): Map<String, Long> {
+            val merged = history.toMutableMap()
+            open.forEach { app -> if (app.lastUsed > (merged[app.packageName] ?: 0L)) merged[app.packageName] = app.lastUsed }
+            return merged.entries.sortedByDescending { it.value }.take(RECENT_KEEP).associate { it.key to it.value }
+        }
+
         const val SOURCE_ID = "apps"
         private const val FIRST_LOOKBACK_MS = 30 * 60_000L
         private val IGNORED = setOf("com.android.systemui", "android")

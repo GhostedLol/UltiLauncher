@@ -180,6 +180,63 @@ class PcClient(
         call("/api/mirror/stop", "POST", "{}") { text(it) }
     }
 
+    // --- Remote: notes, apps, files, input, screenshot ---------------------------------------
+
+    fun sendNote(text: String, title: String, openOnPc: Boolean) {
+        val json = JSONObject().put("text", text).put("title", title).put("open", openOnPc)
+        call("/api/notes", "POST", json.toString()) { text(it) }
+    }
+
+    fun pcApps(): List<PcApp> = call("/api/apps", readTimeoutMs = 20_000) { RemoteParse.apps(text(it)) }
+
+    fun launchPcApp(id: String) {
+        call("/api/apps/launch", "POST", JSONObject().put("id", id).toString()) { text(it) }
+    }
+
+    /** A folder's contents; null [path] lists the roots (home and drives). */
+    fun browse(path: String?): PcFolder {
+        val query = if (path.isNullOrEmpty()) "" else "?path=" + java.net.URLEncoder.encode(path, "UTF-8")
+        return call("/api/browse$query") { RemoteParse.folder(text(it)) } ?: throw PcException("Unreadable folder from PC")
+    }
+
+    fun downloadPath(path: String, out: OutputStream, onProgress: (Long) -> Unit) {
+        val conn = open("/api/browse/file?path=" + java.net.URLEncoder.encode(path, "UTF-8"), "GET", readTimeoutMs = 120_000)
+        try {
+            conn.checked().inputStream.use { copy(it, out, onProgress) }
+        } catch (e: PcException) {
+            throw e
+        } catch (e: IOException) {
+            throw PcException(e.message ?: "Download failed", cause = e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun mouseMove(dx: Int, dy: Int) {
+        call("/api/input/move", "POST", JSONObject().put("dx", dx).put("dy", dy).toString(), readTimeoutMs = 3_000) { text(it) }
+    }
+
+    fun mouseClick(button: MouseButton, double: Boolean = false) {
+        call("/api/input/click", "POST", JSONObject().put("button", button.wire).put("double", double).toString()) { text(it) }
+    }
+
+    /** Positive scrolls up; 120 is one wheel notch. */
+    fun scroll(amount: Int) {
+        call("/api/input/scroll", "POST", JSONObject().put("amount", amount.coerceIn(-2400, 2400)).toString(), readTimeoutMs = 3_000) { text(it) }
+    }
+
+    fun pressKey(key: RemoteKey) {
+        call("/api/input/key", "POST", JSONObject().put("key", key.wire).toString()) { text(it) }
+    }
+
+    fun typeText(value: String) {
+        call("/api/input/text", "POST", JSONObject().put("text", value.take(2_000)).toString(), readTimeoutMs = 20_000) { text(it) }
+    }
+
+    /** The PC's screen(s) as a JPEG at most [width] pixels wide. */
+    fun screenshot(width: Int): ByteArray =
+        call("/api/screenshot?width=${width.coerceIn(320, 3840)}", readTimeoutMs = 20_000) { it.inputStream.use { s -> s.readBytes() } }
+
     /** Streams [input] to the PC as a multipart upload. [size] < 0 means unknown. */
     fun upload(name: String, size: Long, input: InputStream, onProgress: (Long) -> Unit) {
         val boundary = "----UltiLauncher" + UUID.randomUUID().toString().replace("-", "")

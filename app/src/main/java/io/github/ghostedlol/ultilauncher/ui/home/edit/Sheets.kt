@@ -256,7 +256,7 @@ fun CategorySheet(app: AppEntry, onPick: (AppCategory?) -> Unit, onDismiss: () -
             item {
                 CategoryRow("Automatic", LineIcons.REFRESH, LauncherColors.TextMuted, selected = false) { onPick(null) }
             }
-            items(AppCategory.entries) { c ->
+            items(io.github.ghostedlol.ultilauncher.data.apps.assignableCategories) { c ->
                 val (icon, color) = c.look()
                 CategoryRow(c.label, icon, color, selected = c == app.category) { onPick(c) }
             }
@@ -284,6 +284,7 @@ private fun CategoryRow(label: String, icon: String, color: Color, selected: Boo
 
 /** Icon and colour for each drawer category. */
 fun AppCategory.look(): Pair<String, Color> = when (this) {
+    AppCategory.Recent -> LineIcons.CLOCK to LauncherColors.IconPurple
     AppCategory.Communication -> LineIcons.CHAT to LauncherColors.IconTeal
     AppCategory.Social -> LineIcons.PEOPLE to LauncherColors.IconPink
     AppCategory.Google -> LineIcons.SEARCH to LauncherColors.IconBlue
