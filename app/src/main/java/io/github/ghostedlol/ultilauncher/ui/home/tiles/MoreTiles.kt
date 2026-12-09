@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +94,7 @@ fun ClockTile(config: TileConfig, actions: TileActions, modifier: Modifier = Mod
     val now = minuteClock()
     val is24 = DateFormat.is24HourFormat(context)
     val zone = ZoneId.systemDefault()
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val time = remember(now, is24) { DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm", locale).format(java.time.Instant.ofEpochMilli(now).atZone(zone)) }
     val date = remember(now) { DateTimeFormatter.ofPattern("EEE d MMM", locale).format(java.time.Instant.ofEpochMilli(now).atZone(zone)) }
     val alarm = remember(now) {
