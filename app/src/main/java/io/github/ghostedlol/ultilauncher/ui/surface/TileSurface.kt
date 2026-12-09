@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import io.github.ghostedlol.ultilauncher.data.surface.GridRect
 import io.github.ghostedlol.ultilauncher.data.surface.LayoutMode
+import io.github.ghostedlol.ultilauncher.data.surface.MAX_TILE_ROWS
+import io.github.ghostedlol.ultilauncher.data.surface.TileFootprint
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceItem
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
@@ -124,7 +126,7 @@ fun TileSurface(
     onMove: (id: String, target: GridRect) -> Unit = { _, _ -> },
     onAutoScroll: (Float) -> Float = { 0f },
     /** Called when a tile's edge is dragged to a new allowed size; null hides the resize handles. */
-    onResize: ((id: String, size: TileSize) -> Unit)? = null,
+    onResize: ((id: String, size: TileFootprint) -> Unit)? = null,
     /**
      * Home-screen style arranging outside edit mode: hold a tile and drag to move it; hold and let
      * go to show its resize handles (and [selectedOverlay]). The host should then not add its
@@ -157,7 +159,7 @@ fun TileSurface(
     var resizeHandle by remember { mutableStateOf(ResizeHandle.Corner) }
     var resizePull by remember { mutableStateOf(Offset.Zero) }
     // After a resize lands, keep showing the new size until the saved layout arrives.
-    var resizeHeld by remember { mutableStateOf<Pair<String, TileSize>?>(null) }
+    var resizeHeld by remember { mutableStateOf<Pair<String, TileFootprint>?>(null) }
     LaunchedEffect(items) { resizeHeld = null }
     LaunchedEffect(resizeHeld) {
         if (resizeHeld != null) {
@@ -229,7 +231,7 @@ fun TileSurface(
                                                     resizeId = null
                                                     resizePull = Offset.Zero
                                                     haptics.perform(HapticEvent.Drop)
-                                                    if (current != null && size != null && size != TileSize.fromFootprint(current.rect.colSpan, current.rect.rowSpan)) {
+                                                    if (current != null && size != null && (size.cols != current.rect.colSpan || size.rows != current.rect.rowSpan)) {
                                                         resizeHeld = itemId to size
                                                         latestOnResize?.invoke(itemId, size)
                                                     }
@@ -283,7 +285,7 @@ fun TileSurface(
                     val rowPitchPx = with(density) { (grid.rowUnitDp + grid.gapDp).dp.toPx() }
                     val pitchPx = with(density) { pitchX.dp.toPx() }
                     val resizing = item.id == resizeId
-                    val resizeTarget: TileSize? = if (resizing) {
+                    val resizeTarget: TileFootprint? = if (resizing) {
                         snapSize(baseItem, spec, resizeHandle, resizePull.x / pitchPx, resizePull.y / rowPitchPx)
                     } else {
                         null
@@ -411,7 +413,7 @@ fun TileSurface(
                     // While a handle is held the tile follows the finger freely; it snaps on release.
                     val baseW = (rect.colSpan * cellW + (rect.colSpan - 1) * grid.gapDp).dp
                     val baseH = grid.heightDp(rect.rowSpan).dp
-                    val minW = (2 * cellW + grid.gapDp).dp
+                    val minW = cellW.dp
                     val minH = grid.heightDp(1).dp
                     val maxW = (grid.columns * cellW + (grid.columns - 1) * grid.gapDp).dp
                     val freeW = if (resizing && resizeHandle != ResizeHandle.Bottom) (baseW + with(density) { resizePull.x.toDp() }).coerceIn(minW, maxW) else baseW
@@ -532,21 +534,15 @@ internal enum class ResizeHandle(val alignment: Alignment, val label: String) {
  * [pullRows] are the pull in grid cells (fractions allowed). An edge only changes its own
  * direction when the tile has a size that does; otherwise the nearest size by area wins.
  */
-internal fun snapSize(item: SurfaceItem, spec: SurfaceSpec, handle: ResizeHandle, pullCols: Float, pullRows: Float): TileSize? {
-    val sizes = item.tile.type.sizesFor(spec)
-    if (sizes.isEmpty()) return null
+internal fun snapSize(item: SurfaceItem, spec: SurfaceSpec, handle: ResizeHandle, pullCols: Float, pullRows: Float): TileFootprint {
     val r = item.rect
     val wantCols = r.colSpan + if (handle == ResizeHandle.Bottom) 0f else pullCols
     val wantRows = r.rowSpan + if (handle == ResizeHandle.Right) 0f else pullRows
-    return sizes.minBy { s ->
-        val dc = abs(s.cols - wantCols)
-        val dr = abs(s.rows - wantRows)
-        when (handle) {
-            ResizeHandle.Right -> dc * 4 + dr
-            ResizeHandle.Bottom -> dr * 4 + dc
-            ResizeHandle.Corner -> dc * 2 + dr * 2
-        }
-    }
+    // Any size: snap to the nearest whole cell in each direction the handle moves.
+    return TileFootprint(
+        cols = wantCols.roundToInt().coerceIn(1, spec.grid.columns),
+        rows = wantRows.roundToInt().coerceIn(1, MAX_TILE_ROWS),
+    )
 }
 
 @Composable

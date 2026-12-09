@@ -1127,6 +1127,11 @@ fun HomeScreen(
                 settingsTileId = null
             },
             onDismiss = { settingsTileId = null },
+            onSize = { cols, rows -> surfaceViewModel.resizeTo(settingsSurface, tile.id, io.github.ghostedlol.ultilauncher.data.surface.TileFootprint(cols, rows)) },
+            onAuto = { on ->
+                val values = mapOf(io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults.AUTO to if (on) "1" else "0")
+                if (settingsSurface != SurfaceId.HOME) surfaceViewModel.setSettings(settingsSurface, tile.id, values) else homeViewModel.setTileSettings(tile, values)
+            },
         )
     }
     if (hiddenSheetOpen) {

@@ -70,10 +70,9 @@ object SurfaceCodec {
             val settings = settingsJson?.keys()?.asSequence()?.associateWith { settingsJson.optString(it) }.orEmpty()
             val cols = spec.grid.columns
             val colSpan = obj.optInt("cs", 1).coerceIn(1, cols)
-            val rowSpan = obj.optInt("rs", 1).coerceAtLeast(1)
-            val size = TileSize.entries.firstOrNull { it.cols == colSpan && it.rows == rowSpan }
-                ?.takeIf { it in type.sizes && it.cols <= cols } ?: type.defaultSize
-            val rect = GridRect(obj.optInt("col", 0).coerceIn(0, cols - size.cols), obj.optInt("row", 0).coerceAtLeast(0), size.cols, size.rows)
+            val rowSpan = obj.optInt("rs", 1).coerceIn(1, MAX_TILE_ROWS)
+            val size = TileSize.drawingSize(type, colSpan, rowSpan)
+            val rect = GridRect(obj.optInt("col", 0).coerceIn(0, cols - colSpan), obj.optInt("row", 0).coerceAtLeast(0), colSpan, rowSpan)
             val id = obj.optString("id").ifEmpty { UUID.randomUUID().toString().take(8) }
             SurfaceItem(
                 TileConfig(id, type, size, settings),

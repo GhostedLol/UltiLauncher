@@ -123,7 +123,7 @@ fun TileEditOverlay(
                 EditButton(LineIcons.CHEVRON_UP, "Move up", enabled = !isFirst) { edit.moveUp(config) }
                 EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
                 EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
-                if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
+                EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
                 edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
                 edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to For you") { move(config) } }
                 EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
@@ -146,7 +146,7 @@ fun SelectedTileActions(config: TileConfig, edit: TileEditActions, onSettings: (
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
+        EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
         edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
         EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
     }

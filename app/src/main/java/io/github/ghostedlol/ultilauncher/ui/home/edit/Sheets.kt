@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import io.github.ghostedlol.ultilauncher.data.surface.MAX_TILE_ROWS
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -178,10 +181,14 @@ fun TileSettingsSheet(
     apps: List<AppEntry>,
     onSave: (Map<String, String>) -> Unit,
     onDismiss: () -> Unit,
+    onSize: (cols: Int, rows: Int) -> Unit = { _, _ -> },
+    onAuto: (Boolean) -> Unit = {},
+    maxCols: Int = 4,
 ) {
     val type = LauncherTheme.type
     Sheet(onDismiss) {
         SheetTitle("${tile.type.label} settings")
+        TileSizeControls(tile, maxCols, onSize, onAuto)
         when (tile.type) {
             TileType.Web -> {
                 var url by remember { mutableStateOf(tile.setting(TileDefaults.URL).orEmpty()) }
@@ -255,8 +262,51 @@ fun TileSettingsSheet(
                 }
                 SaveRow { onSave(mapOf(TileDefaults.KIND to kind.key)) }
             }
-            else -> Text("This tile has no settings.", style = type.ui(14.sp, LauncherColors.TextMuted), modifier = Modifier.padding(20.dp))
+            else -> Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Width, height (any size in grid cells) and auto size, applied as soon as they are changed. */
+@Composable
+private fun TileSizeControls(tile: TileConfig, maxCols: Int, onSize: (Int, Int) -> Unit, onAuto: (Boolean) -> Unit) {
+    val type = LauncherTheme.type
+    var cols by remember(tile.id) { mutableStateOf((tile.setting(TileDefaults.COLS)?.toIntOrNull() ?: tile.size.cols).coerceIn(1, maxCols)) }
+    var rows by remember(tile.id) { mutableStateOf((tile.setting(TileDefaults.ROWS)?.toIntOrNull() ?: tile.size.rows).coerceIn(1, MAX_TILE_ROWS)) }
+    var auto by remember(tile.id) { mutableStateOf(tile.setting(TileDefaults.AUTO) == "1") }
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Size", style = type.ui(12.sp, LauncherColors.TextMuted))
+        Stepper("Width", "$cols", cols > 1, cols < maxCols, { cols--; onSize(cols, rows) }, { cols++; onSize(cols, rows) })
+        Stepper("Height", if (auto) "Auto" else "$rows", !auto && rows > 1, !auto && rows < MAX_TILE_ROWS, { rows--; onSize(cols, rows) }, { rows++; onSize(cols, rows) })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Fit to content (auto height)", style = type.ui(14.sp), modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = auto, onCheckedChange = { auto = it; onAuto(it) })
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: String, canDec: Boolean, canInc: Boolean, onDec: () -> Unit, onInc: () -> Unit) {
+    val type = LauncherTheme.type
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, style = type.ui(14.sp), modifier = Modifier.weight(1f))
+        StepButton("−", canDec, onDec)
+        Text(value, style = type.ui(14.sp), modifier = Modifier.width(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        StepButton("+", canInc, onInc)
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(LauncherColors.InputBorder.copy(alpha = if (enabled) 0.6f else 0.2f))
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = if (text == "+") "Increase" else "Decrease", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = LauncherTheme.type.ui(18.sp, if (enabled) LauncherColors.Text else LauncherColors.TextMuted))
     }
 }
 

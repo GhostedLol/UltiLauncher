@@ -471,7 +471,7 @@ private fun TitleBar(tile: TileConfig, related: Boolean, callbacks: WorkspaceCal
                 }
                 if (related) item("Open with related") { callbacks.open(tile.id) }
                 item("Also open…") { callbacks.alsoOpen(tile) }
-                if (tile.type.hasSettings) item("Tile settings") { callbacks.openSettings(tile) }
+                item("Tile settings") { callbacks.openSettings(tile) }
                 item("Move to Home") { callbacks.moveToSurface(tile.id, SurfaceId.HOME) }
                 item("Move to Shade") { callbacks.moveToSurface(tile.id, SurfaceId.SHADE) }
                 item("Remove") { callbacks.remove(tile.id) }

@@ -81,7 +81,7 @@ data class ForYouCallbacks(
     val openPcRemote: () -> Unit = {},
     val addTile: () -> Unit = {},
     val moveTile: (String, io.github.ghostedlol.ultilauncher.data.surface.GridRect) -> Unit = { _, _ -> },
-    val resizeTile: (String, TileSize) -> Unit = { _, _ -> },
+    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.surface.TileFootprint) -> Unit = { _, _ -> },
     val restoreTile: (String) -> Unit = {},
     val openTileSettings: (TileConfig) -> Unit = {},
 )

@@ -81,6 +81,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.appIconShape
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.autoRows
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
@@ -110,7 +111,7 @@ data class HomeCallbacks(
     val shadeSettle: (Float) -> Unit = {},
     /** A tile was dropped on [GridRect] while editing. */
     val moveTile: (String, GridRect) -> Unit = { _, _ -> },
-    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.tiles.TileSize) -> Unit = { _, _ -> },
+    val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.surface.TileFootprint) -> Unit = { _, _ -> },
     /** Dragging a tile to the top edge hands it to the shade. */
     val edgeDrop: EdgeDrop? = null,
     /** Double tap on empty space (between tiles, the header, margins). */
@@ -200,6 +201,7 @@ fun HomeContent(
                     EditBar(callbacks)
                 }
                 if (items != null) {
+                    val items = SurfaceEngine.applyAuto(items, SurfaceSpec.Home) { tile, cols -> autoRows(tile, data, cols) }
                     TileSurface(
                         spec = SurfaceSpec.Home,
                         items = items,
@@ -465,6 +467,7 @@ private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbac
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
         repeat(FavouritesRepository.MAX) { index ->
             val app = favourites?.getOrNull(index)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             when {
                 app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
                     FavouriteFrame { AppIcon(app, showBadge = true) }
@@ -479,14 +482,15 @@ private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbac
                     }
                 }
             }
+            }
         }
     }
 }
 
-private val FavouriteFrameSize = 62.dp
+private val FavouriteFrameSize = 66.dp
 
 /**
- * A soft, see-through frame around one favourite (5dp each side, same shape as the icon).
+ * A larger frame around one favourite (7dp each side, same shape as the icon).
  * No bar behind the row: the gaps between favourites show whatever is behind home.
  */
 @Composable
@@ -496,7 +500,8 @@ private fun FavouriteFrame(modifier: Modifier = Modifier, content: @Composable (
         modifier
             .size(FavouriteFrameSize)
             .clip(shape)
-            .background(LauncherColors.Tile.copy(alpha = 0.55f)),
+            .background(LauncherColors.Tile.copy(alpha = 0.8f))
+            .border(1.dp, LauncherColors.InputBorder.copy(alpha = 0.5f), shape),
         contentAlignment = Alignment.Center,
     ) {
         content()

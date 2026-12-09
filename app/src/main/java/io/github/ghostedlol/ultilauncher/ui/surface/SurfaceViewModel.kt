@@ -91,6 +91,10 @@ class SurfaceViewModel @Inject constructor(
     fun resizeTo(surface: SurfaceId, id: String, size: TileSize) =
         update(surface) { SurfaceEngine.resize(it, id, size, SurfaceSpec.forId(surface)) }
 
+    /** Any size in grid cells. */
+    fun resizeTo(surface: SurfaceId, id: String, size: io.github.ghostedlol.ultilauncher.data.surface.TileFootprint) =
+        update(surface) { SurfaceEngine.resizeTo(it, id, size.cols, size.rows, SurfaceSpec.forId(surface)) }
+
     fun minimiseWindow(id: String) = update(SurfaceId.WORKSPACE) { WorkspaceEngine.minimise(it, id) }
 
     /** Restores [id] (from its chip or menu) together with its related tiles. */

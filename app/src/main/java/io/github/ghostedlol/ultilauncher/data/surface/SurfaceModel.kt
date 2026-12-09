@@ -1,6 +1,7 @@
 package io.github.ghostedlol.ultilauncher.data.surface
 
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 
@@ -94,7 +95,11 @@ data class SurfaceItem(val tile: TileConfig, val placement: Placement) {
     val rect: GridRect get() = placement.rect
 
     /** The tile with [TileConfig.size] matching its footprint, for the tile composables that read `size`. */
-    fun tileForDrawing(): TileConfig = tile.copy(size = TileSize.fromFootprint(rect.colSpan, rect.rowSpan))
+    fun tileForDrawing(): TileConfig = tile.copy(
+        size = TileSize.drawingSize(tile.type, rect.colSpan, rect.rowSpan),
+        // The exact footprint rides along so a list of plain tiles keeps any size ([SurfaceEngine.fromTiles] reads it back).
+        settings = tile.settings + mapOf(TileDefaults.COLS to rect.colSpan.toString(), TileDefaults.ROWS to rect.rowSpan.toString()),
+    )
 }
 
 /** How one surface lays out: its id, mode and grid. */
@@ -111,6 +116,12 @@ data class SurfaceSpec(val id: SurfaceId, val mode: LayoutMode, val grid: GridSp
         }
     }
 }
+
+/** Any width × height in grid cells (tiles are no longer limited to the [TileSize] presets). */
+data class TileFootprint(val cols: Int, val rows: Int)
+
+/** Tallest a tile can be, in grid rows. */
+const val MAX_TILE_ROWS = 8
 
 /** Footprint of a tile size as a rect at the origin. */
 fun TileSize.footprint(): GridRect = GridRect(0, 0, cols, rows)

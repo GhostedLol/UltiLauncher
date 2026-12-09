@@ -1,6 +1,7 @@
 package io.github.ghostedlol.ultilauncher.data.surface
 
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
+import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 
 /** Pure layout functions for tile surfaces. See [SurfaceId] for how the pieces fit together. */
@@ -46,7 +47,13 @@ object SurfaceEngine {
     /** Builds a flowed surface from plain tiles, each at the footprint of its [TileConfig.size]. */
     fun fromTiles(tiles: List<TileConfig>, spec: SurfaceSpec): List<SurfaceItem> =
         flow(
-            tiles.mapIndexed { index, tile -> SurfaceItem(tile, Placement(tile.size.footprint(), z = index)) },
+            tiles.mapIndexed { index, tile ->
+                val cols = tile.setting(TileDefaults.COLS)?.toIntOrNull()
+                val rows = tile.setting(TileDefaults.ROWS)?.toIntOrNull()
+                val footprint = if (cols != null && rows != null) GridRect(0, 0, cols.coerceIn(1, spec.grid.columns), rows.coerceIn(1, MAX_TILE_ROWS)) else tile.size.footprint()
+                val clean = tile.copy(settings = tile.settings - TileDefaults.COLS - TileDefaults.ROWS)
+                SurfaceItem(clean, Placement(footprint, z = index))
+            },
             spec,
         )
 
@@ -190,6 +197,36 @@ object SurfaceEngine {
         }
     }
 
+    /** Resizes to any [cols] × [rows] (clamped to the grid and [MAX_TILE_ROWS]); the type's presets don't limit it. */
+    fun resizeTo(items: List<SurfaceItem>, id: String, cols: Int, rows: Int, spec: SurfaceSpec): List<SurfaceItem> {
+        val item = items.firstOrNull { it.id == id } ?: return items
+        val c = cols.coerceIn(1, spec.grid.columns)
+        val r = rows.coerceIn(1, MAX_TILE_ROWS)
+        if (item.rect.colSpan == c && item.rect.rowSpan == r) return items
+        val rect = clampRect(item.rect.copy(colSpan = c, rowSpan = r), spec.grid.columns)
+        val resized = items.map {
+            if (it.id == id) it.copy(tile = it.tile.copy(size = TileSize.drawingSize(it.tile.type, c, r)), placement = it.placement.copy(rect = rect)) else it
+        }
+        return when (spec.mode) {
+            LayoutMode.Flow -> flow(resized, spec)
+            LayoutMode.Free -> resolveCollisions(resized, id, spec)
+        }
+    }
+
+    /**
+     * Display-only: tiles with [TileDefaults.AUTO] on take the height [rowsFor] says they need
+     * (the saved layout keeps its own size). Flow surfaces only.
+     */
+    fun applyAuto(items: List<SurfaceItem>, spec: SurfaceSpec, rowsFor: (TileConfig, Int) -> Int?): List<SurfaceItem> {
+        if (spec.mode != LayoutMode.Flow || items.none { it.tile.setting(TileDefaults.AUTO) == "1" }) return items
+        val changed = items.map { item ->
+            if (item.tile.setting(TileDefaults.AUTO) != "1") return@map item
+            val need = rowsFor(item.tile, item.rect.colSpan)?.coerceIn(1, MAX_TILE_ROWS) ?: return@map item
+            if (need == item.rect.rowSpan) item else item.copy(placement = item.placement.copy(rect = item.rect.copy(rowSpan = need)))
+        }
+        return flow(changed, spec)
+    }
+
     /** Resizes to the next allowed size, wrapping round (the edit overlay's resize button). */
     fun cycleSize(items: List<SurfaceItem>, id: String, spec: SurfaceSpec): List<SurfaceItem> {
         val item = items.firstOrNull { it.id == id } ?: return items
@@ -237,7 +274,7 @@ object SurfaceEngine {
         id: String,
     ): Pair<List<SurfaceItem>, List<SurfaceItem>>? {
         val item = from.firstOrNull { it.id == id } ?: return null
-        val sized = item.tile.copy(size = TileSize.fromFootprint(item.rect.colSpan, item.rect.rowSpan))
+        val sized = item.tile.copy(size = TileSize.drawingSize(item.tile.type, item.rect.colSpan, item.rect.rowSpan))
         val adapted = adaptTile(sized, toSpec)
         val tile = if (to.any { it.id == adapted.id }) adapted.copy(id = freshId(adapted.id, to)) else adapted
         return remove(from, id, fromSpec) to add(to, tile, toSpec)

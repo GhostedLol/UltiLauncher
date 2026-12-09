@@ -90,8 +90,9 @@ class SurfaceCodecTest {
         ]}"""
         val items = SurfaceCodec.decode(json, SurfaceSpec.Workspace)!!
         assertEquals(listOf("a", "b", "d"), items.map { it.id })
-        // d's odd footprint reset to the type's default (Small).
-        assertEquals(GridRect(0, 0, 2, 2).colSpan, items.first { it.id == "d" }.rect.colSpan)
+        // Any footprint is allowed now: d keeps its 3 x 7.
+        assertEquals(3, items.first { it.id == "d" }.rect.colSpan)
+        assertEquals(7, items.first { it.id == "d" }.rect.rowSpan)
         for (i in items.indices) for (j in i + 1 until items.size) {
             assertTrue(!items[i].rect.intersects(items[j].rect))
         }

@@ -24,10 +24,21 @@ enum class TileSize(val label: String, val cols: Int, val rows: Int) {
     val heightDp: Int get() = io.github.ghostedlol.ultilauncher.data.surface.GridSpec.Default.heightDp(rows)
 
     companion object {
-        /** The size whose footprint is exactly [cols] × [rows], else the closest by area. */
+        /** The size whose footprint is exactly [cols] × [rows], else the closest layout (width first, then height). */
         fun fromFootprint(cols: Int, rows: Int): TileSize =
             entries.firstOrNull { it.cols == cols && it.rows == rows }
-                ?: entries.minBy { Math.abs(it.cols * it.rows - cols * rows) * 10 + Math.abs(it.cols - cols) }
+                ?: entries.minBy { Math.abs(it.cols - cols) * 20 + Math.abs(it.rows - rows) * 3 + (if (it.fullWidth != (cols >= 3)) 40 else 0) }
+
+        /**
+         * The layout a tile of [type] draws with when it is [cols] × [rows] cells. Any footprint is
+         * allowed; the tile content picks the nearest of its own layouts.
+         */
+        fun drawingSize(type: TileType, cols: Int, rows: Int): TileSize {
+            val exact = type.sizes.firstOrNull { it.cols == cols && it.rows == rows }
+            if (exact != null) return exact
+            return type.sizes.minByOrNull { Math.abs(it.cols - cols) * 20 + Math.abs(it.rows - rows) * 3 + (if (it.fullWidth != (cols >= 3)) 40 else 0) }
+                ?: fromFootprint(cols, rows)
+        }
     }
 }
 
@@ -99,6 +110,13 @@ object TileDefaults {
     const val TITLE = "title"
     const val APPS = "apps"
     const val NOTE = "note"
+
+    /** "1" when the tile grows and shrinks to fit what it has to show. */
+    const val AUTO = "auto"
+
+    /** Exact footprint carried on plain tile lists (see SurfaceItem.tileForDrawing). */
+    const val COLS = "_cols"
+    const val ROWS = "_rows"
 
     /** Device tile: charge rate (W) above which the amount is shown large in the accent colour. */
     const val CHARGE_THRESHOLD = "chargeThresholdW"
