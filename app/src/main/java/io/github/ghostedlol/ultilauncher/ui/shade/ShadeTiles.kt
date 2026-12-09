@@ -20,6 +20,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import io.github.ghostedlol.ultilauncher.capture.ScreenCapture
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -153,13 +157,14 @@ fun BrightnessTile(data: TileData, actions: TileActions, modifier: Modifier = Mo
 }
 
 /**
- * Ask Claude, plus the Claude shortcuts. What works today: asking (opens mini Claude with the
- * text) and Code task (claude.ai/code). Screenshot and summaries need the Claude chat/API work
- * of later phases, so they say so instead of pretending.
+ * Ask Claude, plus the Claude shortcuts. Ask uses the API chat when a key is set (else mini
+ * claude.ai), Screenshot captures the screen for a new chat, Summarise opens the notification
+ * summary, Code task opens claude.ai/code.
  */
 @Composable
 fun ClaudeBarTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
+    val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     fun send() {
         actions.askClaude(config, text.trim())
@@ -194,17 +199,18 @@ fun ClaudeBarTile(config: TileConfig, data: TileData, actions: TileActions, modi
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                ClaudeLink("Screenshot to Claude", ShadeIcons.SCREENSHOT, available = false) {
-                    actions.toast("Screenshot to Claude arrives with Claude chat. For now, ask above.")
+                ClaudeLink("Screenshot to Claude", ShadeIcons.SCREENSHOT, available = true) {
+                    ScreenCapture.start(context)
                 }
-                ClaudeLink("Summarise", ShadeIcons.SUMMARISE, available = false) {
-                    actions.toast(if (data.claudeKey) "Notification summaries arrive with Claude chat" else "Add a Claude API key to summarise (arrives with Claude chat)")
+                ClaudeLink("Summarise", ShadeIcons.SUMMARISE, available = true) {
+                    LauncherCommands.post(LauncherCommand.SummariseNotifications)
                 }
                 ClaudeLink("Code task", LineIcons.CODE, available = true) { actions.openClaudePath(config, "code") }
             }
             if (config.size == TileSize.Medium) {
                 Text(
-                    "Ask opens mini Claude with your text. Screenshot and summaries need the Claude API, which comes in a later phase.",
+                    if (data.claudeKey) "Ask opens a chat in the launcher. Screenshot and Summarise use your Claude API key."
+                    else "Ask opens mini Claude with your text. Add an API key in Claude settings for in-launcher chat and summaries.",
                     style = type.ui(12.sp, LauncherColors.TextMuted),
                 )
             }
@@ -256,7 +262,10 @@ private fun OptionLine(icon: String, title: String, subtitle: String, action: St
     }
 }
 
-/** Notifications with the "Claude summary" row on top. No summary is invented: without a key it says what is needed. */
+/** The Claude summary card for the notification tile; provided by HomeScreen (needs Hilt), absent in previews/tests. */
+val LocalNotificationSummary = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (onGrantAccess: () -> Unit) -> Unit)?> { null }
+
+/** Notifications with the Claude summary card on top. No summary is invented: without a key it says what is needed. */
 @Composable
 fun NotificationListTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
@@ -274,22 +283,12 @@ fun NotificationListTile(config: TileConfig, data: TileData, actions: TileAction
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().height(44.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                LineIcon(LineIcons.CHAT, LauncherColors.Accent, size = 20.dp, strokeWidth = 1.7f)
-                Column(Modifier.weight(1f)) {
-                    Text("Claude summary", style = type.ui(14.sp, weight = FontWeight.Medium))
-                    Text(
-                        if (data.claudeKey) "Summaries arrive with Claude chat" else "Add a Claude API key to summarise",
-                        style = type.ui(12.sp, LauncherColors.TextMuted),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            val summary = LocalNotificationSummary.current
+            if (summary != null) summary(actions.requestNotificationAccess)
+            else Text(
+                if (data.claudeKey) "Claude summary: open Notifications to summarise" else "Add a Claude API key to summarise",
+                style = type.ui(12.sp, LauncherColors.TextMuted),
+            )
             when {
                 !data.notificationAccess -> AccessPrompt("See notifications here", actions)
                 items.isEmpty() -> EmptyLine("You're all caught up")

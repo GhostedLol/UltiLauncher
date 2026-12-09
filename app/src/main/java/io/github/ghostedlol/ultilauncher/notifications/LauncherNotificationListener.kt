@@ -61,6 +61,7 @@ class LauncherNotificationListener : NotificationListenerService() {
             isMessage = MessagingApps.isMessage(packageName, n.category, messagingStyle),
             contentIntent = n.contentIntent,
             autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
+            category = n.category,
         )
     }
 

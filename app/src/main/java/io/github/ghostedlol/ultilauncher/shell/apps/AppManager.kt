@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
+import io.github.ghostedlol.ultilauncher.notifications.NotificationRepository
 import io.github.ghostedlol.ultilauncher.shell.ShellStore
 import io.github.ghostedlol.ultilauncher.shell.ShellTab
 import io.github.ghostedlol.ultilauncher.shell.ShellTabSource
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -52,6 +54,7 @@ import javax.inject.Singleton
 class AppManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: ShellStore,
+    private val notifications: NotificationRepository,
     @ApplicationScope private val scope: CoroutineScope,
 ) : ShellTabSource {
 
@@ -75,7 +78,7 @@ class AppManager @Inject constructor(
 
     val open: Flow<List<OpenApp>> get() = apps
 
-    override val tabs: Flow<List<ShellTab>> = apps.map { list ->
+    override val tabs: Flow<List<ShellTab>> = combine(apps, notifications.unreadByPackage) { list, unread ->
         list.map { app ->
             ShellTab(
                 id = "$SOURCE_ID:${app.id}",
@@ -83,6 +86,7 @@ class AppManager @Inject constructor(
                 title = app.label,
                 packageName = app.packageName,
                 lastUsed = app.lastUsed,
+                badge = unread[app.packageName] ?: 0,
             )
         }
     }
