@@ -10,6 +10,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -238,10 +239,14 @@ private fun Notice(title: String, body: String, action: String, onAction: () -> 
 @Composable
 private fun Codes(accounts: List<OtpAccount>, onCopy: (String) -> Unit, onNext: (OtpAccount) -> Unit, onLongPress: (OtpAccount) -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1000 - now % 1000)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // Tick once a second, but only while the activity is started (not behind another app).
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1000 - now % 1000)
+            }
         }
     }
     LazyColumn(Modifier.fillMaxSize().clip(LauncherShapes.Tile).background(LauncherColors.Tile)) {

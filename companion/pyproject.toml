@@ -1,6 +1,6 @@
 [project]
 name = "ultilauncher-companion"
-version = "0.1.0"
+version = "1.0.0"
 description = "Windows companion for the UltiLauncher Android launcher"
 requires-python = ">=3.12"
 dependencies = [

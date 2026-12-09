@@ -329,6 +329,11 @@ fun HomeScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { webTabs.destroyAll() } }
+    // Pause pages (timers, media, network) whenever the launcher is not in front.
+    LifecycleResumeEffect(webTabs) {
+        webTabs.setPaused(false)
+        onPauseOrDispose { webTabs.setPaused(true) }
+    }
     LaunchedEffect(tiles, shadeItems, workspaceItems, claudeOpen) {
         tiles?.let { list ->
             val shadeWeb = shadeItems.orEmpty().filter { it.tile.type == TileType.Web }.map { it.id }

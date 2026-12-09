@@ -8,10 +8,15 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// CI passes the tag (v1.2.3) and run number; local builds get dev values.
-val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith("v") }
-val appVersionName: String = tagName?.removePrefix("v") ?: "0.1.0-dev"
-val appVersionCode: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Tagged CI builds (v1.2.3) take the version from the tag and derive versionCode = major*10000 + minor*100 + patch
+// (v1.0.0 -> 10000), so codes rise with the version. Untagged CI builds use the run number; local builds use 1.
+val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { Regex("v\\d+\\.\\d+\\.\\d+.*").matches(it) }
+val appVersionName: String = tagName?.removePrefix("v") ?: "1.0.0"
+val appVersionCode: Int = tagName
+    ?.removePrefix("v")?.substringBefore('-')?.split('.')?.map { it.toInt() }
+    ?.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+    ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+    ?: 1
 
 val msClientId: String = (providers.gradleProperty("MS_CLIENT_ID").orNull ?: System.getenv("MS_CLIENT_ID") ?: "")
     .trim().filter { it.isLetterOrDigit() || it == '-' }
