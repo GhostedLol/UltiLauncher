@@ -35,6 +35,14 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -77,6 +85,7 @@ import io.github.ghostedlol.ultilauncher.shell.ShellSurface
 import io.github.ghostedlol.ultilauncher.shell.ShellViewModel
 import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
 import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
+import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
@@ -602,9 +611,37 @@ fun HomeScreen(
         LocalWebTabs provides webTabs,
         LocalClaudeTile provides claudeInfo,
         LocalNotificationSummary provides summaryCard,
+        LocalShellBarShown provides barVisible,
     ) {
       Column(Modifier.fillMaxSize().background(LauncherColors.Background)) {
-        Box(Modifier.weight(1f)) {
+        // The shell bar sits at the top, in the row where Home and the open view's name used to be.
+        AnimatedVisibility(barVisible, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+            ShellTabBar(
+                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)),
+                tabs = shellTabs,
+                activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
+                homeActive = surface is ShellSurface.Home,
+                onHome = {
+                    shell.showHome()
+                    homeViewModel.onHomePressed()
+                },
+                onOpen = shell::open,
+                onClose = shell::close,
+                onReorder = shell::commitOrder,
+                usagePrompt = usagePrompt,
+                onUsageAllow = {
+                    shell.markUsagePrompted()
+                    opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                },
+                onUsageDismiss = shell::markUsagePrompted,
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                // The bar already sits below the status bar and cutout: pages under it must not pad again.
+                .then(if (barVisible) Modifier.consumeWindowInsets(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)) else Modifier),
+        ) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
@@ -810,26 +847,6 @@ fun HomeScreen(
         }
         }
 
-        AnimatedVisibility(barVisible, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-            ShellTabBar(
-                tabs = shellTabs,
-                activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
-                homeActive = surface is ShellSurface.Home,
-                onHome = {
-                    shell.showHome()
-                    homeViewModel.onHomePressed()
-                },
-                onOpen = shell::open,
-                onClose = shell::close,
-                onReorder = shell::commitOrder,
-                usagePrompt = usagePrompt,
-                onUsageAllow = {
-                    shell.markUsagePrompted()
-                    opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                },
-                onUsageDismiss = shell::markUsagePrompted,
-            )
-        }
       }
     }
 

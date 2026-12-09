@@ -2,6 +2,13 @@
 
 All notable changes to UltiLauncher. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Tab bar moved to the top, just under the status bar, both in the launcher and over other apps. It replaces the Home pill and Home icon at the top of Claude, expanded tiles and browser tabs (their titles and actions stay).
+- Over other apps the bar marks the app in front as the active tab, ignores taps on it, hides on the lock screen and follows rotation.
+- The shade's notification tiles take no space when there are no notifications (they still show while editing).
+
 ## [1.0.0]
 
 First release. Built in ten phases; everything below was written and unit-tested in CI, but most of it has not been run on a physical Pixel 8 Pro by the developer yet (see "Not yet verified on a device").

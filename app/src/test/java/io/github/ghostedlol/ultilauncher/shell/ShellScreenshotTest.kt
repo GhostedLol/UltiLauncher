@@ -67,7 +67,7 @@ class ShellScreenshotTest {
         compose.setContent {
             UltiLauncherTheme {
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
+                    Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter)) {
                         ShellTabBar(many, activeTabId = "browser:1", homeActive = false, {}, {}, {}, {}, usagePrompt = true)
                     }
                 }

@@ -25,6 +25,7 @@ v1.1 additions (3.7–3.12): the look moves from window-style chrome to the Clau
 | 3.10 | Drag to move and edge-drag resize | 3.7 |
 | 3.11 | Desktop workspace with app windows | 3.10 |
 | 3.12 | System-wide tab bar and shade | 3.2, 3.4 |
+| 3.13 | Shizuku: real task tabs | 3.12 |
 
 Each phase gets one PR. 3.7 goes first among the new phases so the later ones are built in the new look once. 3.12 is independent and can run in parallel.
 
@@ -155,7 +156,23 @@ Make the launcher's tab bar and shade the ones you use in every app.
 - Limits (state in the PR):
   - The system gesture handle and system shade can't be removed on stock Android without root. Our bar sits above the handle; the system shade stays reachable with a second swipe.
   - Needs the accessibility service on (asked on first use, with a one-line reason). Keep "Safe mode" to turn the overlay off.
-- Optional Shizuku support (ADB-level access, no root) for extras that need it, only if a feature truly requires it.
+- The bar sits at the top, just under the status bar, in the launcher and over other apps (done early, see CHANGELOG). At the top it never covers the keyboard or an app's bottom navigation.
+- Optional Shizuku support: see 3.13.
+
+## 3.13 Shizuku: real task tabs
+
+[Shizuku](https://shizuku.rikka.app/) lets an app call system APIs with ADB (shell) rights, without root. Optional: everything keeps working without it.
+
+- Setup: install Shizuku (free, open source), start it once per reboot with Wireless debugging (needs Wi-Fi), grant the launcher access. Launcher options shows the status and a "Start Shizuku" link.
+- With Shizuku on:
+  - Tabs are real tasks: two windows of one app are two tabs, switching moves that exact task to the front instead of relaunching.
+  - Close ends the task (like swiping it away in recents).
+  - Live thumbnails from task snapshots for the tab long-press preview and the workspace.
+  - Exact front-app tracking from the task list, so the bar no longer depends on accessibility events (fixes glitches from missed or noisy events).
+  - Open apps as freeform windows at a given size for 3.11 (`am start --windowingMode`), if the Android build supports freeform.
+  - Custom tabs: pin an app, an app shortcut (a chat, a playlist) or a deep link as a permanent tab with your own name and icon; it opens or reuses its task.
+- Test on the phone (not knowable from docs): hiding the system gesture handle, blocking the system shade while ours is on (`cmd statusbar`), each via shell commands; ship only what works.
+- Still not possible: drawing another app inside the launcher (needs a system-signed app), and Shizuku stops on reboot until restarted.
 
 ## Optimise and unify (suggestions)
 

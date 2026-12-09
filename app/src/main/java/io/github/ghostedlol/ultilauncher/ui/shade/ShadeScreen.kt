@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.surface.GridRect
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceItem
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -77,6 +78,8 @@ data class ShadeCallbacks(
  * (toggles, brightness, Claude bar, launcher options, notifications), flat and in the launcher's
  * colours. [items] is null while the layout loads. Stateless: [ShadeHost] drives it.
  */
+private val NotificationTileTypes = setOf(TileType.NotificationList, TileType.Notifications)
+
 @Composable
 fun ShadeContent(
     header: HeaderState?,
@@ -93,6 +96,12 @@ fun ShadeContent(
     edgeDrop: EdgeDrop? = null,
 ) {
     val scroll = rememberScrollState()
+    // Notification tiles only take space while there is something to show (always while editing).
+    val hideNotifications = !editing && (!data.notificationsReady || (data.notificationAccess && data.notifications.isEmpty()))
+    val shownItems = remember(items, hideNotifications) {
+        if (items == null || !hideNotifications) items
+        else SurfaceEngine.flow(items.filterNot { it.tile.type in NotificationTileTypes }, SurfaceSpec.Shade)
+    }
     Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
         Column(
             Modifier
@@ -109,7 +118,8 @@ fun ShadeContent(
                     .verticalScroll(scroll)
                     .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
             ) {
-                if (items != null) {
+                if (shownItems != null) {
+                    val items = shownItems
                     TileSurface(
                         spec = SurfaceSpec.Shade,
                         items = items,

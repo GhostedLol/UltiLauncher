@@ -1,9 +1,13 @@
 package io.github.ghostedlol.ultilauncher.shell.overlay
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.provider.Settings
 import android.view.Gravity
@@ -12,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -23,7 +28,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.ghostedlol.ultilauncher.MainActivity
 import io.github.ghostedlol.ultilauncher.shell.ShellController
-import io.github.ghostedlol.ultilauncher.shell.ShellSurface
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellBarHeight
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.ui.theme.UltiLauncherTheme
@@ -46,7 +50,7 @@ import javax.inject.Inject
  *
  * What it does not do: it does not read screen content (`canRetrieveWindowContent` is off in
  * `accessibility_service_config.xml`), does not hide or replace the system navigation bar or
- * gesture area (the overlay sits just above it and covers [ShellBarHeight] of the app), and
+ * gesture area (the overlay sits just under the status bar and covers [ShellBarHeight] of the app), and
  * does nothing until the user turns it on in Settings, which the launcher only suggests from
  * Launcher options with an explanation.
  *
@@ -62,17 +66,55 @@ class ShellAccessibilityService : AccessibilityService() {
     private var overlay: ComposeView? = null
     private var owner: OverlayOwner? = null
     private val frontApp = MutableStateFlow<String?>(null)
+    private val locked = MutableStateFlow(false)
+
+    /** Screen off / unlocked: never draw the bar over the lock screen. */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            locked.value = when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> true
+                Intent.ACTION_USER_PRESENT -> false
+                else -> keyguardLocked()
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        locked.value = keyguardLocked()
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         scope.launch {
-            // Re-evaluate whenever the setting, the open tabs or the front app change.
-            combine(shell.barEnabled, shell.tabs, frontApp) { enabled, tabs, front ->
-                enabled && tabs.isNotEmpty() && front != null && front != packageName && shell.apps.trackable(front)
+            // Re-evaluate whenever the setting, the open tabs, the front app or the lock state change.
+            combine(shell.barEnabled, shell.tabs, frontApp, locked) { enabled, tabs, front, isLocked ->
+                enabled && !isLocked && tabs.isNotEmpty() && front != null && front != packageName && shell.apps.trackable(front)
             }.collect { show -> if (show) showOverlay() else hideOverlay() }
         }
     }
+
+    private fun keyguardLocked() = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation or a cutout change moves the status bar: keep the bar just below it.
+        val view = overlay ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        params.y = topInset()
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
+    /** Height of the status bar and cutout at the top, so the bar sits just under them. */
+    private fun topInset(): Int = windowManager.currentWindowMetrics.windowInsets
+        .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -80,6 +122,7 @@ class ShellAccessibilityService : AccessibilityService() {
         // Keyboards, system dialogs and our own overlay are not "apps": trackable() filters them
         // and only real apps change what is considered to be in front.
         if (pkg == packageName || shell.apps.trackable(pkg)) {
+            if (locked.value) locked.value = keyguardLocked()
             frontApp.value = pkg
             shell.apps.onForeground(pkg)
         }
@@ -90,6 +133,7 @@ class ShellAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlay()
         instance = null
+        runCatching { unregisterReceiver(screenReceiver) }
         scope.cancel()
         return super.onUnbind(intent)
     }
@@ -104,15 +148,18 @@ class ShellAccessibilityService : AccessibilityService() {
             setContent {
                 UltiLauncherTheme {
                     val tabs by shell.tabs.collectAsState()
-                    val surface by shell.surface.collectAsState()
+                    val front by frontApp.collectAsState()
                     ShellTabBar(
                         tabs = tabs,
-                        activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
+                        // The app in front is the active tab; tapping it again does nothing.
+                        activeTabId = tabs.firstOrNull { it.packageName != null && it.packageName == front }?.id,
                         homeActive = false,
                         onHome = { performGlobalAction(GLOBAL_ACTION_HOME) },
                         onOpen = { id ->
                             val tab = tabs.firstOrNull { it.id == id }
-                            if (tab != null && shell.isInLauncher(tab.sourceId)) {
+                            if (tab?.packageName != null && tab.packageName == front) {
+                                // Already in front: relaunching it would only flash the screen.
+                            } else if (tab != null && shell.isInLauncher(tab.sourceId)) {
                                 shell.open(id)
                                 startActivity(
                                     Intent(this@ShellAccessibilityService, MainActivity::class.java)
@@ -135,10 +182,10 @@ class ShellAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.BOTTOM
-            // Sit just above the system navigation bar / gesture pill rather than under it.
-            y = windowManager.currentWindowMetrics.windowInsets
-                .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars()).bottom
+            gravity = Gravity.TOP
+            // Sit just under the status bar, where the launcher draws it too. At the top it never
+            // covers the keyboard or the app's own bottom navigation.
+            y = topInset()
             title = "UltiLauncher tab bar"
         }
         runCatching { windowManager.addView(view, params) }.onSuccess {

@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.browser.ui
 
+import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.minimumInteractiveComponentSize
 import android.content.Intent
@@ -362,7 +363,7 @@ private fun AddressBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        BarIcon(LineIcons.HOME, "Back to home", onClick = onHome)
+        if (!LocalShellBarShown.current) BarIcon(LineIcons.HOME, "Back to home", onClick = onHome)
         Row(
             Modifier.weight(1f).height(42.dp).clip(LauncherShapes.Pill).background(LauncherColors.SearchPill).padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
