@@ -40,10 +40,13 @@ class ShizukuTasksTest {
             ShellTask(2, "com.mail", "com.mail.New", 20L, true),
         )
         val result = apps.withTasks(tasks)
-        assertEquals(listOf("com.mail", "com.work"), result.map { it.packageName })
+        // Mail has two windows: the newest is the main tab, the older one an extra tab.
+        assertEquals(listOf("com.mail", "com.mail", "com.work"), result.map { it.packageName })
         assertEquals(2, result[0].taskId)
         assertEquals("com.mail.New", result[0].className)
-        assertNull(result[1].taskId)
+        assertEquals(1, result[1].taskId)
+        assertEquals(1, result[1].taskKey)
+        assertNull(result[2].taskId)
     }
 
     @Test
