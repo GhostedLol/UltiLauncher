@@ -7,6 +7,50 @@
 
 Later phases add their own steps here (Google Cloud, Microsoft sign-in, permissions).
 
+## Microsoft sign-in (Outlook unread, Teams meetings)
+
+The Microsoft tile signs in with MSAL and reads your unread count and next Teams meeting from Microsoft Graph (`User.Read`, `Mail.Read`, `Calendars.Read`, read-only). It needs your own free Azure app registration. Without one the tile and Launcher options say "not set up".
+
+### 1. Register the app
+
+1. Go to <https://portal.azure.com> and sign in (any Microsoft account works; you don't need a paid subscription).
+2. Search "Microsoft Entra ID" and open it, then **App registrations** in the left menu, then **New registration**.
+3. Name: `UltiLauncher`. Supported account types: **Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and personal Microsoft accounts (e.g. Skype, Xbox)**. Leave Redirect URI empty. Click **Register**.
+4. On the Overview page copy **Application (client) ID**. This is your `MS_CLIENT_ID`.
+
+### 2. Get each build's signature hash
+
+The hash identifies the key that signed the APK, so debug, preview and release builds each have their own. Easiest: install the build, open **Launcher options, Accounts, Microsoft account** (it says "Not set up" until the client ID is built in) and tap it. The package name and signature hash are copied to the clipboard; paste them somewhere.
+
+Or compute it on your PC:
+
+```bash
+keytool -exportcert -alias ultilauncher -keystore ultilauncher-release.jks | openssl sha1 -binary | openssl base64
+```
+
+For the cached CI debug key use `-alias androiddebugkey -keystore ~/.android/debug.keystore` (password `android`).
+
+### 3. Add each build as an Android platform
+
+For each package name you install (`io.github.ghostedlol.ultilauncher`, `io.github.ghostedlol.ultilauncher.debug`, `io.github.ghostedlol.ultilauncher.preview`):
+
+1. In the app registration: **Authentication**, then **Add a platform**, then **Android**.
+2. Package name: the one above. Signature hash: the hash from step 2 (Base64, as copied). Click **Configure**, then **Done**. For further packages, open the Android platform again and add another package name and hash (or repeat **Add a platform** if the portal offers it).
+3. The portal shows a redirect URI like `msauth://io.github.ghostedlol.ultilauncher/<url-encoded hash>`. The app builds the same URI itself; nothing to copy.
+
+### 4. API permissions
+
+**API permissions**, then **Add a permission**, then **Microsoft Graph**, then **Delegated permissions**: tick `User.Read`, `Mail.Read`, `Calendars.Read`, then **Add permissions**. Personal accounts consent when you sign in. Work or school tenants may block user consent: then an admin must click **Grant admin consent** (or approve your request) before sign-in works.
+
+### 5. Put the client ID in the build
+
+- GitHub Actions: repo, Settings, Secrets and variables, Actions, **Variables** tab, New repository variable `MS_CLIENT_ID` = the client ID. The workflow passes it to Gradle as an environment variable.
+- Local builds: add `MS_CLIENT_ID=<client id>` to `~/.gradle/gradle.properties` (not the repo), or `export MS_CLIENT_ID=...`.
+
+Rebuild, install, then tap **Connect** on the Microsoft tile (or Launcher options, Accounts, Microsoft account). Tokens are cached by MSAL in app-private storage; "Disconnect" in options clears them.
+
+Notes: sign-in opens in your browser (Custom Tabs), not the Authenticator broker, so tenants that require a managed or compliant device can refuse it. Data refreshes when you return to the home screen, at most once a minute.
+
 ## Release signing
 
 Tagged builds (`v*`) are signed with your own keystore, kept only in GitHub Actions secrets.

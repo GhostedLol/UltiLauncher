@@ -58,6 +58,9 @@ data class OptionsState(
     val usageAccess: Boolean = false,
     val overlayAccess: Boolean = false,
     val version: String = "",
+    /** Microsoft: signed-in account name, null when signed out. */
+    val microsoftAccount: String? = null,
+    val microsoftConfigured: Boolean = true,
 )
 
 data class OptionsCallbacks(
@@ -79,6 +82,8 @@ data class OptionsCallbacks(
     val appInfo: () -> Unit = {},
     val passwords: () -> Unit = {},
     val importCookies: () -> Unit = {},
+    /** Connect when signed out, disconnect when signed in, copy setup values when not configured. */
+    val microsoftAccount: () -> Unit = {},
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
@@ -186,6 +191,24 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
 
+        Section("Accounts")
+        Group {
+            val account = state.microsoftAccount
+            OptionRow(
+                LineIcons.GRID, LauncherColors.IconBlue, "Microsoft account",
+                when {
+                    !state.microsoftConfigured -> "Not set up. Tap to copy this build's signature hash for Azure."
+                    account != null -> account
+                    else -> "Outlook unread and Teams meetings on the Microsoft tile"
+                },
+                trailing = when {
+                    !state.microsoftConfigured -> "Copy"
+                    account != null -> "Disconnect"
+                    else -> "Connect"
+                },
+                onClick = callbacks.microsoftAccount,
+            )
+        }
         Section("System")
         Group {
             OptionRow(LineIcons.HOME, LauncherColors.IconPurple, "Default home app", "Choose UltiLauncher as your home screen", onClick = callbacks.defaultHome)
@@ -216,7 +239,7 @@ private fun Group(content: @Composable () -> Unit) {
 private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thickness = 1.dp, color = LauncherColors.Divider)
 
 @Composable
-private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, onClick: () -> Unit) {
+private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, trailing: String? = null, onClick: () -> Unit) {
     val type = LauncherTheme.type
     Row(
         Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -230,6 +253,8 @@ private fun OptionRow(icon: String, color: Color, title: String, subtitle: Strin
         }
         if (toggle != null) {
             Switch(checked = toggle, onCheckedChange = null)
+        } else if (trailing != null) {
+            Text(trailing, style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))
         } else when (status) {
             true -> Text("On", style = type.ui(12.sp, LauncherColors.Online, FontWeight.Medium))
             false -> Text("Allow", style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))

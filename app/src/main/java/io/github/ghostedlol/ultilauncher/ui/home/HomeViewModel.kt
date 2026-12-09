@@ -14,6 +14,7 @@ import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
 import io.github.ghostedlol.ultilauncher.data.media.MediaRepository
+import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftRepository
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.stocks.StocksRepository
@@ -66,6 +67,7 @@ class HomeViewModel @Inject constructor(
     private val weatherRepository: WeatherRepository,
     private val mediaRepository: MediaRepository,
     deviceRepository: DeviceRepository,
+    val microsoft: MicrosoftRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -198,7 +200,8 @@ class HomeViewModel @Inject constructor(
             device = device,
             notificationsReady = true,
         )
-    }.stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
+    }.combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
+        .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -228,6 +231,23 @@ class HomeViewModel @Inject constructor(
 
     fun recheckPermissions() {
         permissionChecks.value++
+        // Runs on every resume; the repository skips the network when it refreshed a minute ago.
+        if (tiles.value.orEmpty().any { it.type == TileType.Microsoft }) {
+            viewModelScope.launch { microsoft.refresh() }
+        }
+    }
+
+    /** Interactive Microsoft sign-in; only ever called from a tap. */
+    fun connectMicrosoft(activity: android.app.Activity?) {
+        if (activity == null) return
+        viewModelScope.launch { microsoft.connect(activity)?.let { _messages.tryEmit(it) } }
+    }
+
+    fun disconnectMicrosoft() {
+        viewModelScope.launch {
+            microsoft.disconnect()
+            _messages.tryEmit("Microsoft account disconnected")
+        }
     }
 
     fun refreshWeather() {

@@ -169,5 +169,23 @@
                 android:name="android.autofill"
                 android:resource="@xml/autofill_service" />
         </service>
+        <!--
+            MSAL redirect. The path is the signing-certificate hash, which differs per build type
+            and key, so any path is accepted here; the real redirect URI is built at runtime
+            (see data/microsoft/MicrosoftConfig.kt and docs/setup.md).
+        -->
+        <activity
+            android:name="com.microsoft.identity.client.BrowserTabActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="${applicationId}"
+                    android:pathPattern="/.*"
+                    android:scheme="msauth" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

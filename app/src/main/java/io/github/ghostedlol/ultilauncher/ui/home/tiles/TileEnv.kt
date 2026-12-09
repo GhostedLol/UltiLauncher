@@ -7,6 +7,7 @@ import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
 import io.github.ghostedlol.ultilauncher.data.media.NowPlaying
 import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.quick.QuickState
+import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftState
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
@@ -45,6 +46,7 @@ data class TileData(
     /** Whether a Claude API key is saved (the shade's notification summary needs one). */
     val claudeKey: Boolean = false,
     val themeName: String = "",
+    val microsoft: MicrosoftState = MicrosoftState.SignedOut,
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -88,4 +90,6 @@ data class TileActions(
     /** Edit the layout of the surface the tile sits on. */
     val editLayout: () -> Unit = {},
     val toast: (String) -> Unit = {},
+    /** Starts Microsoft sign-in (or, when not configured, explains how to set it up). */
+    val connectMicrosoft: () -> Unit = {},
 )

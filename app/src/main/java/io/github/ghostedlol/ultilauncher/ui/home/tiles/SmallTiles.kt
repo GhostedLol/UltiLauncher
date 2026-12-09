@@ -1,6 +1,18 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
 import androidx.compose.foundation.background
+import android.text.format.DateFormat
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftState
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,36 +50,57 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
-/** Microsoft tile. Rows open the apps; unread counts and meetings need Microsoft sign-in (phase 8). */
+/**
+ * Microsoft tile: Outlook unread count, the next Teams meeting with a Join button, and the
+ * Office apps. Real data from Microsoft Graph once signed in; otherwise a plain empty state.
+ */
 @Composable
 fun MicrosoftTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    val outlook = data.notifications.count { it.packageName == Packages.OUTLOOK }
-    val teams = data.notifications.count { it.packageName == Packages.TEAMS }
+    val state = data.microsoft
     Tile(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TileHeader("Microsoft", LineIcons.GRID, LauncherColors.IconBlue)
-            val wide = config.size == TileSize.Wide
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SmallRow(LineIcons.MAIL, LauncherColors.IconBlue, if (outlook > 0) "Outlook · $outlook" else "Outlook", Modifier.weight(1f)) {
-                    actions.openApp(Packages.OUTLOOK)
-                }
-                if (wide) {
-                    SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, if (teams > 0) "Teams · $teams" else "Teams", Modifier.weight(1f)) {
-                        actions.openApp(Packages.TEAMS)
+            when (state) {
+                is MicrosoftState.NotConfigured, is MicrosoftState.SignedOut -> {
+                    val label = if (state is MicrosoftState.NotConfigured) "Set up Microsoft sign-in" else "Connect Microsoft to see Outlook and Teams"
+                    Text(
+                        label,
+                        style = type.ui(12.sp, LauncherColors.TextMuted),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(onClickLabel = "Connect Microsoft", role = Role.Button, onClick = actions.connectMicrosoft),
+                    )
+                    Box(
+                        Modifier.height(24.dp).clip(LauncherShapes.Pill).background(LauncherColors.Accent)
+                            .clickable(onClickLabel = "Connect Microsoft", role = Role.Button, onClick = actions.connectMicrosoft)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Connect", style = type.ui(12.sp, LauncherColors.OnAccent, FontWeight.SemiBold))
                     }
                 }
-            }
-            if (!wide) {
-                SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, if (teams > 0) "Teams · $teams" else "Teams") {
-                    actions.openApp(Packages.TEAMS)
+                is MicrosoftState.Loading -> {
+                    Skeleton(0.5f)
+                    Skeleton(0.8f)
+                }
+                is MicrosoftState.Ready -> {
+                    SmallRow(
+                        LineIcons.MAIL, LauncherColors.IconBlue,
+                        when {
+                            state.unread != null -> "${state.unread} unread"
+                            state.failed -> "Outlook unavailable"
+                            else -> "Outlook"
+                        },
+                    ) { actions.openApp(Packages.OUTLOOK) }
+                    MeetingRow(state, actions)
                 }
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 listOf("Word" to Packages.WORD, "Excel" to Packages.EXCEL, "OneDrive" to Packages.ONEDRIVE)
                     .forEachIndexed { i, (label, pkg) ->
-                        if (i > 0) Text(" · ", style = type.ui(12.sp, LauncherColors.TextMuted))
+                        if (i > 0) Text(" \u00b7 ", style = type.ui(12.sp, LauncherColors.TextMuted))
                         Text(
                             label,
                             style = type.ui(12.sp, LauncherColors.TextMuted),
@@ -76,6 +109,61 @@ fun MicrosoftTile(config: TileConfig, data: TileData, actions: TileActions, modi
                     }
             }
         }
+    }
+}
+
+@Composable
+private fun MeetingRow(state: MicrosoftState.Ready, actions: TileActions) {
+    val type = LauncherTheme.type
+    val meeting = state.meeting
+    if (meeting == null) {
+        SmallRow(LineIcons.PEOPLE, LauncherColors.IconPurple, if (state.failed) "Teams unavailable" else "No meetings soon") {
+            actions.openApp(Packages.TEAMS)
+        }
+        return
+    }
+    val context = LocalContext.current
+    val label = remember(meeting, context) {
+        meetingTime(meeting.start, Instant.now(), ZoneId.systemDefault(), DateFormat.is24HourFormat(context), Locale.getDefault()) +
+            " " + meeting.subject
+    }
+    Row(
+        Modifier.fillMaxWidth().height(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LineIcon(LineIcons.PEOPLE, LauncherColors.IconPurple, size = 15.dp)
+        Text(
+            label,
+            style = type.ui(13.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).clickable(onClickLabel = "Open Teams", role = Role.Button) { actions.openApp(Packages.TEAMS) },
+        )
+        Box(
+            Modifier.height(24.dp).clip(LauncherShapes.Pill).background(LauncherColors.Accent)
+                .clickable(onClickLabel = "Join ${meeting.subject}", role = Role.Button) { actions.openUrl(meeting.joinUrl) }
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Join", style = type.ui(12.sp, LauncherColors.OnAccent, FontWeight.SemiBold))
+        }
+    }
+}
+
+@Composable
+private fun Skeleton(fraction: Float) {
+    Box(Modifier.fillMaxWidth(fraction).height(14.dp).clip(RoundedCornerShape(4.dp)).background(LauncherColors.Divider))
+}
+
+/** "14:30" today, "Tomorrow 14:30" or "Thu 14:30" later. */
+internal fun meetingTime(start: Instant, now: Instant, zone: ZoneId, is24Hour: Boolean, locale: Locale): String {
+    val time = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale).format(start.atZone(zone))
+    val days = ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), start.atZone(zone).toLocalDate())
+    return when {
+        days <= 0L -> time
+        days == 1L -> "Tomorrow $time"
+        else -> DateTimeFormatter.ofPattern("EEE", locale).format(start.atZone(zone)) + " " + time
     }
 }
 

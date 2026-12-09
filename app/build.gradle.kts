@@ -11,6 +11,9 @@ val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith(
 val appVersionName: String = tagName?.removePrefix("v") ?: "0.1.0-dev"
 val appVersionCode: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+val msClientId: String = (providers.gradleProperty("MS_CLIENT_ID").orNull ?: System.getenv("MS_CLIENT_ID") ?: "")
+    .trim().filter { it.isLetterOrDigit() || it == '-' }
+
 // Release signing comes only from environment variables (GitHub Actions secrets).
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
 
@@ -22,6 +25,9 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ghostedlol.ultilauncher"
+        // Azure app (client) ID for Microsoft sign-in. Empty = the feature shows "not configured".
+        // Set with -PMS_CLIENT_ID=... (gradle.properties) or the MS_CLIENT_ID environment variable.
+        buildConfigField("String", "MS_CLIENT_ID", "\"${msClientId}\"")
         minSdk = 31
         targetSdk = 37
         versionCode = appVersionCode
@@ -69,6 +75,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -108,6 +115,9 @@ dependencies {
     implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+
+    // MSAL's Surface Duo helper only exists on a Microsoft-hosted feed and isn't needed on phones.
+    implementation(libs.msal) { exclude(group = "com.microsoft.device.display") }
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

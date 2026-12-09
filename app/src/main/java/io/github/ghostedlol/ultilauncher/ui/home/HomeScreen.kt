@@ -347,7 +347,34 @@ fun HomeScreen(
     }
 
     val opener = homeViewModel.opener
+    fun connectMicrosoft() {
+        if (!homeViewModel.microsoft.setupInfo.clientIdPresent) {
+            optionsOpen = true
+            toast("Microsoft sign-in isn't set up yet. Copy this build's hash below and follow docs/setup.md.")
+        } else {
+            homeViewModel.connectMicrosoft(context as? Activity)
+        }
+    }
+    fun microsoftOption() {
+        val ms = homeViewModel.microsoft
+        when {
+            !ms.setupInfo.clientIdPresent -> {
+                val info = ms.setupInfo
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(
+                    android.content.ClipData.newPlainText(
+                        "Microsoft app setup",
+                        "Package: ${info.packageName}\nSignature hash: ${info.signatureHash ?: "unavailable"}",
+                    ),
+                )
+                toast("Copied package name and signature hash")
+            }
+            ms.accountName != null -> homeViewModel.disconnectMicrosoft()
+            else -> connectMicrosoft()
+        }
+    }
     val tileActions = TileActions(
+        connectMicrosoft = ::connectMicrosoft,
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
         launch = homeViewModel::launch,
@@ -595,7 +622,7 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, resumes, barEnabled) {
+                state = remember(theme, showFavourites, tileData.notificationAccess, tileData.microsoft, resumes, barEnabled) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -605,6 +632,8 @@ fun HomeScreen(
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+                        microsoftAccount = homeViewModel.microsoft.accountName,
+                        microsoftConfigured = homeViewModel.microsoft.setupInfo.clientIdPresent,
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                     )
                 },
@@ -625,6 +654,7 @@ fun HomeScreen(
                     notificationAccess = ::requestNotificationAccess,
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                    microsoftAccount = ::microsoftOption,
                     defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
                     toggleShellBar = { shell.setBarEnabled(!barEnabled) },
                     usageAccess = {
