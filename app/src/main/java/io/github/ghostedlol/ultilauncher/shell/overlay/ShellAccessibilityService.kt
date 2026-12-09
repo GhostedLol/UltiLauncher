@@ -68,16 +68,19 @@ class ShellAccessibilityService : AccessibilityService() {
     private val frontApp = MutableStateFlow<String?>(null)
     private val revealed = MutableStateFlow(false)
     private var strip: View? = null
+    private var topStrip: View? = null
 
     private enum class Mode { Off, Strip, Bar }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        shell.setOverlayRunning(true)
         scope.launch {
             // Re-evaluate whenever the setting, the open tabs or the front app change.
-            combine(shell.barEnabled, shell.tabs, frontApp, revealed) { enabled, tabs, front, open ->
-                val eligible = enabled && tabs.isNotEmpty() && front != null && front != packageName && shell.apps.trackable(front)
+            combine(shell.barEnabled, shell.tabs, frontApp, revealed, shell.systemUiHidden) { enabled, tabs, front, open, hidden ->
+                // While Android's own navigation is off, the bar (with Home) is always reachable.
+                val eligible = enabled && (tabs.isNotEmpty() || hidden) && front != null && front != packageName && shell.apps.trackable(front)
                 when {
                     !eligible -> Mode.Off
                     open -> Mode.Bar
@@ -90,6 +93,11 @@ class ShellAccessibilityService : AccessibilityService() {
                     Mode.Bar -> { hideStrip(); showOverlay() }
                 }
             }
+        }
+        // Android's pull-down is off while hiding: a swipe down from the top edge opens ours.
+        scope.launch {
+            combine(shell.systemUiHidden, frontApp) { hidden, front -> hidden && front != null && front != packageName }
+                .collect { if (it) showTopStrip() else hideTopStrip() }
         }
         // The bar tucks away again a few seconds after a swipe reveals it.
         scope.launch {
@@ -118,6 +126,8 @@ class ShellAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlay()
         hideStrip()
+        hideTopStrip()
+        shell.setOverlayRunning(false)
         instance = null
         scope.cancel()
         return super.onUnbind(intent)
@@ -206,6 +216,54 @@ class ShellAccessibilityService : AccessibilityService() {
             title = "UltiLauncher tab bar edge"
         }
         runCatching { windowManager.addView(view, params) }.onSuccess { strip = view }
+    }
+
+    /** Invisible strip over the status bar: a swipe down opens the launcher's quick panel. */
+    private fun showTopStrip() {
+        if (topStrip != null) return
+        val insets = windowManager.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars())
+        val height = maxOf(insets.top, (24 * resources.displayMetrics.density).toInt())
+        val threshold = 32 * resources.displayMetrics.density
+        val view = View(this).apply {
+            var startY = 0f
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> startY = event.rawY
+                    MotionEvent.ACTION_MOVE -> if (event.rawY - startY > threshold) {
+                        startY = Float.MAX_VALUE
+                        runCatching {
+                            startActivity(
+                                io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands.intent(
+                                    this@ShellAccessibilityService,
+                                    io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand.OpenShade,
+                                ),
+                            )
+                        }
+                    }
+                }
+                true
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            height,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            title = "UltiLauncher quick panel edge"
+        }
+        runCatching { windowManager.addView(view, params) }.onSuccess { topStrip = view }
+    }
+
+    private fun hideTopStrip() {
+        val view = topStrip ?: return
+        runCatching { windowManager.removeView(view) }
+        topStrip = null
     }
 
     private fun hideStrip() {

@@ -7,7 +7,8 @@ import android.view.WindowManager
 import io.github.ghostedlol.ultilauncher.ui.components.LocalAppBadges
 import io.github.ghostedlol.ultilauncher.ui.components.LocalLook
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import androidx.compose.ui.graphics.toArgb
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
@@ -56,6 +57,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Before the first frame: last theme colour and wallpaper choice, so a cold start (after
+        // Android trimmed the launcher) shows the same colour home will draw, not a different one.
+        windowLook.let { (color, wallpaper) -> applyWindow(color, wallpaper) }
         LauncherCommands.fromIntent(intent)?.let(LauncherCommands::post)
         // The header draws its own clock and the top edge opens the quick panel,
         // so the status bar stays hidden; a swipe from the top edge still reveals it.
@@ -74,7 +78,12 @@ class MainActivity : FragmentActivity() {
         // Wallpaper behind home is opt-in: the window only shows it (and drops its solid
         // background) while the option is on, so the default never flashes the wallpaper.
         lifecycleScope.launch {
-            homeViewModel.look.map { it.wallpaper }.distinctUntilChanged().collect { applyWallpaper(it) }
+            combine(homeViewModel.theme, homeViewModel.look) { theme, look -> theme.palette.background.toArgb() to look.wallpaper }
+                .distinctUntilChanged()
+                .collect { (color, wallpaper) ->
+                    applyWindow(color, wallpaper)
+                    windowLook = color to wallpaper
+                }
         }
         // Back on the home screen itself has nowhere to go; screens on top handle it first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -101,15 +110,26 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun applyWallpaper(show: Boolean) {
-        if (show) {
+    private fun applyWindow(color: Int, wallpaper: Boolean) {
+        if (wallpaper) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawableResource(R.color.background)
+            window.setBackgroundDrawable(ColorDrawable(color))
         }
     }
+
+    /** Small synchronous cache of the window colour and wallpaper flag (DataStore is async). */
+    private var windowLook: Pair<Int, Boolean>
+        get() {
+            val prefs = getSharedPreferences("window_look", MODE_PRIVATE)
+            return prefs.getInt("color", getColor(R.color.background)) to prefs.getBoolean("wallpaper", false)
+        }
+        set(value) {
+            getSharedPreferences("window_look", MODE_PRIVATE).edit()
+                .putInt("color", value.first).putBoolean("wallpaper", value.second).apply()
+        }
 
     private fun applyNavigationBar(hidden: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -122,6 +142,17 @@ class MainActivity : FragmentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // Dialogs, the keyboard and system panels can bring the bar back; hide it again.
         if (hasFocus) applyNavigationBar(shell.barEnabled.value)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        shell.onLauncherStarted()
+    }
+
+    override fun onStop() {
+        // Leaving the launcher: Android's own navigation comes back unless our overlay replaces it.
+        shell.onLauncherStopped()
+        super.onStop()
     }
 
     override fun onResume() {

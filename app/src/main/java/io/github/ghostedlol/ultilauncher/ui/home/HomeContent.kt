@@ -239,7 +239,7 @@ fun HomeContent(
             if (favouritesVisible) {
                 // Fixed gap: tiles scroll in the region above and never run under the row.
                 Spacer(Modifier.height(FavouritesGap))
-                FavouritesRow(favourites, editing, callbacks, Modifier.padding(horizontal = 26.dp).fillMaxWidth())
+                FavouritesRow(favourites, editing, callbacks, Modifier.padding(horizontal = 20.dp).fillMaxWidth())
             }
             SearchRow(callbacks, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
         }
@@ -457,23 +457,39 @@ private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbac
             val app = favourites?.getOrNull(index)
             when {
                 app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
-                    // Each favourite gets its own curved outline (same radius as the icon).
-                    AppIcon(app, Modifier.border(1.5.dp, LauncherColors.Accent, appIconShape()), showBadge = true)
+                    FavouriteFrame { AppIcon(app, showBadge = true) }
                 }
-                favourites == null -> Box(Modifier.size(52.dp).clip(appIconShape()).background(LauncherColors.IconTile))
-                !editing -> Spacer(Modifier.size(52.dp))
-                else -> Box(
-                    Modifier
-                        .size(52.dp)
-                        .clip(appIconShape())
-                        .background(LauncherColors.Tile)
-                        .clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
-                    contentAlignment = Alignment.Center,
+                favourites == null -> FavouriteFrame { Box(Modifier.size(52.dp).clip(appIconShape()).background(LauncherColors.IconTile)) }
+                !editing -> Spacer(Modifier.size(FavouriteFrameSize))
+                else -> FavouriteFrame(
+                    Modifier.clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
                 ) {
-                    LineIcon(LineIcons.PLUS, LauncherColors.Placeholder, size = 18.dp)
+                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        LineIcon(LineIcons.PLUS, LauncherColors.Placeholder, size = 18.dp)
+                    }
                 }
             }
         }
+    }
+}
+
+private val FavouriteFrameSize = 62.dp
+
+/**
+ * A soft, see-through frame around one favourite (5dp each side, same shape as the icon).
+ * No bar behind the row: the gaps between favourites show whatever is behind home.
+ */
+@Composable
+private fun FavouriteFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = appIconShape(FavouriteFrameSize)
+    Box(
+        modifier
+            .size(FavouriteFrameSize)
+            .clip(shape)
+            .background(LauncherColors.Tile.copy(alpha = 0.55f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 

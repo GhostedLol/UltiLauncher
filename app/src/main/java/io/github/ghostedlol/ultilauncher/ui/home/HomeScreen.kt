@@ -455,6 +455,7 @@ fun HomeScreen(
             LauncherCommand.AskClaude -> if (!askClaudeApi(null, "")) openClaude(null, CLAUDE_HOME)
             LauncherCommand.CodeTask -> openClaude(null, "https://claude.ai/code")
             LauncherCommand.OpenOptions -> optionsOpen = true
+            LauncherCommand.OpenShade -> shade.open(scope)
             LauncherCommand.OpenClaudeSettings -> openClaudeSettings()
             LauncherCommand.SummariseNotifications ->
                 expandedId = (tiles?.firstOrNull { it.type == TileType.Notifications } ?: standaloneNotifications).id
@@ -850,8 +851,11 @@ fun HomeScreen(
                             GuardState.NotInstalled -> "Install Shizuku, start it, then turn this on"
                             GuardState.NotRunning -> "Start Shizuku (Wireless debugging), then turn this on"
                             GuardState.NeedsPermission -> "Tap to allow UltiLauncher in Shizuku"
-                            GuardState.Ready -> if (hideSystemUi) "On. Shizuku is ready" else "Shizuku is ready"
-                            GuardState.Active -> "Active: shade, recents and nav bar are off"
+                            GuardState.Ready, GuardState.Active -> when {
+                                !hideSystemUi -> "Shizuku is ready"
+                                ShellAccessibilityService.isEnabled(context) -> "On here and in other apps (swipe down from the top for the quick panel)"
+                                else -> "On in the launcher only. Turn on UltiLauncher controls to replace them in other apps too"
+                            }
                         },
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),

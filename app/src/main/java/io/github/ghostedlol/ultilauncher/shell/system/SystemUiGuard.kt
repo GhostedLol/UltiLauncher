@@ -53,6 +53,9 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
     val state: StateFlow<GuardState> = _state
 
     private var binder: IBinder? = null
+
+    /** Lives as long as this app process: the Shizuku service clears everything when it dies. */
+    private val lifeline = android.os.Binder()
     private var wanted = SystemUiHides(shade = false, recents = false, navigationBar = false)
 
     private val connection = object : ServiceConnection {
@@ -119,7 +122,7 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
             val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, SystemUiService::class.java.name))
                 .processNameSuffix("systemui")
                 .debuggable(BuildConfig.DEBUG)
-                .version(1)
+                .version(2)
             Shizuku.bindUserService(args, connection)
         }
     }
@@ -132,6 +135,7 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
         try {
             data.writeInt(d1)
             data.writeInt(d2)
+            data.writeStrongBinder(lifeline)
             remote.transact(SystemUiService.CODE_SET, data, reply, 0)
             reply.readException()
             reply.readInt()

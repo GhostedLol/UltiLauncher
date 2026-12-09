@@ -56,13 +56,40 @@ class ShellController @Inject constructor(
 
     val systemUiState: StateFlow<GuardState> = systemUi.state
 
+    /** True while the launcher activity is started (on screen). */
+    private val launcherInFront = MutableStateFlow(false)
+
+    /** True while the accessibility overlay is running, so other apps get our bar and edge swipes. */
+    private val overlayRunning = MutableStateFlow(false)
+
+    /**
+     * Whether Android's own shade, recents and navigation are switched off right now. Never while
+     * nothing of ours replaces them: only with the launcher on screen, or in other apps while the
+     * overlay draws the tab bar (with Home) and the top-edge swipe for the quick panel.
+     */
+    val systemUiHidden: StateFlow<Boolean> = combine(hideSystemUi, barEnabled, launcherInFront, overlayRunning) { hide, enabled, front, overlay ->
+        hide && enabled && (front || overlay)
+    }.stateIn(scope, SharingStarted.Eagerly, false)
+
     init {
-        // Apply or clear the Shizuku restrictions whenever the choice or safe mode changes.
+        // Apply or clear the Shizuku restrictions whenever any of the above changes.
         scope.launch {
-            combine(hideSystemUi, barEnabled) { hide, enabled -> hide && enabled }.collect { on ->
+            systemUiHidden.collect { on ->
                 systemUi.apply(if (on) SystemUiHides() else SystemUiHides(shade = false, recents = false, navigationBar = false))
             }
         }
+    }
+
+    fun onLauncherStarted() {
+        launcherInFront.value = true
+    }
+
+    fun onLauncherStopped() {
+        launcherInFront.value = false
+    }
+
+    fun setOverlayRunning(running: Boolean) {
+        overlayRunning.value = running
     }
 
     fun setHideSystemUi(hide: Boolean) {

@@ -26,6 +26,11 @@ Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
 - Claude full view: **Code sessions** now opens the PC's Claude Code sessions when a PC is paired.
 - "Default home app" asks with Android's role prompt instead of opening Settings.
 
+### Fixes after the first phone test
+- **Never stuck without navigation:** Android's shade, recents and nav bar are now switched off only while the launcher is on screen, or in other apps while the "UltiLauncher controls" overlay is running (it then always shows the tab bar with Home, and a swipe down from the top edge opens the launcher's quick panel). If the launcher dies, the Shizuku service clears the restrictions immediately.
+- Favourites: the purple outline is gone; each favourite sits in a soft see-through frame, with no bar behind the row.
+- Cold start: no app icon on the splash, and the window uses your theme colour (and wallpaper choice) from the first frame.
+
 ### Not yet verified on a device
 - Everything above compiles and the new logic is unit-tested, but none of it has been run on a phone yet. The ones to watch are the launch animation (some ROMs ignore it), blur performance with live web tiles, and the wallpaper on/off switch.
 

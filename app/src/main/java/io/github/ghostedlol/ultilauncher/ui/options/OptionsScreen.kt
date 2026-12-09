@@ -288,7 +288,7 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             Divider()
             OptionRow(
                 LineIcons.SETTINGS, LauncherColors.IconPurple, "Hide Android's shade, recents and nav bar",
-                state.hideSystemUiStatus.ifEmpty { "Needs Shizuku running. Clears itself if Shizuku stops" },
+                state.hideSystemUiStatus.ifEmpty { "Needs Shizuku. Only while the launcher is open, or in other apps while UltiLauncher controls is on" },
                 status = state.hideSystemUi, onClick = callbacks.toggleHideSystemUi,
             )
             Divider()

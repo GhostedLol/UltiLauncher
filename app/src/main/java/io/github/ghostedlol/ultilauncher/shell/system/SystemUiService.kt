@@ -9,8 +9,9 @@ import android.os.Parcel
  * status bar service to disable the pull-down shade, recents and the navigation bar/gestures.
  *
  * The disable request is tied to [token]: if this process dies (Shizuku stopped, phone reboot,
- * service unbound) Android clears the restrictions by itself, so a crash can never leave the
- * phone without navigation.
+ * service unbound) Android clears the restrictions by itself. The launcher also sends a binder
+ * from its own process; if the launcher dies (crash, update, force stop) this service clears the
+ * restrictions straight away, so a dead launcher can never leave the phone without navigation.
  *
  * Hidden APIs are reached by reflection; the shell process is not subject to the app hidden-API
  * blocklist. Not verified on a device from this repository's CI.
@@ -32,10 +33,27 @@ class SystemUiService : Binder() {
         if (code != CODE_SET) return super.onTransact(code, data, reply, flags)
         val disable1 = data.readInt()
         val disable2 = data.readInt()
-        val ok = apply(disable1, disable2)
+        val lifeline = runCatching { data.readStrongBinder() }.getOrNull()
+        // No lifeline, or the launcher is already gone: clear instead of hiding.
+        val ok = if (watch(lifeline)) apply(disable1, disable2) else apply(0, 0)
         reply?.writeNoException()
         reply?.writeInt(if (ok) 1 else 0)
         return true
+    }
+
+    private var watched: IBinder? = null
+    private val onLauncherDied = IBinder.DeathRecipient {
+        apply(0, 0)
+        watched = null
+    }
+
+    /** Watches [lifeline]; false when there is none or it is already dead. */
+    private fun watch(lifeline: IBinder?): Boolean {
+        if (lifeline == null) return false
+        if (lifeline == watched) return true
+        runCatching { watched?.unlinkToDeath(onLauncherDied, 0) }
+        watched = runCatching { lifeline.linkToDeath(onLauncherDied, 0); lifeline }.getOrNull()
+        return watched != null
     }
 
     private fun apply(disable1: Int, disable2: Int): Boolean {
