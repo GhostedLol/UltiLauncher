@@ -522,6 +522,9 @@ class HomeViewModel @Inject constructor(
     fun mediaNext() { mediaRepository.next() }
     fun mediaPrevious() { mediaRepository.previous() }
     fun mediaOpen() = mediaRepository.open()
+    fun mediaSeek(positionMs: Long) = mediaRepository.seekTo(positionMs)
+    fun mediaCustomAction(id: String) = mediaRepository.customAction(id)
+    fun mediaQueueItem(id: Long) = mediaRepository.skipToQueueItem(id)
 
     fun calendarViewIntent(event: CalendarEvent) = calendarRepository.viewIntent(event)
     fun calendarNewIntent() = calendarRepository.newEventIntent()

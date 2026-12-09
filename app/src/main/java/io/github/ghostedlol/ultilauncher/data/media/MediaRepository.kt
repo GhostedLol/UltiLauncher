@@ -21,13 +21,35 @@ import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** One queue entry the player app publishes (not every app does). */
+data class QueueEntry(val id: Long, val title: String, val subtitle: String)
+
+/** An app-specific button (shuffle, repeat, like…) the player app publishes as a custom action. */
+data class PlayerAction(val id: String, val label: String)
+
 data class NowPlaying(
     val title: String,
     val artist: String,
     val art: Bitmap?,
     val isPlaying: Boolean,
     val packageName: String,
-)
+    /** Track length in ms, or 0 when the app doesn't say. */
+    val durationMs: Long = 0L,
+    /** Position at [positionAt] (SystemClock.elapsedRealtime), in ms. */
+    val positionMs: Long = 0L,
+    val positionAt: Long = 0L,
+    val speed: Float = 1f,
+    val canSeek: Boolean = false,
+    val queue: List<QueueEntry> = emptyList(),
+    val actions: List<PlayerAction> = emptyList(),
+) {
+    /** Where playback is now, extrapolated from the last update. */
+    fun positionNow(now: Long = android.os.SystemClock.elapsedRealtime()): Long {
+        val moved = if (isPlaying) ((now - positionAt) * speed).toLong() else 0L
+        val total = positionMs + moved
+        return if (durationMs > 0) total.coerceIn(0L, durationMs) else total.coerceAtLeast(0L)
+    }
+}
 
 /** The most recent media session (needs notification access). */
 @Singleton
@@ -81,6 +103,21 @@ class MediaRepository @Inject constructor(@ApplicationContext private val contex
 
     fun previous() = controller?.transportControls?.skipToPrevious()
 
+    /** Jumps to [positionMs] when the app allows seeking. */
+    fun seekTo(positionMs: Long) {
+        controller?.transportControls?.seekTo(positionMs)
+    }
+
+    /** Runs an app-specific action (see [NowPlaying.actions]). */
+    fun customAction(id: String) {
+        controller?.transportControls?.sendCustomAction(id, null)
+    }
+
+    /** Jumps to an entry of the app's queue. */
+    fun skipToQueueItem(id: Long) {
+        controller?.transportControls?.skipToQueueItem(id)
+    }
+
     fun open() {
         controller?.sessionActivity?.let { runCatching { it.send() } }
     }
@@ -90,6 +127,25 @@ class MediaRepository @Inject constructor(@ApplicationContext private val contex
         val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE) ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: return null
         val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE).orEmpty()
         val art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
-        return NowPlaying(title, artist, art, playbackState?.state == PlaybackState.STATE_PLAYING, packageName)
+        val state = playbackState
+        val actions = state?.customActions.orEmpty().map { PlayerAction(it.action, it.name.toString()) }
+        val queue = queue.orEmpty().take(30).map { item ->
+            QueueEntry(item.queueId, item.description.title?.toString().orEmpty(), item.description.subtitle?.toString().orEmpty())
+        }
+        val canSeek = state != null && (state.actions and PlaybackState.ACTION_SEEK_TO) != 0L
+        return NowPlaying(
+            title = title,
+            artist = artist,
+            art = art,
+            isPlaying = state?.state == PlaybackState.STATE_PLAYING,
+            packageName = packageName,
+            durationMs = meta.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L),
+            positionMs = state?.position?.coerceAtLeast(0L) ?: 0L,
+            positionAt = state?.lastPositionUpdateTime ?: 0L,
+            speed = state?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            canSeek = canSeek,
+            queue = queue,
+            actions = actions,
+        )
     }
 }

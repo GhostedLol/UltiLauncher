@@ -118,7 +118,7 @@ fun NowPlayingTile(config: TileConfig, data: TileData, actions: TileActions, mod
                 Text("Nothing playing", style = type.ui(13.sp, LauncherColors.TextMuted))
             }
             wide -> Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Artwork(playing, 100.dp, actions.mediaOpen)
+                Artwork(playing, 100.dp) { actions.expand(config) }
                 Column(Modifier.weight(1f)) {
                     TrackText(playing)
                     Spacer(Modifier.size(10.dp))
@@ -127,7 +127,7 @@ fun NowPlayingTile(config: TileConfig, data: TileData, actions: TileActions, mod
             }
             else -> Column(Modifier.fillMaxSize().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Artwork(playing, 40.dp, actions.mediaOpen)
+                    Artwork(playing, 40.dp) { actions.expand(config) }
                     Column(Modifier.weight(1f)) { TrackText(playing) }
                 }
                 Spacer(Modifier.weight(1f))

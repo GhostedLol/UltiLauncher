@@ -4,8 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,7 +75,7 @@ fun AppPressable(
             ),
     ) {
         content()
-        DropdownMenu(
+        ActionSheet(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             containerColor = LauncherColors.Input,
@@ -90,7 +90,7 @@ fun AppPressable(
                 add("Uninstall" to actions.uninstall)
             }
             items.forEach { (label, action) ->
-                DropdownMenuItem(
+                ActionSheetItem(
                     text = { Text(label, style = type.ui(14.sp)) },
                     onClick = {
                         menuOpen = false

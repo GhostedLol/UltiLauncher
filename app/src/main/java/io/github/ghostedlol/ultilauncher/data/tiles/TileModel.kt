@@ -58,7 +58,7 @@ enum class TileType(
     Communication("Messages", "Latest messages from WhatsApp, Messages, Discord, Gmail…", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = true),
     Notifications("Notifications", "Everything waiting for you", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Small, expandable = true),
     Video("Video", "YouTube, Netflix, Crunchyroll and more", listOf(TileSize.Small, TileSize.Wide), TileSize.Wide, expandable = false),
-    NowPlaying("Now playing", "Music and video controls", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    NowPlaying("Now playing", "Music and video controls, with a full player", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = true),
     Stocks("Stocks", "Prices for your watchlist", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = true, hasSettings = true),
     Web("Web tab", "One live browser tab, right on home", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = true, hasSettings = true),
     Weather("Weather", "Local conditions and today's range", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),

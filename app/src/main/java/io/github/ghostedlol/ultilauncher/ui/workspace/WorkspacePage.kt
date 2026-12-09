@@ -36,8 +36,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -454,9 +454,9 @@ private fun TitleBar(tile: TileConfig, related: Boolean, callbacks: WorkspaceCal
         }
         Box {
             BarButton(LineIcons.DOTS, "Window menu") { menuOpen = true }
-            DropdownMenu(menuOpen, { menuOpen = false }, containerColor = LauncherColors.Tile) {
+            ActionSheet(menuOpen, { menuOpen = false }, containerColor = LauncherColors.Tile) {
                 val item = @Composable { label: String, onClick: () -> Unit ->
-                    DropdownMenuItem(
+                    ActionSheetItem(
                         text = { Text(label, style = type.ui(14.sp)) },
                         onClick = {
                             menuOpen = false

@@ -46,8 +46,8 @@ import io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction
 import io.github.ghostedlol.ultilauncher.data.settings.IconShape
 import io.github.ghostedlol.ultilauncher.data.settings.Look
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.getValue
@@ -537,9 +537,9 @@ private fun <T> ChoiceRow(icon: String, color: Color, title: String, value: Stri
             }
             LineIcon(LineIcons.CHEVRON_DOWN, LauncherColors.Placeholder, size = 14.dp)
         }
-        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = LauncherColors.Input, shape = RoundedCornerShape(14.dp)) {
+        ActionSheet(open, onDismissRequest = { open = false }, containerColor = LauncherColors.Input, shape = RoundedCornerShape(14.dp)) {
             choices.forEach { (choice, label) ->
-                DropdownMenuItem(
+                ActionSheetItem(
                     text = { Text(label, style = type.ui(14.sp, if (label == value) LauncherColors.Accent else LauncherColors.Text)) },
                     onClick = { open = false; onPick(choice) },
                 )

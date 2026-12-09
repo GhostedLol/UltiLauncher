@@ -33,8 +33,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -221,15 +221,15 @@ internal fun AttachButton(onPicked: (Uri) -> Unit, size: Dp = 30.dp) {
         ) {
             LineIcon(LineIcons.PLUS, LauncherColors.IconLight, size = 18.dp, contentDescription = "Attach an image or PDF")
         }
-        DropdownMenu(open, { open = false }, containerColor = LauncherColors.Tile) {
-            DropdownMenuItem(
+        ActionSheet(open, { open = false }, containerColor = LauncherColors.Tile) {
+            ActionSheetItem(
                 text = { Text("Photo", style = LauncherTheme.type.ui(14.sp)) },
                 onClick = {
                     open = false
                     photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
             )
-            DropdownMenuItem(
+            ActionSheetItem(
                 text = { Text("PDF or image file", style = LauncherTheme.type.ui(14.sp)) },
                 onClick = {
                     open = false

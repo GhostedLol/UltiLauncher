@@ -134,6 +134,7 @@ fun ExpandedTile(
             TileType.Communication -> MessagesFull(data, actions, callbacks)
             TileType.Notifications -> NotificationsFull(data, actions, callbacks)
             TileType.Stocks -> StocksFull(config, data, callbacks)
+            TileType.NowPlaying -> NowPlayingFull(data, actions, callbacks.close)
             else -> Frame("", callbacks) {}
         }
     }

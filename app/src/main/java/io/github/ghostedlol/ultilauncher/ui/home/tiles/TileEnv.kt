@@ -100,6 +100,9 @@ data class TileActions(
     val mediaNext: () -> Unit = {},
     val mediaPrevious: () -> Unit = {},
     val mediaOpen: () -> Unit = {},
+    val mediaSeek: (Long) -> Unit = {},
+    val mediaCustomAction: (String) -> Unit = {},
+    val mediaQueueItem: (Long) -> Unit = {},
     val setTileSetting: (TileConfig, String, String) -> Unit = { _, _, _ -> },
     val openTileSettings: (TileConfig) -> Unit = {},
     /** Shade tiles. */

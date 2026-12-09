@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -252,10 +252,10 @@ private fun HomeBody(
                         style = type.ui(13.sp, LauncherColors.IconLight),
                         modifier = Modifier.clickable(onClickLabel = "Choose a project for this chat", role = Role.Button) { projectMenu = true },
                     )
-                    DropdownMenu(projectMenu, { projectMenu = false }, containerColor = LauncherColors.Tile) {
-                        DropdownMenuItem(text = { Text("No project", style = type.ui(14.sp)) }, onClick = { projectId = null; projectMenu = false })
+                    ActionSheet(projectMenu, { projectMenu = false }, containerColor = LauncherColors.Tile) {
+                        ActionSheetItem(text = { Text("No project", style = type.ui(14.sp)) }, onClick = { projectId = null; projectMenu = false })
                         projects.forEach { p ->
-                            DropdownMenuItem(text = { Text(p.name, style = type.ui(14.sp)) }, onClick = { projectId = p.id; projectMenu = false })
+                            ActionSheetItem(text = { Text(p.name, style = type.ui(14.sp)) }, onClick = { projectId = p.id; projectMenu = false })
                         }
                     }
                 }

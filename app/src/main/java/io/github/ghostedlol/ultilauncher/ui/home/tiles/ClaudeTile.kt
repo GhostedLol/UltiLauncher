@@ -29,8 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheet
+import io.github.ghostedlol.ultilauncher.ui.components.ActionSheetItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -421,9 +421,9 @@ private fun ColumnScope.CodeComposer(config: TileConfig, data: TileData, actions
                     LineIcon(LineIcons.FOLDER, LauncherColors.IconLight, size = 15.dp)
                     Text(folder.name, style = type.ui(12.sp, LauncherColors.IconLight), maxLines = 1, modifier = Modifier.widthIn(max = 110.dp))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = LauncherColors.Tile) {
+                ActionSheet(expanded = menu, onDismissRequest = { menu = false }, containerColor = LauncherColors.Tile) {
                     folders.forEach { f ->
-                        DropdownMenuItem(
+                        ActionSheetItem(
                             text = { Text(f.name, style = type.ui(13.sp)) },
                             onClick = { folderPath = f.path; menu = false },
                         )
