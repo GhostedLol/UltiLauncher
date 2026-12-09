@@ -349,8 +349,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settings.setTheme(theme) }
     }
 
-    fun addTile(type: TileType) {
-        viewModelScope.launch { settings.updateTiles { it + TileConfig.new(type) } }
+    fun addTile(type: TileType, values: Map<String, String> = emptyMap()) {
+        viewModelScope.launch { settings.updateTiles { it + TileConfig.new(type, values) } }
         _messages.tryEmit("Added ${type.label} at the bottom")
     }
 

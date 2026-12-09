@@ -56,7 +56,7 @@ enum class TileType(
     Device("Device", "Battery, power and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
 
     // Shade tiles (phase 3.4). They can live on any surface.
-    Toggle("Quick toggle", "Internet, Bluetooth, flashlight, Do Not Disturb, auto-rotate, battery saver", listOf(TileSize.Toggle, TileSize.Small), TileSize.Toggle, expandable = false, hasSettings = true),
+    Toggle("Quick toggle", "Any Android shade toggle: internet, Bluetooth, data, airplane, location, dark theme…", listOf(TileSize.Toggle, TileSize.Small), TileSize.Toggle, expandable = false, hasSettings = true),
     Brightness("Brightness", "Screen brightness slider", listOf(TileSize.Bar), TileSize.Bar, expandable = false),
     ClaudeBar("Claude bar", "Ask Claude, screenshot, summarise, code task", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
     LauncherOptions("Launcher options", "Edit home, theme and all options", listOf(TileSize.Wide, TileSize.Medium), TileSize.Medium, expandable = false),
@@ -89,7 +89,8 @@ data class TileConfig(
     fun setting(key: String): String? = settings[key]
 
     companion object {
-        fun new(type: TileType) = TileConfig(UUID.randomUUID().toString().take(8), type, type.defaultSize, TileDefaults.settings(type))
+        fun new(type: TileType, settings: Map<String, String> = emptyMap()) =
+            TileConfig(UUID.randomUUID().toString().take(8), type, type.defaultSize, TileDefaults.settings(type) + settings)
     }
 }
 
@@ -179,4 +180,20 @@ fun tileRows(tiles: List<TileConfig>): List<List<TileConfig>> {
     }
     pending?.let { rows += listOf(it) }
     return rows
+}
+
+/** How the Add-tile sheet groups tile types. Retired types are left out and can't be added. */
+object TileCatalog {
+    /** Kept so saved layouts still load, but no longer offered (their job moved elsewhere). */
+    val retired = setOf(TileType.ClaudeBar, TileType.LauncherOptions, TileType.NotificationList)
+
+    val groups: List<Pair<String, List<TileType>>> = listOf(
+        "Everyday" to listOf(TileType.Clock, TileType.Weather, TileType.Device, TileType.Timer, TileType.Countdown, TileType.Notes),
+        "Messages and people" to listOf(TileType.Communication, TileType.People, TileType.Notifications),
+        "Apps" to listOf(TileType.AppFolder, TileType.RecentApps, TileType.Continue, TileType.AndroidSettings, TileType.Google, TileType.Microsoft),
+        "Media" to listOf(TileType.NowPlaying, TileType.Video, TileType.Photos),
+        "Web and info" to listOf(TileType.Web, TileType.Stocks),
+        "PC and Claude" to listOf(TileType.PcLink, TileType.PcRemote, TileType.Claude),
+        "Shade" to listOf(TileType.Brightness, TileType.Toggle),
+    )
 }

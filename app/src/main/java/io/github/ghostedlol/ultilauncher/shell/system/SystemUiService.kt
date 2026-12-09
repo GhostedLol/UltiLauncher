@@ -3,6 +3,7 @@ package io.github.ghostedlol.ultilauncher.shell.system
 import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
+import java.util.concurrent.TimeUnit
 
 /**
  * Runs inside the Shizuku "user service" process (shell identity, not the app's). It asks Android's
@@ -29,6 +30,12 @@ class SystemUiService : Binder() {
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        if (code == CODE_SHELL) {
+            val exit = run(data.readString().orEmpty())
+            reply?.writeNoException()
+            reply?.writeInt(exit)
+            return true
+        }
         if (code != CODE_SET) return super.onTransact(code, data, reply, flags)
         val disable1 = data.readInt()
         val disable2 = data.readInt()
@@ -54,7 +61,32 @@ class SystemUiService : Binder() {
         return false
     }
 
+    /**
+     * Runs one of the launcher's fixed quick-toggle commands (e.g. `svc data enable`) with the
+     * shell identity and returns its exit code, or -1 if it couldn't run or took over 5 seconds.
+     * Only commands in [ALLOWED] run, so nothing else can be passed through this binder.
+     */
+    private fun run(command: String): Int {
+        if (ALLOWED.none { command.startsWith(it) } || command.any { it in ";|&`$<>\n" }) return -1
+        return runCatching {
+            val process = ProcessBuilder(command.split(" ").filter { it.isNotEmpty() }).redirectErrorStream(true).start()
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroy()
+                -1
+            } else {
+                process.exitValue()
+            }
+        }.getOrDefault(-1)
+    }
+
     companion object {
         const val CODE_SET = IBinder.FIRST_CALL_TRANSACTION
+        const val CODE_SHELL = IBinder.FIRST_CALL_TRANSACTION + 1
+
+        /** Command prefixes the quick toggles use. */
+        val ALLOWED = listOf(
+            "svc data ", "svc nfc ", "cmd connectivity airplane-mode ", "cmd location set-location-enabled ",
+            "cmd bluetooth_manager ", "cmd uimode night ", "cmd power set-mode ",
+        )
     }
 }

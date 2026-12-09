@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
+import io.github.ghostedlol.ultilauncher.data.tiles.TileCatalog
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -118,33 +121,61 @@ internal fun SheetTitle(text: String) {
     )
 }
 
-/** Every tile type with a one-line description; tap to add it to the bottom of home. */
+/**
+ * Tile types grouped by what they're for; tap one to add it at the bottom. The Shade group lists
+ * every Android-style toggle on its own, so "Airplane mode" is one tap rather than add-then-pick.
+ */
 @Composable
-fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit, title: String = "Add a tile") {
+fun AddTileSheet(onAdd: (TileType, Map<String, String>) -> Unit, onDismiss: () -> Unit, title: String = "Add a tile") {
     val type = LauncherTheme.type
     Sheet(onDismiss) {
         SheetTitle(title)
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
-            items(TileType.entries) { t ->
-                val (icon, color) = t.look()
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(LauncherShapes.Input)
-                        .clickable(onClickLabel = "Add ${t.label}", role = Role.Button) { onAdd(t) }
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    IconChip(icon, color, size = 40.dp, iconSize = 20.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(t.label, style = type.ui(15.sp, weight = FontWeight.Medium))
-                        Text(t.description, style = type.ui(12.sp, LauncherColors.TextMuted))
+            TileCatalog.groups.forEach { (group, types) ->
+                item(key = "h-$group") {
+                    Text(
+                        group,
+                        style = type.ui(12.sp, LauncherColors.TextMuted, FontWeight.SemiBold),
+                        modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                }
+                types.forEach { t ->
+                    if (t == TileType.Toggle) {
+                        items(QuickKind.entries, key = { "k-${it.key}" }) { k ->
+                            AddRow(k.label, "Shade toggle", ShadeIcons.forKind(k), LauncherColors.IconBlue) {
+                                onAdd(t, mapOf(TileDefaults.KIND to k.key))
+                            }
+                        }
+                    } else {
+                        item(key = "t-${t.name}") {
+                            val (icon, color) = t.look()
+                            AddRow(t.label, t.description, icon, color) { onAdd(t, emptyMap()) }
+                        }
                     }
-                    LineIcon(LineIcons.PLUS, LauncherColors.Accent, size = 18.dp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AddRow(label: String, description: String, icon: String, color: Color, onClick: () -> Unit) {
+    val type = LauncherTheme.type
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(LauncherShapes.Input)
+            .clickable(onClickLabel = "Add $label", role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconChip(icon, color, size = 40.dp, iconSize = 20.dp)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = type.ui(15.sp, weight = FontWeight.Medium))
+            Text(description, style = type.ui(12.sp, LauncherColors.TextMuted))
+        }
+        LineIcon(LineIcons.PLUS, LauncherColors.Accent, size = 18.dp)
     }
 }
 
@@ -248,7 +279,7 @@ fun TileSettingsSheet(
             }
             TileType.Toggle -> {
                 var kind by remember { mutableStateOf(QuickKind.fromKey(tile.setting(TileDefaults.KIND))) }
-                Column(Modifier.padding(horizontal = 12.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     QuickKind.entries.forEach { k ->
                         CategoryRow(k.label, ShadeIcons.forKind(k), LauncherColors.IconLight, selected = k == kind) { kind = k }
                     }

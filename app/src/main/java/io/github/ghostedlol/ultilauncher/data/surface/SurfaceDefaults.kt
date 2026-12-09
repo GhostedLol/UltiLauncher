@@ -9,7 +9,7 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 object SurfaceDefaults {
 
     /** Order of the shade's default toggles, as in the FinalShade mockup. */
-    val shadeToggleKinds = listOf("internet", "bluetooth", "flashlight", "dnd", "rotate", "battery")
+    val shadeToggleKinds = listOf("internet", "bluetooth", "flashlight", "dnd", "rotate", "battery", "airplane", "location", "hotspot", "dark")
 
     private fun shadeTiles(): List<TileConfig> = buildList {
         add(TileConfig("shade-brightness", TileType.Brightness, TileSize.Bar))

@@ -77,9 +77,9 @@ class SurfaceViewModel @Inject constructor(
             update(surface) { SurfaceEngine.remove(it, id, SurfaceSpec.forId(surface)) }
         }
 
-    fun addTile(surface: SurfaceId, type: TileType) {
+    fun addTile(surface: SurfaceId, type: TileType, settings: Map<String, String> = emptyMap()) {
         update(surface) {
-            val tile = TileConfig.new(type)
+            val tile = TileConfig.new(type, settings)
             if (surface == SurfaceId.WORKSPACE) WorkspaceEngine.addWithPairings(it, tile) else SurfaceEngine.add(it, tile, SurfaceSpec.forId(surface))
         }
         _messages.tryEmit("Added ${type.label} at the bottom")
@@ -117,11 +117,13 @@ class SurfaceViewModel @Inject constructor(
     // Shade controls
 
     fun toggle(kind: QuickKind) {
-        when (val outcome = quickSettings.toggle(kind)) {
-            QuickOutcome.Toggled -> Unit
-            is QuickOutcome.OpenedSettings -> _messages.tryEmit(outcome.message)
-            is QuickOutcome.NeedsGrant -> _messages.tryEmit(outcome.message)
-            is QuickOutcome.Unavailable -> _messages.tryEmit(outcome.message)
+        viewModelScope.launch {
+            when (val outcome = quickSettings.toggle(kind)) {
+                QuickOutcome.Toggled -> Unit
+                is QuickOutcome.OpenedSettings -> _messages.tryEmit(outcome.message)
+                is QuickOutcome.NeedsGrant -> _messages.tryEmit(outcome.message)
+                is QuickOutcome.Unavailable -> _messages.tryEmit(outcome.message)
+            }
         }
     }
 

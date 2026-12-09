@@ -961,12 +961,12 @@ fun HomeScreen(
 
     addSheetFor?.let { target ->
         AddTileSheet(
-            onAdd = { type ->
+            onAdd = { type, values ->
                 addSheetFor = null
                 if (target != SurfaceId.HOME) {
-                    surfaceViewModel.addTile(target, type)
+                    surfaceViewModel.addTile(target, type, values)
                 } else {
-                    homeViewModel.addTile(type)
+                    homeViewModel.addTile(type, values)
                     optionsOpen = false
                     editing = true
                     scope.launch { pager.scrollToPage(HOME_PAGE) }

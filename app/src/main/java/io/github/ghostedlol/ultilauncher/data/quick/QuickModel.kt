@@ -10,6 +10,14 @@ enum class QuickKind(val key: String, val label: String) {
     Dnd("dnd", "Do Not Disturb"),
     Rotate("rotate", "Auto-rotate"),
     Battery("battery", "Battery saver"),
+    MobileData("data", "Mobile data"),
+    Airplane("airplane", "Airplane mode"),
+    Location("location", "Location"),
+    Hotspot("hotspot", "Hotspot"),
+    DarkTheme("dark", "Dark theme"),
+    Nfc("nfc", "NFC"),
+    Sound("sound", "Sound"),
+    Cast("cast", "Screen cast"),
     ;
 
     companion object {

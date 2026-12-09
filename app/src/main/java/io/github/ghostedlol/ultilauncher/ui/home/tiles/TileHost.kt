@@ -1,6 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +93,11 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
 }
 
 /** Edit-mode overlay: dims the tile, blocks its controls and shows move/size/settings/remove. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Edit mode on a tile: the same look as a tile picked with hold-and-release (an outline and the
+ * small action pill); the surface adds the move gesture and the resize handles. [isFirst] and
+ * [isLast] are kept for callers; moving is by dragging (or the screen-reader actions).
+ */
 @Composable
 fun TileEditOverlay(
     config: TileConfig,
@@ -102,33 +107,19 @@ fun TileEditOverlay(
     onSettings: (TileConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val type = LauncherTheme.type
     Box(
         modifier
             .fillMaxSize()
             .clip(LauncherShapes.Tile)
-            .background(Color.Black.copy(alpha = 0.55f))
-            .pointerInput(Unit) {}, // swallow touches without exposing a button to screen readers
-        contentAlignment = Alignment.Center,
+            .background(Color.Black.copy(alpha = 0.18f))
+            .border(1.5.dp, LauncherColors.Accent.copy(alpha = 0.7f), LauncherShapes.Tile),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "${config.type.label} · ${config.size.label}",
-                style = type.ui(12.sp, Color.White, FontWeight.Medium),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                EditButton(LineIcons.CHEVRON_UP, "Move up", enabled = !isFirst) { edit.moveUp(config) }
-                EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
-                EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
-                if (config.type.hasSettings) EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
-                edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
-                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to For you") { move(config) } }
-                EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
-            }
-        }
+        Text(
+            config.type.label,
+            style = LauncherTheme.type.ui(11.sp, Color.White, FontWeight.Medium),
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        SelectedTileActions(config, edit, onSettings, Modifier.align(Alignment.TopEnd))
     }
 }
 

@@ -7,8 +7,12 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.Parcel
 import io.github.ghostedlol.ultilauncher.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,7 +70,7 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
     private val _state = MutableStateFlow(compute())
     val state: StateFlow<GuardState> = _state
 
-    private var binder: IBinder? = null
+    @Volatile private var binder: IBinder? = null
     private var wanted = SystemUiHides(shade = false, recents = false, navigationBar = false)
 
     private val connection = object : ServiceConnection {
@@ -128,6 +132,38 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
         }
     }
 
+    /** True when Shizuku is running and granted, so [shell] can switch settings directly. */
+    val canRunShell: Boolean
+        get() = compute().let { it == GuardState.Ready || it == GuardState.Active }
+
+    /**
+     * Runs one of [SystemUiService.ALLOWED]'s commands through Shizuku. Returns false when Shizuku
+     * isn't available or the command failed, so the caller can open the settings screen instead.
+     */
+    suspend fun shell(command: String): Boolean {
+        if (!canRunShell) return false
+        if (binder == null) bind()
+        val remote = withTimeoutOrNull(4_000) {
+            while (binder == null) delay(50)
+            binder
+        } ?: return false
+        return withContext(Dispatchers.IO) {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeString(command)
+                remote.transact(SystemUiService.CODE_SHELL, data, reply, 0)
+                reply.readException()
+                reply.readInt() == 0
+            } catch (_: Exception) {
+                false
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+    }
+
     private fun bind() {
         runCatching {
             val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, SystemUiService::class.java.name))
@@ -135,7 +171,7 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
                 // Dies with the launcher, so a crash or force-stop can never leave navigation off.
                 .daemon(false)
                 .debuggable(BuildConfig.DEBUG)
-                .version(1)
+                .version(2)
             Shizuku.bindUserService(args, connection)
         }
     }
