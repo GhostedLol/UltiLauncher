@@ -92,7 +92,8 @@ A small Windows tray app. The phone talks to it over HTTPS on your home network 
 1. Tray icon, **Pair phone**: a window shows a QR code, valid for 5 minutes and usable once.
 2. On the phone: PC link tile, open it, **Pair PC**, scan the code (Google Code Scanner; needs Google Play services, no camera permission).
 3. The code carries the PC's address, a one-time key and the certificate's SHA-256 fingerprint. The phone pins that fingerprint, so only your PC is trusted. The PC stores only a hash of the token it issues.
-4. Revoke a phone from the tray: **Paired devices**, **Revoke ...**. On the phone, **Unpair** at the bottom of the PC link view.
+4. **Different networks (uni Wi-Fi, hotspot, away from home)**: install Tailscale on the PC and phone and sign in to the same tailnet. In the tray, **Pair over**, **Tailscale**, then **Pair phone**. The QR then carries the PC's `100.x` address. Headless: `--advertise tailscale`, or an explicit IPv4 (env `ULTILAUNCHER_ADVERTISE` also works). Windows Firewall still has to allow the companion; Tailscale's interface is Private-profile on most setups.
+5. Revoke a phone from the tray: **Paired devices**, **Revoke ...**. On the phone, **Unpair** at the bottom of the PC link view.
 
 **Start with Windows**: tray icon, tick **Start with Windows** (writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, no admin needed).
 

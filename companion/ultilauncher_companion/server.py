@@ -1,5 +1,6 @@
 """Ties the pieces together: certificate, state, the HTTPS server and the pairing URI."""
 
+import os
 import platform
 import threading
 import time
@@ -11,7 +12,7 @@ import uvicorn
 from .app import AppState, create_app
 from .claude_code import CodeRunner
 from .codefolders import CodeFolders
-from .netinfo import lan_ip, mac_for
+from .netinfo import advertised_ip, mac_for
 from .pairing import PairingManager, pairing_uri
 from .paths import data_dir, downloads_dir
 from .tls import ensure_certificate, fingerprint
@@ -25,7 +26,10 @@ class Companion:
         host: str = "0.0.0.0",  # noqa: S104  (LAN only; the phone must reach us)
         port: int = DEFAULT_PORT,
         directory: Path | None = None,
+        advertise: str | None = None,
     ):
+        # Address put in the pairing QR: "lan" (default), "tailscale", or a literal IPv4.
+        self.advertise = advertise or os.environ.get("ULTILAUNCHER_ADVERTISE", "lan")
         self.host = host
         self.port = port
         self.directory = directory or data_dir()
@@ -50,7 +54,7 @@ class Companion:
 
     def new_pairing_uri(self) -> str:
         """Create a fresh one-time key (invalidating any earlier one) and the URI for the QR."""
-        ip = lan_ip()
+        ip = advertised_ip(self.advertise)
         key = self.state.pairing.new_key()
         return pairing_uri(ip, self.port, key, self.fingerprint, platform.node(), mac_for(ip))
 
