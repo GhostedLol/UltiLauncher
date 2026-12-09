@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -81,7 +82,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.appIconShape
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
-import io.github.ghostedlol.ultilauncher.ui.home.tiles.autoRows
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.autoFit
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
@@ -201,7 +202,7 @@ fun HomeContent(
                     EditBar(callbacks)
                 }
                 if (items != null) {
-                    val items = SurfaceEngine.applyAuto(items, SurfaceSpec.Home) { tile, cols -> autoRows(tile, data, cols) }
+                    val items = SurfaceEngine.applyAuto(items, SurfaceSpec.Home) { tile, cols -> autoFit(tile, data, cols) }
                     TileSurface(
                         spec = SurfaceSpec.Home,
                         items = items,
@@ -464,44 +465,48 @@ private fun BatteryReadout(battery: io.github.ghostedlol.ultilauncher.data.devic
 /** Five favourite slots; while editing, empty slots show a placeholder that opens the app drawer, where long-press adds a favourite. */
 @Composable
 private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbacks: HomeCallbacks, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween) {
-        repeat(FavouritesRepository.MAX) { index ->
-            val app = favourites?.getOrNull(index)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            when {
-                app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
-                    FavouriteFrame { AppIcon(app, showBadge = true) }
-                }
-                favourites == null -> FavouriteFrame { Box(Modifier.size(52.dp).clip(appIconShape()).background(LauncherColors.IconTile)) }
-                !editing -> Spacer(Modifier.size(FavouriteFrameSize))
-                else -> FavouriteFrame(
-                    Modifier.clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
-                ) {
-                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                        LineIcon(LineIcons.PLUS, LauncherColors.Placeholder, size = 18.dp)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        // Each frame is a little wider than its icon but always leaves a gap to its neighbours,
+        // so the frames read as separate shapes and never join into a bar.
+        val slot = maxWidth / FavouritesRepository.MAX
+        val frame = (slot - 12.dp).coerceIn(48.dp, 64.dp)
+        val icon = frame - 16.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            repeat(FavouritesRepository.MAX) { index ->
+                val app = favourites?.getOrNull(index)
+                Box(Modifier.width(slot), contentAlignment = Alignment.Center) {
+                    when {
+                        app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
+                            FavouriteFrame(frame) { AppIcon(app, size = icon, showBadge = true) }
+                        }
+                        favourites == null -> FavouriteFrame(frame) { Box(Modifier.size(icon).clip(appIconShape(icon)).background(LauncherColors.IconTile)) }
+                        !editing -> Spacer(Modifier.size(frame))
+                        else -> FavouriteFrame(
+                            frame,
+                            Modifier.clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
+                        ) {
+                            LineIcon(LineIcons.PLUS, LauncherColors.Placeholder, size = 18.dp)
+                        }
                     }
                 }
-            }
             }
         }
     }
 }
 
-private val FavouriteFrameSize = 66.dp
-
 /**
- * A larger frame around one favourite (7dp each side, same shape as the icon).
- * No bar behind the row: the gaps between favourites show whatever is behind home.
+ * One favourite's frame: the icon shape, larger than the icon, with a thin border. There is no
+ * bar behind the row.
  */
 @Composable
-private fun FavouriteFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val shape = appIconShape(FavouriteFrameSize)
+private fun FavouriteFrame(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = appIconShape(size)
     Box(
         modifier
-            .size(FavouriteFrameSize)
+            .size(size)
             .clip(shape)
-            .background(LauncherColors.Tile.copy(alpha = 0.8f))
-            .border(1.dp, LauncherColors.InputBorder.copy(alpha = 0.5f), shape),
+            .background(LauncherColors.Tile.copy(alpha = 0.6f))
+            .border(1.dp, LauncherColors.InputBorder.copy(alpha = 0.6f), shape),
         contentAlignment = Alignment.Center,
     ) {
         content()

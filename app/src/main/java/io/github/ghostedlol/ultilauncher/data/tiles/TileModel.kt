@@ -114,6 +114,9 @@ object TileDefaults {
     /** "1" when the tile grows and shrinks to fit what it has to show. */
     const val AUTO = "auto"
 
+    /** Messages tile: packages (one per line) whose messages and shortcuts it shows; empty means the default chat apps. */
+    const val MSG_APPS = "msgApps"
+
     /** Exact footprint carried on plain tile lists (see SurfaceItem.tileForDrawing). */
     const val COLS = "_cols"
     const val ROWS = "_rows"

@@ -58,6 +58,16 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
 fun TileData.messages() = notifications.filter { it.isMessage }
 
+/** Packages the user picked for a Messages tile, or empty for the defaults. */
+fun TileConfig.messageApps(): Set<String> =
+    setting(io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults.MSG_APPS)?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+/** The tile's messages: only from the chosen apps when some are chosen. */
+fun TileData.messages(config: TileConfig): List<NotificationItem> {
+    val chosen = config.messageApps()
+    return if (chosen.isEmpty()) messages() else messages().filter { it.packageName in chosen }
+}
+
 
 private fun rowsFor(size: TileSize) = when (size) {
     TileSize.Small, TileSize.Toggle, TileSize.Bar -> 0
@@ -70,7 +80,9 @@ private fun rowsFor(size: TileSize) = when (size) {
  * Chat apps for the messages tile: the messaging apps among your favourites, in favourites
  * order; when none are favourited, the installed ones from [MessagingApps.shortcuts].
  */
-fun TileData.messagingShortcuts(): List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry> {
+fun TileData.messagingShortcuts(config: TileConfig? = null): List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry> {
+    val chosen = config?.messageApps().orEmpty()
+    if (chosen.isNotEmpty()) return chosen.mapNotNull { app(it) }
     val chat = MessagingApps.packages + MessagingApps.shortcuts
     val favs = favourites.filter { it.packageName in chat }
     return favs.ifEmpty { MessagingApps.shortcuts.mapNotNull { app(it) } }
@@ -82,8 +94,8 @@ fun TileData.messagingShortcuts(): List<io.github.ghostedlol.ultilauncher.data.a
  */
 @Composable
 fun MessagesTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
-    val messages = data.messages()
-    val shortcuts = data.messagingShortcuts()
+    val messages = data.messages(config)
+    val shortcuts = data.messagingShortcuts(config)
     val small = config.size == TileSize.Small
     Tile(modifier) {
         Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -93,7 +105,7 @@ fun MessagesTile(config: TileConfig, data: TileData, actions: TileActions, modif
                 else -> 1
             }
             if (shortcuts.isNotEmpty()) {
-                ShortcutColumns(shortcuts, columns, data, actions, if (small) Modifier.fillMaxSize() else Modifier.fillMaxHeight())
+                ShortcutColumns(shortcuts, columns, messages, actions, if (small) Modifier.fillMaxSize() else Modifier.fillMaxHeight())
             }
             if (!small || shortcuts.isEmpty()) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,7 +128,7 @@ fun MessagesTile(config: TileConfig, data: TileData, actions: TileActions, modif
 private fun ShortcutColumns(
     apps: List<io.github.ghostedlol.ultilauncher.data.apps.AppEntry>,
     columns: Int,
-    data: TileData,
+    messages: List<NotificationItem>,
     actions: TileActions,
     modifier: Modifier,
 ) {
@@ -124,7 +136,7 @@ private fun ShortcutColumns(
         val icon = 34.dp
         val gap = 10.dp
         val perColumn = ((maxHeight + gap) / (icon + gap)).toInt().coerceAtLeast(1)
-        val unread = data.messages().groupingBy { it.packageName }.eachCount()
+        val unread = messages.groupingBy { it.packageName }.eachCount()
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             apps.take(perColumn * columns).chunked(perColumn).forEach { column ->
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {

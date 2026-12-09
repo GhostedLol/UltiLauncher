@@ -214,33 +214,23 @@ fun TileSettingsSheet(
                     style = type.ui(12.sp, LauncherColors.TextMuted),
                     modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
                 )
-                LazyColumn(Modifier.heightIn(max = 380.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    items(apps, key = { it.key }) { app ->
-                        val selected = app.key in chosen
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(LauncherShapes.Input)
-                                .semantics { toggleableState = ToggleableState(selected) }
-                                .clickable(role = Role.Checkbox) { chosen = if (selected) chosen - app.key else chosen + app.key }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            AppIcon(app, size = 36.dp)
-                            Text(app.label, style = type.ui(14.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Box(
-                                Modifier.size(22.dp).clip(CircleShape)
-                                    .background(if (selected) LauncherColors.Accent else Color.Transparent)
-                                    .border(1.5.dp, if (selected) LauncherColors.Accent else LauncherColors.InputBorder, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (selected) LineIcon(LineIcons.CHECK, LauncherColors.OnAccent, size = 14.dp, strokeWidth = 2.4f)
-                            }
-                        }
-                    }
-                }
+                AppPickerList(apps, chosen) { chosen = it }
                 SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
+            }
+            TileType.Communication -> {
+                val chat = io.github.ghostedlol.ultilauncher.notifications.MessagingApps.packages + io.github.ghostedlol.ultilauncher.notifications.MessagingApps.shortcuts
+                var chosen by remember { mutableStateOf(tile.setting(TileDefaults.MSG_APPS).orEmpty().split('\n').filter { it.isNotBlank() }.toSet()) }
+                // Chat apps first, then everything else, so the usual ones are easy to find.
+                val sorted = remember(apps) { apps.sortedWith(compareByDescending<AppEntry> { it.packageName in chat }.thenBy { it.label.lowercase() }) }
+                Text(
+                    if (chosen.isEmpty()) "Message apps · automatic (your favourite chat apps)" else "Message apps · ${chosen.size} chosen",
+                    style = type.ui(12.sp, LauncherColors.TextMuted),
+                    modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
+                )
+                AppPickerList(sorted, chosen.map { key -> apps.firstOrNull { it.packageName == key }?.key ?: key }) { keys ->
+                    chosen = keys.mapNotNull { key -> apps.firstOrNull { it.key == key }?.packageName }.toSet()
+                }
+                SaveRow { onSave(mapOf(TileDefaults.MSG_APPS to chosen.joinToString("\n"))) }
             }
             TileType.Countdown -> {
                 var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
@@ -267,6 +257,38 @@ fun TileSettingsSheet(
     }
 }
 
+/** Scrolling checklist of apps; [chosen] and the result hold app keys. */
+@Composable
+private fun AppPickerList(apps: List<AppEntry>, chosen: List<String>, onChange: (List<String>) -> Unit) {
+    val type = LauncherTheme.type
+    LazyColumn(Modifier.heightIn(max = 380.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(apps, key = { it.key }) { app ->
+                        val selected = app.key in chosen
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(LauncherShapes.Input)
+                                .semantics { toggleableState = ToggleableState(selected) }
+                                .clickable(role = Role.Checkbox) { onChange(if (selected) chosen - app.key else chosen + app.key) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AppIcon(app, size = 36.dp)
+                            Text(app.label, style = type.ui(14.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape)
+                                    .background(if (selected) LauncherColors.Accent else Color.Transparent)
+                                    .border(1.5.dp, if (selected) LauncherColors.Accent else LauncherColors.InputBorder, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) LineIcon(LineIcons.CHECK, LauncherColors.OnAccent, size = 14.dp, strokeWidth = 2.4f)
+                            }
+                        }
+                    }
+                }
+}
+
 /** Width, height (any size in grid cells) and auto size, applied as soon as they are changed. */
 @Composable
 private fun TileSizeControls(tile: TileConfig, maxCols: Int, onSize: (Int, Int) -> Unit, onAuto: (Boolean) -> Unit) {
@@ -276,10 +298,10 @@ private fun TileSizeControls(tile: TileConfig, maxCols: Int, onSize: (Int, Int) 
     var auto by remember(tile.id) { mutableStateOf(tile.setting(TileDefaults.AUTO) == "1") }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Size", style = type.ui(12.sp, LauncherColors.TextMuted))
-        Stepper("Width", "$cols", cols > 1, cols < maxCols, { cols--; onSize(cols, rows) }, { cols++; onSize(cols, rows) })
+        Stepper("Width", if (auto) "Auto" else "$cols", !auto && cols > 1, !auto && cols < maxCols, { cols--; onSize(cols, rows) }, { cols++; onSize(cols, rows) })
         Stepper("Height", if (auto) "Auto" else "$rows", !auto && rows > 1, !auto && rows < MAX_TILE_ROWS, { rows--; onSize(cols, rows) }, { rows++; onSize(cols, rows) })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Fit to content (auto height)", style = type.ui(14.sp), modifier = Modifier.weight(1f))
+            Text("Fit to content (auto width and height)", style = type.ui(14.sp), modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(checked = auto, onCheckedChange = { auto = it; onAuto(it) })
         }
     }

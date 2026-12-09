@@ -104,9 +104,10 @@ class ShellAccessibilityService : AccessibilityService() {
                 enabled && !isLocked && (tabs.isNotEmpty() || hidden) && front != null && front != packageName && shell.apps.trackable(front)
             }.collect { show -> if (show) showOverlay() else hideOverlay() }
         }
-        // Android's pull-down is off while hiding: a swipe down from the top edge opens ours.
+        // A swipe down from the top edge opens the launcher's shade. The strip sits over the status
+        // bar, so Android's own pull-down never sees the swipe (no Shizuku needed).
         scope.launch {
-            combine(shell.systemUiHidden, frontApp, locked) { hidden, front, isLocked -> hidden && !isLocked && front != null && front != packageName }
+            combine(shell.barEnabled, frontApp, locked) { enabled, front, isLocked -> enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front) }
                 .collect { if (it) showTopStrip() else hideTopStrip() }
         }
     }
@@ -191,10 +192,14 @@ class ShellAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            // LAYOUT_IN_SCREEN: y counts from the very top of the screen. Without it Android adds the
+            // status bar height again and the bar floats well below the top.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             // Sit just under the status bar, where the launcher draws it too. At the top it never
             // covers the keyboard or the app's own bottom navigation.
             y = topInset()

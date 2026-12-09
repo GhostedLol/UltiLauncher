@@ -48,7 +48,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.HeaderState
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
-import io.github.ghostedlol.ultilauncher.ui.home.tiles.autoRows
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.autoFit
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileContent
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
@@ -122,7 +122,7 @@ fun ShadeContent(
                     .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
             ) {
                 if (shownItems != null) {
-                    val items = SurfaceEngine.applyAuto(shownItems, SurfaceSpec.Shade) { tile, cols -> autoRows(tile, data, cols) }
+                    val items = SurfaceEngine.applyAuto(shownItems, SurfaceSpec.Shade) { tile, cols -> autoFit(tile, data, cols) }
                     TileSurface(
                         spec = SurfaceSpec.Shade,
                         items = items,

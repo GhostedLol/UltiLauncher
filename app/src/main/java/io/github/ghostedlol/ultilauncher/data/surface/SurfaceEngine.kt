@@ -215,14 +215,16 @@ object SurfaceEngine {
 
     /**
      * Display-only: tiles with [TileDefaults.AUTO] on take the height [rowsFor] says they need
-     * (the saved layout keeps its own size). Flow surfaces only.
+     * (the saved layout keeps its own size; width and height both follow the content). Flow surfaces only.
      */
-    fun applyAuto(items: List<SurfaceItem>, spec: SurfaceSpec, rowsFor: (TileConfig, Int) -> Int?): List<SurfaceItem> {
+    fun applyAuto(items: List<SurfaceItem>, spec: SurfaceSpec, fit: (TileConfig, Int) -> TileFootprint?): List<SurfaceItem> {
         if (spec.mode != LayoutMode.Flow || items.none { it.tile.setting(TileDefaults.AUTO) == "1" }) return items
         val changed = items.map { item ->
             if (item.tile.setting(TileDefaults.AUTO) != "1") return@map item
-            val need = rowsFor(item.tile, item.rect.colSpan)?.coerceIn(1, MAX_TILE_ROWS) ?: return@map item
-            if (need == item.rect.rowSpan) item else item.copy(placement = item.placement.copy(rect = item.rect.copy(rowSpan = need)))
+            val need = fit(item.tile, item.rect.colSpan) ?: return@map item
+            val cols = need.cols.coerceIn(1, spec.grid.columns)
+            val rows = need.rows.coerceIn(1, MAX_TILE_ROWS)
+            if (cols == item.rect.colSpan && rows == item.rect.rowSpan) item else item.copy(placement = item.placement.copy(rect = item.rect.copy(colSpan = cols, rowSpan = rows)))
         }
         return flow(changed, spec)
     }

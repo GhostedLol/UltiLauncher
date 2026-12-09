@@ -207,8 +207,8 @@ class AppManager @Inject constructor(
 
     private fun switchTo(app: OpenApp) {
         if (!bringToFront(app)) {
-            // Gone or not launchable any more.
-            update { it.closed(app.id) }
+            // Only forget the app when it is really gone; a failed launch keeps its tab.
+            if (!isInstalled(app.packageName)) update { it.closed(app.id) }
             return
         }
         touch(app)
@@ -229,11 +229,14 @@ class AppManager @Inject constructor(
     private fun bringToFront(app: OpenApp): Boolean {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val user = context.getSystemService(UserManager::class.java).getUserForSerialNumber(app.userSerial)
-        if (app.className != null && user != null) {
-            val started = runCatching {
-                launcherApps.startMainActivity(ComponentName(app.packageName, app.className), user, null, null)
-            }.isSuccess
-            if (started) return true
+        if (user != null) {
+            // The launcher entry point works from the background, unlike a plain startActivity.
+            val component = app.className?.let { ComponentName(app.packageName, it) }
+                ?: runCatching { launcherApps.getActivityList(app.packageName, user).firstOrNull()?.componentName }.getOrNull()
+            if (component != null) {
+                val started = runCatching { launcherApps.startMainActivity(component, user, null, null) }.isSuccess
+                if (started) return true
+            }
         }
         val intent = pm.getLaunchIntentForPackage(app.packageName) ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)

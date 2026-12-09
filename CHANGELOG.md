@@ -39,7 +39,12 @@ Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
 - **Cog on every tile**: hold a tile, tap the cog for its size (width/height steppers), **Fit to content** (auto height) and its own options.
 - Favourites sit in a larger frame in your icon shape, with no bar behind the row.
 
+- **Fit to content** now sizes width as well as height.
+- Messages tile: choose which apps it shows (tile cog).
+
 ### Tab bar and Shizuku task tabs
+- Fixed the bar floating below the top of the screen over other apps, and launches from the bar going through the launcher entry point. A failed launch no longer removes the tab.
+- Swiping down from the top edge in other apps opens the launcher shade without Shizuku.
 - Tab bar moved to the top, just under the status bar, both in the launcher and over other apps. It replaces the Home pill and Home icon at the top of Claude, expanded tiles and browser tabs (their titles and actions stay).
 - Over other apps the bar marks the app in front as the active tab, ignores taps on it, hides on the lock screen and follows rotation.
 - The shade's notification tiles take no space when there are no notifications (they still show while editing).

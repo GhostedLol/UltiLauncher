@@ -78,7 +78,9 @@ fun List<OpenApp>.withTasks(tasks: List<ShellTask>): List<OpenApp> {
         val task = newest[app.packageName]
         when {
             task != null -> app.copy(taskId = task.taskId, className = app.className ?: task.className)
-            app.userSerial == 0L -> null
+            // A just-launched app may not show in the task list yet: give it a moment before dropping it.
+            app.userSerial == 0L && System.currentTimeMillis() - app.lastUsed > 15_000 -> null
+            app.userSerial == 0L -> app
             else -> app
         }
     }
