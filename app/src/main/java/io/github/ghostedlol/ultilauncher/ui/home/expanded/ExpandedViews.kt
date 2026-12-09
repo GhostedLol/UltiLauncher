@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.home.expanded
 
+import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -152,7 +153,7 @@ private fun Frame(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HomePill(callbacks.close)
+            if (!LocalShellBarShown.current) HomePill(callbacks.close)
             Text(
                 title,
                 style = LauncherTheme.type.ui(16.sp, weight = FontWeight.SemiBold),

@@ -66,11 +66,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+/**
+ * True while the shell bar is drawn at the top of the launcher. Views under it then drop their
+ * own Home button (the bar has one) and keep only their title and actions.
+ */
+val LocalShellBarShown = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Height of the bar's tab row. */
 val ShellBarHeight = 44.dp
 
 /**
- * The shell's bottom bar: a fixed Home button, then one text/icon tab per open thing, in the
+ * The shell's top bar: a fixed Home button, then one text/icon tab per open thing, in the
  * style of the Claude tile's tabs (flat, 2dp accent underline under the active one).
  *
  * Tap opens, X or swipe-up closes, long-press then drag reorders (reported once on release
@@ -111,7 +117,6 @@ fun ShellTabBar(
     val shown = order.filter { it in byId } + tabIds.filter { it !in order }
 
     Column(modifier.fillMaxWidth().background(LauncherColors.Background)) {
-        if (usagePrompt) UsagePrompt(onUsageAllow, onUsageDismiss)
         Row(Modifier.fillMaxWidth().height(ShellBarHeight), verticalAlignment = Alignment.CenterVertically) {
             HomeButton(active = homeActive, onClick = onHome)
             Row(
@@ -162,6 +167,8 @@ fun ShellTabBar(
                 }
             }
         }
+        // The bar sits at the top, so the one-line prompt goes under the tabs.
+        if (usagePrompt) UsagePrompt(onUsageAllow, onUsageDismiss)
     }
 }
 

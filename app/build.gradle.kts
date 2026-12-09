@@ -94,6 +94,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     testOptions {
@@ -146,6 +147,7 @@ dependencies {
     implementation(libs.play.services.auth)
 
     implementation(libs.hilt.android)
+
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)

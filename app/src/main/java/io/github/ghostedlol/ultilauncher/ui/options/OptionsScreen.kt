@@ -79,6 +79,9 @@ data class OptionsState(
     val hideSystemUi: Boolean = false,
     /** One line saying what Shizuku needs next ("Start Shizuku", "Allow access", "Active"). */
     val hideSystemUiStatus: String = "",
+    /** Shizuku row subtitle and whether it is connected. */
+    val shizuku: String = "Optional: real app tabs. Needs the Shizuku app",
+    val shizukuConnected: Boolean = false,
     val googleConfigured: Boolean = false,
     val googleEmail: String? = null,
     val version: String = "",
@@ -112,6 +115,7 @@ data class OptionsCallbacks(
     val usageAccess: () -> Unit = {},
     val overlayAccess: () -> Unit = {},
     val toggleHideSystemUi: () -> Unit = {},
+    val shizuku: () -> Unit = {},
     val safeMode: () -> Unit = {},
     val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
@@ -295,6 +299,12 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 LineIcons.SETTINGS, LauncherColors.IconPurple, "Hide Android's shade, recents and nav bar",
                 state.hideSystemUiStatus.ifEmpty { "Needs Shizuku. Only while the launcher is open, or in other apps while UltiLauncher controls is on" },
                 status = state.hideSystemUi, onClick = callbacks.toggleHideSystemUi,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.KEY, LauncherColors.IconGreen, "Shizuku",
+                state.shizuku,
+                status = state.shizukuConnected, onClick = callbacks.shizuku,
             )
             Divider()
             OptionRow(

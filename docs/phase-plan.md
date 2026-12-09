@@ -1,10 +1,12 @@
 # Phase plan
 
-Original phases 1–10 are in [build-prompt.md](build-prompt.md). Phases 1–3 are done. This plan adds the shell rework (tabs, own browser, shade, workspace) and slots it in.
+Original phases 1–10 are in [build-prompt.md](build-prompt.md). Phases 1–10 and 3.1–3.5 are done. 3.6–3.12 are planned and land as v1.1 on top of the current build.
 
 ## English summary
 
 The launcher stops using Android's swipe/recents system. A bottom tab bar (same look as the Claude tab) shows open apps and a Home button, and it replaces Android's navigation bar and the phone's browser. The launcher runs its own app manager and its own browser (same engine as mini Claude) with an ad blocker, a password manager and Chrome's cookies. The swipe-down shade becomes a tile surface you can rearrange, and a left page holds a separate set of tiles you can minimise, move and resize like windows on a PC, snapping to a grid. Notification and message tiles get swipe-to-dismiss, can optionally grow to fit new items, and when they're too small they swap their app shortcuts for the latest messages after you look at them for a moment.
+
+v1.1 additions (3.7–3.12): the look moves from window-style chrome to the Claude desktop/mobile app's style. Messages, Video, Google and Microsoft tiles get shortcuts you pick, and a large Messages tile shows your favourite apps beside a scrollable list of recent messages. Now Playing gets a full-screen player. In edit mode you drag a tile to move it and drag its edges to resize it, everywhere. The left page becomes a desktop where tiles and real apps open as windows you can enlarge. The tab bar and the swipe-down shade work over every app, not just the launcher.
 
 ## Order
 
@@ -16,9 +18,16 @@ The launcher stops using Android's swipe/recents system. A bottom tab bar (same 
 | 3.4 | Shade rework | 3.2 |
 | 3.5 | Workspace page (left) | 3.2, 3.4 |
 | 3.6 | Notification and message tiles | 3.4 |
-| 4–10 | Original plan, unchanged | 5 needs 3.1 |
+| 4–10 | Original plan (done) | 5 needs 3.1 |
+| 3.7 | Claude app restyle | 10 |
+| 3.8 | Configurable tile shortcuts, split Messages tile | 3.6, 3.7 |
+| 3.9 | Now Playing full player | 3.7 |
+| 3.10 | Drag to move and edge-drag resize | 3.7 |
+| 3.11 | Desktop workspace with app windows | 3.10 |
+| 3.12 | System-wide tab bar and shade | 3.2, 3.4 |
+| 3.13 | Shizuku: real task tabs | 3.12 |
 
-Phases 3.2–3.6 each get one PR. They land before phase 4 so every later feature (Google, Claude chat, PC link) is built on the new shell once.
+Each phase gets one PR. 3.7 goes first among the new phases so the later ones are built in the new look once. 3.12 is independent and can run in parallel.
 
 ## 3.1 Quick fixes
 
@@ -79,6 +88,93 @@ Applies to the Notifications and Messages tiles wherever they sit (Home, Shade, 
   - It returns to shortcuts after ~5s, when you scroll away, or on touch outside it. Tapping while peeking opens that message; the shortcuts come back for the next tap.
   - Look detection: optional "Use front camera" setting, with ML Kit face detection on-device (face present + eyes open, low frame rate, only while Home is visible, nothing stored or sent). Android can tell you're looking at the phone, not at one tile, so with several small tiles it peeks the one with the newest unread item. Camera permission asked on first enable. Without the camera, the idle timer alone is the trigger.
 - Animations use the shared animation spec; peek uses a 300ms cross-fade, expand uses the grid reflow.
+
+## 3.7 Claude app restyle
+
+Replace the window-style (desktop OS) chrome with the patterns of the Claude desktop and mobile apps.
+
+- Remove the workspace title strips (dark bar with minimise / resize / dots). Windows become plain rounded cards; their actions move to a long-press or "…" menu shown as a bottom sheet, like the Claude mobile app's menus.
+- All `DropdownMenu`s become Claude-style bottom sheets (grab handle, grouped rows, line icons, muted secondary text).
+- Palette: Claude's warm-grey dark mode as a theme alongside the current neutral one. Sample exact values from the Claude app on the phone; don't guess hex codes. Keep the purple accent, and add Claude's clay accent as an option.
+- Type: serif display for greetings and big headings, sans for UI, as the Claude app does. Sentence-case labels, no all-caps.
+- Components: Claude-style composer everywhere (rounded raised box, "+" left, model pill and round send right); suggestion chips under empty states; list rows with a title and a muted date like Claude's Recents.
+- Settings and Options: grouped list screens like Claude mobile settings (section headers, chevron rows, switches on the right).
+- Shade and Workspace use a left-rail feel where there's room (icon + label list like the Claude sidebar) instead of a window row.
+- Update `design-spec.md` tokens and the screenshot tests in the same PR.
+
+## 3.8 Configurable tile shortcuts, split Messages tile
+
+One shared "Shortcuts" setting (the AppFolder picker: pick, reorder, remove, any installed app) used by Messages, Video, Google and Microsoft.
+
+- Messages:
+  - Shortcuts are only your favourited messaging apps (default: the current auto list, so nothing changes until you edit it).
+  - Small: shortcut row only (3.6 glance-to-peek still applies).
+  - Wide and up: shortcuts in a column on the left, recent messages on the right (sender, text, time; grouped per conversation).
+  - The message list scrolls inside the tile. Nested scroll: the list scrolls first, then hands off to the page at its top or bottom edge. Tap opens the conversation; swipe dismisses (3.6).
+- Video: pick and order the apps shown (default: the current auto list with ReVanced preferred).
+- Google: pick which rows show (Calendar, Gmail, Drive, Authenticator) and which create shortcuts show (Doc, Sheet, Slides, Form, plus Event, Meet, Keep or any app).
+- Microsoft: pick from Outlook, Teams, Word, Excel, PowerPoint, OneDrive, OneNote, or any app.
+- Settings live in the tile's settings sheet and the one Options screen.
+
+## 3.9 Now Playing full player
+
+- Expand icon on the Now Playing tile, using the same 550ms shared-bounds transformation as Claude and Google.
+- Full view: large artwork, title and artist, seek bar with position (`MediaController` position + `seekTo`), play/pause, previous/next, shuffle and repeat when the app exposes them, queue when the app exposes it, volume, output device (opens the system output switcher), "Open app".
+- Background tinted from the artwork (Palette), kept dark and flat.
+- Also reachable from the shade and from the tab bar while audio plays.
+- Limit: lyrics and app-specific actions only show if the app publishes them as custom actions.
+
+## 3.10 Drag to move and edge-drag resize
+
+Applies to Home, Shade and Workspace through the one surface engine.
+
+- Edit mode: drag a tile's body to move it; drag any edge or corner handle to resize it.
+- Size snaps to whole grid cells live while dragging, with haptic ticks. Any width×height between the tile type's minimum and maximum, not only the preset list. Tile content picks its layout from size breakpoints.
+- Home and Shade: neighbours reflow with the grid animation. Workspace: free placement, snapped, overlap allowed (front-most wins).
+- Accessibility: TalkBack custom actions "Wider", "Narrower", "Taller", "Shorter", "Move up/down/left/right".
+- Replaces the current resize button and size list.
+
+## 3.11 Desktop workspace with app windows
+
+The left page becomes a desktop.
+
+- Windows: tiles and real apps open as windows. Enlarge (fill the page), restore, minimise to the tab bar, snap to left/right half or a quarter, close.
+- The shell tab bar is the taskbar for this page: one tab per window, active one underlined.
+- Desktop background with pinned app and tile shortcuts; long-press for the bottom-sheet menu (3.7).
+- Real apps: launched with `ActivityOptions.setLaunchBounds()` into a freeform window placed over the desktop at the window's size.
+- Limits (state in the PR):
+  - Needs freeform windows on the phone (Developer options, "Enable freeform windows", or the desktop windowing mode where the Android build has it). Test on the Pixel 8 Pro; if it's not available, apps open full screen as a tab instead.
+  - A launcher can't draw another app inside its own UI on stock Android. App windows are system windows: the launcher sets their first position and size; moving and resizing after that uses the system's window controls.
+- Layout and open windows are saved and restored after a restart.
+
+## 3.12 System-wide tab bar and shade
+
+Make the launcher's tab bar and shade the ones you use in every app.
+
+- Tab bar: the accessibility overlay (from 3.2) becomes the main mode once enabled: the bar draws over every app, switching brings the task to front, and Android recents is never needed. Swipe-up on the bar or a tab closes it.
+- Shade: the overlay catches a swipe down from the top edge over any app and opens the launcher shade (same tiles as 3.4). Notifications come from the existing listener; toggles that apps can't flip open the system panel, as now.
+- Limits (state in the PR):
+  - The system gesture handle and system shade can't be removed on stock Android without root. Our bar sits above the handle; the system shade stays reachable with a second swipe.
+  - Needs the accessibility service on (asked on first use, with a one-line reason). Keep "Safe mode" to turn the overlay off.
+- The bar sits at the top, just under the status bar, in the launcher and over other apps (done early, see CHANGELOG). At the top it never covers the keyboard or an app's bottom navigation.
+- Optional Shizuku support: see 3.13.
+
+## 3.13 Shizuku: real task tabs
+
+First part done (Launcher options row, task ids, exact switching, real close, sync with recents). Still to do: one tab per task for apps with several windows, thumbnails, front app from Shizuku, freeform launch, custom pinned tabs, and the on-device tests below.
+
+[Shizuku](https://shizuku.rikka.app/) lets an app call system APIs with ADB (shell) rights, without root. Optional: everything keeps working without it.
+
+- Setup: install Shizuku (free, open source), start it once per reboot with Wireless debugging (needs Wi-Fi), grant the launcher access. Launcher options shows the status and a "Start Shizuku" link.
+- With Shizuku on:
+  - Tabs are real tasks: two windows of one app are two tabs, switching moves that exact task to the front instead of relaunching.
+  - Close ends the task (like swiping it away in recents).
+  - Live thumbnails from task snapshots for the tab long-press preview and the workspace.
+  - Exact front-app tracking from the task list, so the bar no longer depends on accessibility events (fixes glitches from missed or noisy events).
+  - Open apps as freeform windows at a given size for 3.11 (`am start --windowingMode`), if the Android build supports freeform.
+  - Custom tabs: pin an app, an app shortcut (a chat, a playlist) or a deep link as a permanent tab with your own name and icon; it opens or reuses its task.
+- Test on the phone (not knowable from docs): hiding the system gesture handle, blocking the system shade while ours is on (`cmd statusbar`), each via shell commands; ship only what works.
+- Still not possible: drawing another app inside the launcher (needs a system-signed app), and Shizuku stops on reboot until restarted.
 
 ## Optimise and unify (suggestions)
 

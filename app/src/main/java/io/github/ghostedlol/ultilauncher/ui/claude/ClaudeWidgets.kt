@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.claude
 
+import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
 import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
 import androidx.compose.ui.semantics.selected
@@ -84,7 +85,7 @@ internal fun ClaudeFrame(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (onBack == null) {
-                Row(
+                if (!LocalShellBarShown.current) Row(
                     Modifier.height(36.dp).clip(LauncherShapes.Pill).background(LauncherColors.SearchPill)
                         .clickable(onClickLabel = "Back to home", role = Role.Button, onClick = onHome).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

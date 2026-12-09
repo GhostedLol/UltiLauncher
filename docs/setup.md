@@ -160,6 +160,18 @@ Asked only when a tile needs them:
 
 If Android blocks notification access as a "restricted setting" (sideloaded apps): Settings → Apps → UltiLauncher → ⋮ → Allow restricted settings, then try again.
 
+## Shizuku (optional: real app tabs)
+
+[Shizuku](https://shizuku.rikka.app/) gives the launcher ADB-level access without root. With it, tabs switch to an app's exact window, closing a tab really closes the app, and apps swiped away in recents leave the bar. Without it everything still works the old way.
+
+1. Install Shizuku (Play Store or GitHub releases).
+2. Start it (once per reboot):
+   - **On Wi-Fi:** Shizuku → Start via Wireless debugging → pair once with the code from Developer options → Wireless debugging, then Start.
+   - **No Wi-Fi (e.g. the phone is a hotspot):** Wireless debugging needs the phone on a Wi-Fi network, so start it from a computer over USB. Turn on USB debugging, plug in, then run the command Shizuku shows under "Start via connected computer" (it runs `libshizuku.so` from the app's folder). Shizuku keeps running after you unplug, until the next reboot.
+3. Launcher options → Tab bar → Shizuku → allow UltiLauncher. The row says "Connected" when it's working.
+
+Not possible even with Shizuku: drawing another app inside the launcher.
+
 ## Mini Claude
 
 The Claude tile opens claude.ai inside the launcher and uses your Claude login. Sign in with email: Google blocks "Continue with Google" inside embedded browsers. It stays available as "claude.ai in launcher" next to the API chat (see Claude API key below).
