@@ -16,9 +16,9 @@ v1.1 additions (3.7–3.12): the look moves from window-style chrome to the Clau
 | 3.8 Shortcuts | Messages app picker; Video and Microsoft shortcut pickers (cog) | Google row and create-shortcut pickers; large Messages tile with scrollable list |
 | 3.9 Full player | Full player: artwork, seek, controls, app actions, queue, volume, output picker, tinted background | Entry from the tab bar while audio plays |
 | 3.10 Drag and resize | Drag to move, edge handles to any size, TalkBack move and resize actions | Live haptic ticks while resizing |
-| 3.11 Desktop windows | none | Everything (needs freeform windows on the phone) |
+| 3.11 Desktop windows | "Open in a window" app action (freeform launch with Shizuku) | Enlarge/restore, snap, taskbar tabs, pinned desktop shortcuts |
 | 3.12 System-wide shell | Tab bar and swipe-down shade over every app, status row, two-stop shade, fullscreen hiding | Swipe-up on the bar to close all |
-| 3.13 Shizuku task tabs | Exact switching, real close, sync with recents | One tab per task, thumbnails, freeform launch, custom pinned tabs |
+| 3.13 Shizuku task tabs | Exact switching, real close, sync with recents | One tab per task, thumbnails, freeform launch, "Pin as tab" app action | Rename/icon for pinned tabs |
 
 ## Order
 
