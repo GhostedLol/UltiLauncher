@@ -30,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,13 +95,22 @@ fun ShadeContent(
     handleModifier: Modifier = Modifier,
     dragState: SurfaceDragState = remember { SurfaceDragState() },
     edgeDrop: EdgeDrop? = null,
+    /** Half-open shade: only the header and the notifications. */
+    semi: Boolean = false,
+    /** Space kept free at the bottom while [semi], so the content fits the visible half. */
+    semiBottomPad: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val scroll = rememberScrollState()
+    val semiNow = semi && !editing
     // Notification tiles only take space while there is something to show (always while editing).
     val hideNotifications = !editing && (!data.notificationsReady || (data.notificationAccess && data.notifications.isEmpty()))
-    val shownItems = remember(items, hideNotifications) {
-        if (items == null || !hideNotifications) items
-        else SurfaceEngine.flow(items.filterNot { it.tile.type in NotificationTileTypes }, SurfaceSpec.Shade)
+    val shownItems = remember(items, hideNotifications, semiNow) {
+        when {
+            items == null -> items
+            semiNow -> SurfaceEngine.flow(items.filter { it.tile.type in NotificationTileTypes }, SurfaceSpec.Shade)
+            hideNotifications -> SurfaceEngine.flow(items.filterNot { it.tile.type in NotificationTileTypes }, SurfaceSpec.Shade)
+            else -> items
+        }
     }
     // Slightly see-through: the blurred home shows behind, like Android's own panel.
     Box(modifier.fillMaxSize().background(LauncherColors.Background.copy(alpha = 0.9f))) {
@@ -110,9 +118,10 @@ fun ShadeContent(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .padding(bottom = if (semiNow) semiBottomPad else 0.dp),
         ) {
-            ShadeHeader(header, data, editing, callbacks, Modifier.padding(top = 18.dp, start = 20.dp, end = 20.dp))
+            ShadeHeader(header, data, editing, callbacks, Modifier.then(if (editing) Modifier else handleModifier).padding(top = 18.dp, start = 20.dp, end = 20.dp))
             Column(
                 Modifier
                     .weight(1f)
@@ -237,7 +246,7 @@ fun ShadeHost(
     Box(
         modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = -(1f - state.progress) * size.height }
+            .revealDownTo { state.progress }
             .clickable(interactionSource = null, indication = null) {},
     ) {
         content(

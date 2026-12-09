@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -63,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
@@ -94,6 +96,7 @@ import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
 import io.github.ghostedlol.ultilauncher.shell.system.GuardState
 import io.github.ghostedlol.ultilauncher.shell.shizuku.ShizukuState
 import io.github.ghostedlol.ultilauncher.shell.ui.LocalShellBarShown
+import io.github.ghostedlol.ultilauncher.shell.ui.ShellStatusRow
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
@@ -139,6 +142,8 @@ import io.github.ghostedlol.ultilauncher.pc.remote.SendableTab
 import android.provider.AlarmClock
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeContent
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeHost
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeState
+import io.github.ghostedlol.ultilauncher.ui.shade.verticalDragWithVelocity
 import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
 import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDrop
 import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceDragState
@@ -253,6 +258,9 @@ fun HomeScreen(
 
     val density = LocalDensity.current
     shade.heightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    // A half-open shade only makes sense with notifications (and a notification tile) to show.
+    shade.semiAvailable = tileData.notificationAccess && tileData.notifications.isNotEmpty() &&
+        shadeItems.orEmpty().any { it.tile.type == TileType.NotificationList || it.tile.type == TileType.Notifications }
 
     fun closeSearch() {
         searchOpen = false
@@ -722,6 +730,15 @@ fun HomeScreen(
     val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
     val inLauncherRenderer = shellTabs.firstOrNull { it.id == inLauncherTabId }?.let { shell.renderers[it.sourceId] }
     val barVisible = barEnabled && shellTabs.isNotEmpty() && !searchOpen && !optionsOpen && !editing
+    // The status row (time, notifications, signal, battery) replaces the hidden system status bar.
+    val statusRowVisible = barEnabled && !searchOpen && !optionsOpen && !editing
+    val statusRowHeight = with(density) {
+        maxOf(
+            WindowInsets.statusBarsIgnoringVisibility.getTop(density),
+            WindowInsets.displayCutout.getTop(density),
+            24.dp.roundToPx(),
+        ).toDp()
+    }
 
     CompositionLocalProvider(
         LocalWebTabs provides webTabs,
@@ -733,10 +750,19 @@ fun HomeScreen(
       val rootColor = if (look.wallpaper) Color.Black.copy(alpha = look.wallpaperDim) else LauncherColors.Background
       Box(Modifier.fillMaxSize().background(rootColor)) {
       Column(Modifier.fillMaxSize()) {
-        // The shell bar sits at the top, in the row where Home and the open view's name used to be.
+        // Status row: time and notification icons left, signal and battery right. Pull it down for the shade.
+        if (statusRowVisible) {
+            ShellStatusRow(
+                notificationPackages = remember(tileData.notifications) { tileData.notifications.map { it.packageName }.distinct() },
+                height = statusRowHeight,
+                modifier = Modifier
+                    .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(scope, it) })
+                    .clickable(interactionSource = null, indication = null) { if (shade.visible) shade.close(scope) else shade.openHalf(scope) },
+            )
+        }
+        // The shell bar sits right under it, in the row where Home and the open view's name used to be.
         AnimatedVisibility(barVisible, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
             ShellTabBar(
-                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)),
                 tabs = shellTabs,
                 activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
                 homeActive = surface is ShellSurface.Home,
@@ -759,7 +785,7 @@ fun HomeScreen(
             Modifier
                 .weight(1f)
                 // The bar already sits below the status bar and cutout: pages under it must not pad again.
-                .then(if (barVisible) Modifier.consumeWindowInsets(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)) else Modifier),
+                .then(if (statusRowVisible) Modifier.consumeWindowInsets(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)) else Modifier),
         ) {
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             val expanded = expandedTile != null
@@ -896,7 +922,7 @@ fun HomeScreen(
                     actions = shadeActions,
                     callbacks = ShadeCallbacks(
                         close = { shade.close(scope) },
-                        startEditing = { shadeEditing = true },
+                        startEditing = { shadeEditing = true; shade.open(scope) },
                         stopEditing = { shadeEditing = false },
                         addTile = { addSheetFor = SurfaceId.SHADE },
                         openOptions = { optionsOpen = true },
@@ -908,6 +934,8 @@ fun HomeScreen(
                     edit = shadeEditActions,
                     nestedScrollModifier = nested,
                     handleModifier = handle,
+                    semi = shade.semi,
+                    semiBottomPad = (LocalConfiguration.current.screenHeightDp * (1f - ShadeState.SEMI_PROGRESS)).dp,
                     dragState = shadeDrag,
                     edgeDrop = EdgeDrop(SurfaceEdge.Bottom, "Drop to move to Home") { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.HOME, it) },
                 )

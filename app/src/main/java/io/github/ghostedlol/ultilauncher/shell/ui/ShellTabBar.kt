@@ -75,6 +75,9 @@ val LocalShellBarShown = androidx.compose.runtime.staticCompositionLocalOf { fal
 /** Height of the bar's tab row. */
 val ShellBarHeight = 44.dp
 
+/** More tabs than this and the bar shows icons only. */
+const val ICON_ONLY_ABOVE = 4
+
 /**
  * The shell's top bar: a fixed Home button, then one text/icon tab per open thing, in the
  * style of the Claude tile's tabs (flat, 2dp accent underline under the active one).
@@ -115,6 +118,8 @@ fun ShellTabBar(
     }
     val byId = tabs.associateBy { it.id }
     val shown = order.filter { it in byId } + tabIds.filter { it !in order }
+    // With many tabs the labels crowd the bar out: show only icons (swipe up on one to close it).
+    val iconOnly = tabs.size > ICON_ONLY_ABOVE
 
     Column(modifier.fillMaxWidth().background(LauncherColors.Background)) {
         Row(Modifier.fillMaxWidth().height(ShellBarHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -130,6 +135,7 @@ fun ShellTabBar(
                             tab = tab,
                             selected = id == activeTabId,
                             dragging = dragging == id,
+                            iconOnly = iconOnly,
                             dragDx = dragDx,
                             onOpen = { if (id != activeTabId) haptics.perform(HapticEvent.Switch); onOpen(id) },
                             onClose = { onClose(id) },
@@ -203,6 +209,7 @@ private fun BarTab(
     tab: ShellTab,
     selected: Boolean,
     dragging: Boolean,
+    iconOnly: Boolean,
     dragDx: Float,
     onOpen: () -> Unit,
     onClose: () -> Unit,
@@ -263,26 +270,35 @@ private fun BarTab(
                 )
             }
             .clickable(role = Role.Tab, onClick = onOpen)
-            .padding(start = 12.dp, end = 4.dp)
+            .padding(start = if (iconOnly) 14.dp else 12.dp, end = if (iconOnly) 14.dp else 4.dp)
             .underline(selected, accent),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val iconSize = if (iconOnly) 24.dp else 20.dp
         when {
-            tab.packageName != null -> PackageIcon(tab.packageName, 20.dp)
-            tab.icon != null -> LineIcon(tab.icon, if (selected) LauncherColors.Text else LauncherColors.Placeholder, size = 18.dp)
+            tab.packageName != null -> PackageIcon(tab.packageName, iconSize)
+            tab.icon != null -> LineIcon(tab.icon, if (selected) LauncherColors.Text else LauncherColors.Placeholder, size = if (iconOnly) 22.dp else 18.dp)
+            else -> Box(
+                Modifier.size(iconSize).clip(RoundedCornerShape(iconSize * 0.28f)).background(LauncherColors.IconTile),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(tab.title.take(1).uppercase(), style = type.ui(12.sp, LauncherColors.Text, FontWeight.SemiBold))
+            }
         }
-        Text(
-            tab.title,
-            style = type.ui(
-                14.sp,
-                color = if (selected) LauncherColors.Text else LauncherColors.Placeholder,
-                weight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 104.dp),
-        )
+        if (!iconOnly) {
+            Text(
+                tab.title,
+                style = type.ui(
+                    14.sp,
+                    color = if (selected) LauncherColors.Text else LauncherColors.Placeholder,
+                    weight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 104.dp),
+            )
+        }
         if (tab.badge > 0) {
             Box(
                 Modifier.size(16.dp).clip(RoundedCornerShape(8.dp)).background(accent),
@@ -294,15 +310,17 @@ private fun BarTab(
                 )
             }
         }
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .semantics { contentDescription = "Close ${tab.title}" }
-                .clickable(role = Role.Button, onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            LineIcon(LineIcons.CLOSE, LauncherColors.Placeholder, size = 12.dp, strokeWidth = 2f)
+        if (!iconOnly) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .semantics { contentDescription = "Close ${tab.title}" }
+                    .clickable(role = Role.Button, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                LineIcon(LineIcons.CLOSE, LauncherColors.Placeholder, size = 12.dp, strokeWidth = 2f)
+            }
         }
     }
 }

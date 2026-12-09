@@ -11,11 +11,33 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.provider.Settings
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
+import io.github.ghostedlol.ultilauncher.data.quick.QuickSettings
+import io.github.ghostedlol.ultilauncher.data.quick.QuickState
+import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
+import io.github.ghostedlol.ultilauncher.notifications.NotificationRepository
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
+import io.github.ghostedlol.ultilauncher.shell.ui.ShellStatusRow
+import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
+import io.github.ghostedlol.ultilauncher.ui.shade.verticalDragWithVelocity
+import kotlinx.coroutines.delay
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
@@ -62,14 +84,28 @@ import javax.inject.Inject
 class ShellAccessibilityService : AccessibilityService() {
 
     @Inject lateinit var shell: ShellController
+    @Inject lateinit var notificationRepository: NotificationRepository
+    @Inject lateinit var quickSettings: QuickSettings
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val windowManager get() = getSystemService(WindowManager::class.java)
     private var overlay: ComposeView? = null
     private var owner: OverlayOwner? = null
     private val frontApp = MutableStateFlow<String?>(null)
-    private var topStrip: View? = null
     private val locked = MutableStateFlow(false)
+
+    /** True while the app in front hides the status bar (video, games): the bar and shade step aside. */
+    private val immersive = MutableStateFlow(false)
+
+    /** Height of the system status bar, in dp: the status row covers it exactly. */
+    private val statusHeightDp = mutableStateOf(DEFAULT_STATUS_DP.dp)
+
+    /** Keyboards fire window events too; they are never "the app in front". */
+    private val keyboardPackages: Set<String> by lazy {
+        runCatching {
+            getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
+        }.getOrDefault(emptySet())
+    }
 
     /** Screen off / unlocked: never draw the bar over the lock screen. */
     private val screenReceiver = object : BroadcastReceiver() {
@@ -98,17 +134,11 @@ class ShellAccessibilityService : AccessibilityService() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scope.launch {
-            // The bar sits at the top, always visible over other apps (no reveal gesture needed).
-            // While Android's own navigation is off, it shows (with Home) even with no tabs.
-            combine(shell.barEnabled, shell.tabs, frontApp, locked, shell.systemUiHidden) { enabled, tabs, front, isLocked, hidden ->
-                enabled && !isLocked && (tabs.isNotEmpty() || hidden) && front != null && front != packageName && shell.apps.trackable(front)
+            // The bar sits at the very top (over the system status bar) in every app, so you can switch
+            // from anywhere. It shows even with no tabs yet: the status row and shade are useful alone.
+            combine(shell.barEnabled, frontApp, locked) { enabled, front, isLocked ->
+                enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front)
             }.collect { show -> if (show) showOverlay() else hideOverlay() }
-        }
-        // A swipe down from the top edge opens the launcher's shade. The strip sits over the status
-        // bar, so Android's own pull-down never sees the swipe (no Shizuku needed).
-        scope.launch {
-            combine(shell.barEnabled, frontApp, locked) { enabled, front, isLocked -> enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front) }
-                .collect { if (it) showTopStrip() else hideTopStrip() }
         }
     }
 
@@ -116,22 +146,24 @@ class ShellAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Rotation or a cutout change moves the status bar: keep the bar just below it.
-        val view = overlay ?: return
-        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-        params.y = topInset()
-        runCatching { windowManager.updateViewLayout(view, params) }
+        // Rotation or a cutout change moves the status bar: keep the row the same height.
+        statusHeightDp.value = statusBarDp()
     }
 
-    /** Height of the status bar and cutout at the top, so the bar sits just under them. */
-    private fun topInset(): Int = windowManager.currentWindowMetrics.windowInsets
-        .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top
+    /** Height of the status bar and cutout at the top, in dp. */
+    private fun statusBarDp(): Dp {
+        val px = windowManager.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top
+        return maxOf(px / resources.displayMetrics.density, MIN_STATUS_DP).dp
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        // Keyboards, system dialogs and our own overlay are not "apps": trackable() filters them
-        // and only real apps change what is considered to be in front.
+        val className = event.className?.toString().orEmpty()
+        // Keyboards, popups, system dialogs and our own overlay are not "apps": only real screens
+        // change what is considered to be in front.
+        if (pkg in keyboardPackages || className.startsWith("android.widget.Popup") || className.startsWith("android.inputmethodservice")) return
         if (pkg == packageName || shell.apps.trackable(pkg)) {
             if (locked.value) locked.value = keyguardLocked()
             frontApp.value = pkg
@@ -143,7 +175,6 @@ class ShellAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlay()
-        hideTopStrip()
         shell.setOverlayRunning(false)
         instance = null
         runCatching { unregisterReceiver(screenReceiver) }
@@ -153,38 +184,77 @@ class ShellAccessibilityService : AccessibilityService() {
 
     private fun showOverlay() {
         if (overlay != null) return
+        statusHeightDp.value = statusBarDp()
         val lifecycleOwner = OverlayOwner().also { owner = it }
         val view = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+            // Learn when the app in front hides the status bar (fullscreen video): the bar then steps aside.
+            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                immersive.value = !insets.isVisible(WindowInsetsCompat.Type.statusBars())
+                insets
+            }
             setContent {
                 UltiLauncherTheme {
                     val tabs by shell.tabs.collectAsState()
                     val front by frontApp.collectAsState()
-                    ShellTabBar(
-                        tabs = tabs,
-                        // The app in front is the active tab; tapping it again does nothing.
-                        activeTabId = tabs.firstOrNull { it.packageName != null && it.packageName == front }?.id,
-                        homeActive = false,
-                        onHome = { performGlobalAction(GLOBAL_ACTION_HOME) },
-                        onOpen = { id ->
-                            val tab = tabs.firstOrNull { it.id == id }
-                            if (tab?.packageName != null && tab.packageName == front) {
-                                // Already in front: relaunching it would only flash the screen.
-                            } else if (tab != null && shell.isInLauncher(tab.sourceId)) {
-                                shell.open(id)
-                                startActivity(
-                                    Intent(this@ShellAccessibilityService, MainActivity::class.java)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    val isImmersive by immersive.collectAsState()
+                    val notifications by notificationRepository.notifications.collectAsState()
+                    val quick by quickSettings.state.collectAsState(initial = QuickState())
+                    val statusHeight by statusHeightDp
+                    val shade = rememberShadeState()
+                    val shadeScope = rememberCoroutineScope()
+                    shade.heightPx = resources.displayMetrics.heightPixels.toFloat()
+                    shade.semiAvailable = notifications.isNotEmpty()
+                    // Another app came to the front (or went fullscreen): the shade goes away at once.
+                    LaunchedEffect(front, isImmersive) { if (shade.visible) shade.snapTo(0f) }
+                    Box(Modifier.fillMaxWidth()) {
+                        if (shade.visible && !isImmersive) {
+                            OverlayShadePanel(
+                                state = shade,
+                                notifications = notifications,
+                                quick = quick,
+                                topInset = statusHeight,
+                                screenHeight = LocalConfiguration.current.screenHeightDp.dp,
+                                onToggle = { kind: QuickKind -> quickSettings.toggle(kind) },
+                                onOpenNotification = { item ->
+                                    shade.snapTo(0f)
+                                    if (!LauncherNotificationListener.open(this@ShellAccessibilityService, item)) openApp(item.packageName)
+                                },
+                                onDismiss = { LauncherNotificationListener.dismiss(it.key) },
+                                onDismissAll = { LauncherNotificationListener.dismissAll() },
+                                onOpenLauncherShade = {
+                                    shade.snapTo(0f)
+                                    openLauncherShade()
+                                },
+                            )
+                        }
+                        if (!isImmersive) {
+                            Column(Modifier.fillMaxWidth()) {
+                                ShellStatusRow(
+                                    notificationPackages = notifications.map { it.packageName }.distinct(),
+                                    height = statusHeight,
+                                    // Pull down anywhere on the row (or tap it) for the shade.
+                                    modifier = Modifier
+                                        .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(shadeScope, it) })
+                                        .clickable(interactionSource = null, indication = null) {
+                                            if (shade.visible) shade.close(shadeScope) else shade.openHalf(shadeScope)
+                                        },
                                 )
-                            } else {
-                                shell.open(id)
+                                ShellTabBar(
+                                    tabs = tabs,
+                                    // The app in front is the active tab.
+                                    activeTabId = tabs.firstOrNull { it.packageName != null && it.packageName == front }?.id,
+                                    homeActive = false,
+                                    onHome = { performGlobalAction(GLOBAL_ACTION_HOME) },
+                                    onOpen = { id -> openTab(id, tabs, front) },
+                                    onClose = shell::close,
+                                    onReorder = shell::commitOrder,
+                                )
                             }
-                        },
-                        onClose = shell::close,
-                        onReorder = shell::commitOrder,
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -192,17 +262,15 @@ class ShellAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            // LAYOUT_IN_SCREEN: y counts from the very top of the screen. Without it Android adds the
-            // status bar height again and the bar floats well below the top.
+            // LAYOUT_IN_SCREEN with NO_LIMITS: y counts from the very top of the screen and the window
+            // draws over the system status bar, which the status row replaces.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            // Sit just under the status bar, where the launcher draws it too. At the top it never
-            // covers the keyboard or the app's own bottom navigation.
-            y = topInset()
+            y = 0
             title = "UltiLauncher tab bar"
         }
         runCatching { windowManager.addView(view, params) }.onSuccess {
@@ -211,52 +279,38 @@ class ShellAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Invisible strip over the status bar: a swipe down opens the launcher's quick panel. */
-    private fun showTopStrip() {
-        if (topStrip != null) return
-        val insets = windowManager.currentWindowMetrics.windowInsets
-            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars())
-        val height = maxOf(insets.top, (24 * resources.displayMetrics.density).toInt())
-        val threshold = 32 * resources.displayMetrics.density
-        val view = View(this).apply {
-            var startY = 0f
-            setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> startY = event.rawY
-                    MotionEvent.ACTION_MOVE -> if (event.rawY - startY > threshold) {
-                        startY = Float.MAX_VALUE
-                        runCatching {
-                            startActivity(
-                                io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands.intent(
-                                    this@ShellAccessibilityService,
-                                    io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand.OpenShade,
-                                ),
-                            )
-                        }
-                    }
-                }
-                true
-            }
+    /**
+     * Tap on a tab. Launcher tabs come to the front in the launcher; apps switch to their task, and
+     * if the app is still not in front shortly after (Android refused or the task was gone) the
+     * app is relaunched from its launcher entry. A tap on the app already in front does nothing.
+     */
+    private fun openTab(id: String, tabs: List<io.github.ghostedlol.ultilauncher.shell.ShellTab>, front: String?) {
+        val tab = tabs.firstOrNull { it.id == id } ?: return
+        if (shell.isInLauncher(tab.sourceId)) {
+            shell.open(id)
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+            return
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            height,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "UltiLauncher quick panel edge"
+        val pkg = tab.packageName
+        if (pkg != null && pkg == front) return
+        shell.open(id)
+        if (pkg == null) return
+        scope.launch {
+            delay(SWITCH_VERIFY_MS)
+            if (frontApp.value != pkg) shell.apps.relaunch(id)
         }
-        runCatching { windowManager.addView(view, params) }.onSuccess { topStrip = view }
     }
 
-    private fun hideTopStrip() {
-        val view = topStrip ?: return
-        runCatching { windowManager.removeView(view) }
-        topStrip = null
+    private fun openApp(packageName: String) {
+        packageManager.getLaunchIntentForPackage(packageName)?.let {
+            runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    private fun openLauncherShade() {
+        runCatching { startActivity(LauncherCommands.intent(this, LauncherCommand.OpenShade)) }
     }
 
     private fun hideOverlay() {
@@ -268,6 +322,10 @@ class ShellAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val DEFAULT_STATUS_DP = 32
+        private const val MIN_STATUS_DP = 24f
+        private const val SWITCH_VERIFY_MS = 900L
+
         @Volatile var instance: ShellAccessibilityService? = null
             private set
 

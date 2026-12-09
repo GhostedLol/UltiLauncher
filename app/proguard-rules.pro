@@ -39,3 +39,8 @@
 # Shizuku user service: started by class name in a separate shell-uid process.
 -keep class io.github.ghostedlol.ultilauncher.shell.shizuku.ShellService { <init>(...); *; }
 -keep class io.github.ghostedlol.ultilauncher.shell.shizuku.IShellService** { *; }
+
+# Google code scanner (QR pairing) and ML Kit loaded through Play services.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-dontwarn com.google.mlkit.**

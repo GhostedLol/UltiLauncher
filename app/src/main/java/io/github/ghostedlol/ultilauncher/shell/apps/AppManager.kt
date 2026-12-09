@@ -205,6 +205,12 @@ class AppManager @Inject constructor(
         }
     }
 
+    /** Switch again by relaunching the app's launcher entry (used when a task switch did not bring it up). */
+    fun relaunch(tabId: String) {
+        val app = apps.value.firstOrNull { "$SOURCE_ID:${it.id}" == tabId } ?: return
+        switchTo(app)
+    }
+
     private fun switchTo(app: OpenApp) {
         if (!bringToFront(app)) {
             // Only forget the app when it is really gone; a failed launch keeps its tab.

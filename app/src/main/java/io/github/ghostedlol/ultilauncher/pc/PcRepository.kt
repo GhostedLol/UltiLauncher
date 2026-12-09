@@ -96,11 +96,13 @@ class PcRepository @Inject constructor(
                 val ping = c.ping()
                 runCatching { c.capabilities() }.onSuccess { if (_pairing.value == p) _capabilities.value = it }
                 if (_pairing.value == p) _state.value = PcLinkState.Online(p.name, ping, status)
-            } catch (e: PcException) {
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val unauthorized = (e as? PcException)?.unauthorized == true
                 if (_pairing.value == p) {
                     _state.value = PcLinkState.Offline(
                         p.name,
-                        if (e.unauthorized) "The PC no longer trusts this phone. Unpair and pair again." else "Can't reach the PC",
+                        if (unauthorized) "The PC no longer trusts this phone. Unpair and pair again." else "Can't reach the PC",
                     )
                 }
             }
@@ -122,11 +124,11 @@ class PcRepository @Inject constructor(
         runCatching {
             val (token, pcName) = PcClient.pair(uri, deviceName)
             PcPairing(uri.host, uri.port, token, uri.fingerprint, uri.name.ifBlank { pcName }, uri.mac)
-        }.onSuccess {
+        }.mapCatching {
             secrets.put(SecretKeys.PC_PAIRING, it.toJson())
             setPairing(it)
-            refresh()
-        }
+            it
+        }.also { if (it.isSuccess) runCatching { refresh() } }
     }
 
     suspend fun unpair() {

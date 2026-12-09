@@ -71,11 +71,18 @@ fun writePhoneClipboard(context: Context, text: String) {
 
 /** Opens Google Code Scanner. No camera permission is needed: the scanner runs inside Play services. */
 private fun scanQr(context: Context, onResult: (String?) -> Unit, onError: (String) -> Unit) {
-    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-    GmsBarcodeScanning.getClient(context, options).startScan()
-        .addOnSuccessListener { onResult(it.rawValue) }
-        .addOnCanceledListener { }
-        .addOnFailureListener { onError("Couldn't open the QR scanner (it needs Google Play services)") }
+    // Any failure (no Play services, scanner module missing, odd context) becomes a message, never a crash.
+    try {
+        var host = context
+        while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(host, options).startScan()
+            .addOnSuccessListener { runCatching { onResult(it.rawValue) }.onFailure { onError("Pairing failed: ${it.message ?: "unknown error"}") } }
+            .addOnCanceledListener { }
+            .addOnFailureListener { onError("Couldn't open the QR scanner (it needs Google Play services)") }
+    } catch (e: Throwable) {
+        onError("Couldn't open the QR scanner (it needs Google Play services)")
+    }
 }
 
 /**
