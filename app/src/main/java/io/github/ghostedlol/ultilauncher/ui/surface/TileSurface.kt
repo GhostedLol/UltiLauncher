@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.surface
 
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -31,12 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -100,7 +101,7 @@ fun TileSurface(
     tile: @Composable BoxScope.(SurfaceItem) -> Unit,
 ) {
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val view = LocalView.current
     val grid = spec.grid
 
@@ -140,7 +141,7 @@ fun TileSurface(
             if (dragged != null && target != null) SurfaceEngine.moveTo(base, dragged.id, target, spec) else base
         }
         LaunchedEffect(target) {
-            if (target != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (target != null && target != dragged?.rect) haptics.perform(HapticEvent.Snap)
         }
         val latestPreview by rememberUpdatedState(preview)
         val latestBase by rememberUpdatedState(base)
@@ -165,7 +166,7 @@ fun TileSurface(
                     val w = (rect.colSpan * cellW + (rect.colSpan - 1) * grid.gapDp).dp
                     val h = grid.heightDp(rect.rowSpan).dp
                     val isDragged = item.id == dragId
-                    val animated by animateIntOffsetAsState(IntOffset(xPx, yPx), tween(180), label = "tile-offset")
+                    val animated by animateIntOffsetAsState(IntOffset(xPx, yPx), Motion.dragSnap(IntOffset(1, 1)), label = "tile-offset")
                     val offset = if (isDragged) {
                         IntOffset((origin.x + delta.x).roundToInt(), (origin.y + delta.y).roundToInt())
                     } else {
@@ -183,7 +184,7 @@ fun TileSurface(
                                     delta = Offset.Zero
                                     touch = start
                                     dragState.draggingId = item.id
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptics.perform(HapticEvent.DragPickUp)
                                 },
                                 onDrag = { change, amount ->
                                     change.consume()
@@ -206,6 +207,7 @@ fun TileSurface(
                                     dragState.draggingId = null
                                     dragState.edge = null
                                     if (id != null) {
+                                        haptics.perform(HapticEvent.Drop)
                                         if (edgeNow != null) {
                                             latestEdgeDrop?.onDrop?.invoke(id)
                                         } else if (tgt != null && changed) {

@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.options
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 data class OptionsState(
     val theme: LauncherThemeChoice = LauncherThemeChoice.Default,
     val showFavourites: Boolean = true,
+    val haptics: Boolean = true,
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
@@ -71,6 +73,7 @@ data class OptionsCallbacks(
     val close: () -> Unit = {},
     val setTheme: (LauncherThemeChoice) -> Unit = {},
     val setShowFavourites: (Boolean) -> Unit = {},
+    val setHaptics: (Boolean) -> Unit = {},
     val editTiles: () -> Unit = {},
     val addTile: () -> Unit = {},
     val resetTiles: () -> Unit = {},
@@ -136,6 +139,12 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 LineIcons.HOME, LauncherColors.IconBlue, "Show favourites",
                 "The app row above search · hidden while none are set",
                 toggle = state.showFavourites, onClick = { callbacks.setShowFavourites(!state.showFavourites) },
+            )
+            Divider()
+            OptionRow(
+                LineIcons.PHONE, LauncherColors.IconPurple, "Haptics",
+                "Vibration feedback for drags, long-presses and primary actions",
+                toggle = state.haptics, onClick = { callbacks.setHaptics(!state.haptics) },
             )
         }
 
@@ -266,9 +275,10 @@ private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thick
 
 @Composable
 private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, trailing: String? = null, onClick: () -> Unit) {
+    val haptics = LocalHaptics.current
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = { if (toggle != null) haptics.toggle(!toggle); onClick() }).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

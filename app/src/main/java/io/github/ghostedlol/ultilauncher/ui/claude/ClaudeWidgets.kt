@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.claude
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -281,6 +283,7 @@ internal fun ClaudeComposer(
 ) {
     val type = LauncherTheme.type
     val canSend = text.isNotBlank() || pending.isNotEmpty()
+    val haptics = LocalHaptics.current
     Column(
         modifier.fillMaxWidth().clip(LauncherShapes.InputLarge).background(LauncherColors.Input)
             .border(1.dp, LauncherColors.InputBorder, LauncherShapes.InputLarge)
@@ -315,7 +318,7 @@ internal fun ClaudeComposer(
                 Modifier.padding(start = 6.dp).size(34.dp).clip(CircleShape)
                     .background(LauncherColors.Accent.copy(alpha = if (streaming || canSend) 1f else 0.4f))
                     .clickable(enabled = streaming || canSend, onClickLabel = if (streaming) "Stop" else "Send to Claude", role = Role.Button) {
-                        if (streaming) onStop() else onSend()
+                        if (streaming) onStop() else { haptics.perform(HapticEvent.Confirm); onSend() }
                     },
                 contentAlignment = Alignment.Center,
             ) {

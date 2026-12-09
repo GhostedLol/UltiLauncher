@@ -39,12 +39,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -94,7 +94,7 @@ fun ShellTabBar(
     onUsageAllow: () -> Unit = {},
     onUsageDismiss: () -> Unit = {},
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val tabIds = tabs.map { it.id }
     val order = remember { mutableStateListOf<String>().apply { addAll(tabIds) } }
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -127,10 +127,10 @@ fun ShellTabBar(
                             selected = id == activeTabId,
                             dragging = dragging == id,
                             dragDx = dragDx,
-                            onOpen = { onOpen(id) },
+                            onOpen = { if (id != activeTabId) haptics.perform(HapticEvent.Switch); onOpen(id) },
                             onClose = { onClose(id) },
                             onDragStart = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptics.perform(HapticEvent.DragPickUp)
                                 order.clear()
                                 order.addAll(tabIds)
                                 dragging = id
@@ -143,15 +143,18 @@ fun ShellTabBar(
                                 val previousWidth = order.getOrNull(index - 1)?.let { widths[it] } ?: 0f
                                 if (nextWidth > 0f && dragDx > nextWidth / 2) {
                                     swap(order, index, index + 1)
+                                    haptics.perform(HapticEvent.Snap)
                                     dragDx -= nextWidth
                                 } else if (previousWidth > 0f && dragDx < -previousWidth / 2) {
                                     swap(order, index, index - 1)
+                                    haptics.perform(HapticEvent.Snap)
                                     dragDx += previousWidth
                                 }
                             },
                             onDragEnd = {
                                 dragging = null
                                 dragDx = 0f
+                                haptics.perform(HapticEvent.Drop)
                                 onReorder(order.toList())
                             },
                             modifier = Modifier.onSizeChanged { widths[id] = it.width.toFloat() },

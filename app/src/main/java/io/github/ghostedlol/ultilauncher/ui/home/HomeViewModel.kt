@@ -111,6 +111,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settings.setShowFavourites(show) }
     }
 
+    /** Haptics option; on until the setting loads. */
+    val haptics: StateFlow<Boolean> = settings.haptics
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setHaptics(on: Boolean) {
+        viewModelScope.launch { settings.setHaptics(on) }
+    }
+
     /** Null while the layout loads. */
     val tiles: StateFlow<List<TileConfig>?> = settings.tiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

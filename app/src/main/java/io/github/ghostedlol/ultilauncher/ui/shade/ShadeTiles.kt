@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.shade
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -72,11 +74,12 @@ fun ToggleTile(config: TileConfig, data: TileData, actions: TileActions, modifie
     val type = LauncherTheme.type
     val stateText = if (state.on) "On" else "Off"
     val roomy = config.size != TileSize.Toggle
+    val haptics = LocalHaptics.current
     Box(
         modifier
             .clip(LauncherShapes.Tile)
             .background(bg)
-            .clickable(onClickLabel = kind.label, role = Role.Switch) { actions.quickToggle(kind) }
+            .clickable(onClickLabel = kind.label, role = Role.Switch) { haptics.toggle(!state.on); actions.quickToggle(kind) }
             .semantics { stateDescription = stateText },
     ) {
         if (roomy) {
@@ -166,7 +169,9 @@ fun ClaudeBarTile(config: TileConfig, data: TileData, actions: TileActions, modi
     val type = LauncherTheme.type
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
+    val haptics = LocalHaptics.current
     fun send() {
+        if (text.isNotBlank()) haptics.perform(HapticEvent.Confirm)
         actions.askClaude(config, text.trim())
         text = ""
     }

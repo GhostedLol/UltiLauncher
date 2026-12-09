@@ -1,5 +1,9 @@
 package io.github.ghostedlol.ultilauncher.ui.home
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -150,6 +154,7 @@ fun HomeScreen(
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
     val showFavourites by homeViewModel.showFavourites.collectAsStateWithLifecycle()
+    val hapticsOn by homeViewModel.haptics.collectAsStateWithLifecycle()
     val drawer by homeViewModel.drawer.collectAsStateWithLifecycle()
     val allApps by homeViewModel.allApps.collectAsStateWithLifecycle()
     val tiles by homeViewModel.tiles.collectAsStateWithLifecycle()
@@ -266,6 +271,13 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) {
         homeViewModel.messages.collect { toast(it) }
+    }
+    val haptics = LocalHaptics.current
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.drop(1).collect { haptics.perform(HapticEvent.Switch) }
+    }
+    LaunchedEffect(shade) {
+        snapshotFlow { shade.isOpen }.drop(1).collect { haptics.perform(HapticEvent.Switch) }
     }
     // A link or web search opened the browser: the search overlay has done its job.
     LaunchedEffect(browserVisible) { if (browserVisible) closeSearch() }
@@ -721,10 +733,11 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
+                        haptics = hapticsOn,
                         shellBar = barEnabled,
                         usageAccess = shell.hasUsageAccess,
                         overlayAccess = ShellAccessibilityService.isEnabled(context),
@@ -743,6 +756,7 @@ fun HomeScreen(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
                     setShowFavourites = homeViewModel::setShowFavourites,
+                    setHaptics = homeViewModel::setHaptics,
                     googleAccount = { if (tileData.google.account == null) google.connect() else google.disconnect() },
                     authenticator = { authenticatorOpen = true },
                     claudeSettings = ::openClaudeSettings,

@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.shade
 
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -25,8 +26,6 @@ import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-private val ShadeEasing = CubicBezierEasing(0.2f, 0.9f, 0.15f, 1f)
 
 /**
  * How far the shade is pulled down: 0 closed, 1 fully open. The grab handle on home drives it
@@ -76,13 +75,12 @@ class ShadeState {
     private fun animateTo(scope: CoroutineScope, target: Float, velocity: Float) {
         job?.cancel()
         job = scope.launch {
-            animate(progress, target, velocity, tween(DURATION_MS, easing = ShadeEasing)) { value, _ -> progress = value }
+            animate(progress, target, velocity, Motion.shade()) { value, _ -> progress = value }
         }
     }
 
     private companion object {
         const val FLING = 900f
-        const val DURATION_MS = 320
     }
 }
 

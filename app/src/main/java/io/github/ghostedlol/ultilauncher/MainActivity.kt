@@ -22,6 +22,13 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.ghostedlol.ultilauncher.data.apps.AppIconLoader
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import io.github.ghostedlol.ultilauncher.ui.components.LocalAppIconLoader
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.rememberHaptics
+import io.github.ghostedlol.ultilauncher.ui.display.RefreshRate
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.remember
+import io.github.ghostedlol.ultilauncher.ui.components.asComposeFeedback
 import io.github.ghostedlol.ultilauncher.ui.home.HomeScreen
 import io.github.ghostedlol.ultilauncher.ui.home.HomeViewModel
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherFonts
@@ -64,7 +71,14 @@ class MainActivity : FragmentActivity() {
         setContent {
             val theme by homeViewModel.theme.collectAsStateWithLifecycle()
             UltiLauncherTheme(theme = theme, sans = fonts.sans, serif = fonts.serif) {
-                CompositionLocalProvider(LocalAppIconLoader provides iconLoader) {
+                val hapticsOn by homeViewModel.haptics.collectAsStateWithLifecycle()
+                val haptics = rememberHaptics(LocalView.current, hapticsOn)
+                val composeHaptics = remember(haptics) { haptics.asComposeFeedback() }
+                CompositionLocalProvider(
+                    LocalAppIconLoader provides iconLoader,
+                    LocalHaptics provides haptics,
+                    LocalHapticFeedback provides composeHaptics,
+                ) {
                     HomeScreen(homeViewModel)
                 }
             }
@@ -87,6 +101,14 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         shell.onLauncherResumed()
+        // Ask for the fastest mode while visible; the panel/ROM still decides the real rate.
+        RefreshRate.request(window, display)
+    }
+
+    override fun onPause() {
+        // Give the choice back so the system can lower the rate when we are not in front.
+        RefreshRate.clear(window)
+        super.onPause()
     }
 
     /** Home pressed while the launcher is already in front: return to page 1. */

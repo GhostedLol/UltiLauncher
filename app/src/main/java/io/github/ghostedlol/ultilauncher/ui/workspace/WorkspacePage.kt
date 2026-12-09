@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.workspace
 
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -49,11 +50,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -228,7 +229,7 @@ private fun WorkspaceSurface(
     sharedScope: SharedTransitionScope?,
 ) {
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val grid = spec.grid
     val scroll = rememberScrollState()
 
@@ -270,7 +271,7 @@ private fun WorkspaceSurface(
         val latestPreview by rememberUpdatedState(preview)
         val latestTarget by rememberUpdatedState(target)
         LaunchedEffect(target) {
-            if (target != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (target != null && target != dragged?.rect) haptics.perform(HapticEvent.Snap)
         }
 
         // Keep two spare rows below the lowest window, and always fill the viewport.
@@ -290,7 +291,7 @@ private fun WorkspaceSurface(
                         val w = (rect.colSpan * cellW + (rect.colSpan - 1) * grid.gapDp).dp
                         val h = grid.heightDp(rect.rowSpan).dp
                         val isDragged = item.id == dragId
-                        val animated by animateIntOffsetAsState(IntOffset(xPx, yPx), tween(180), label = "window-offset")
+                        val animated by animateIntOffsetAsState(IntOffset(xPx, yPx), Motion.dragSnap(IntOffset(1, 1)), label = "window-offset")
                         val offset = if (isDragged) IntOffset((origin.x + delta.x).roundToInt(), (origin.y + delta.y).roundToInt()) else animated
                         val tile = baseItem.tileForDrawing()
                         val related = WorkspaceEngine.relatedIds(baseItem, base)
@@ -334,7 +335,7 @@ private fun WorkspaceSurface(
                                                 touchY = start.y
                                                 dragId = item.id
                                                 latestCallbacks.dragging(true)
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                haptics.perform(HapticEvent.DragPickUp)
                                             },
                                             onDrag = { change, amount ->
                                                 change.consume()
@@ -346,6 +347,7 @@ private fun WorkspaceSurface(
                                                 val changed = latestPreview != latestBase
                                                 dragId = null
                                                 latestCallbacks.dragging(false)
+                                                if (id != null) haptics.perform(HapticEvent.Drop)
                                                 if (id != null && tgt != null && changed) {
                                                     held = latestPreview
                                                     latestCallbacks.move(id, tgt)

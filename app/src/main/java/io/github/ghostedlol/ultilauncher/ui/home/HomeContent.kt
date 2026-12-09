@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.home
 
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -41,9 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -109,8 +110,8 @@ data class HomeCallbacks(
 private val FavouritesGap = 12.dp
 
 /** cubic-bezier(.2,.9,.15,1) from the mockup's expand script. */
-val ExpandEasing = CubicBezierEasing(0.2f, 0.9f, 0.15f, 1f)
-const val EXPAND_MS = 550
+val ExpandEasing = Motion.Emphasized
+const val EXPAND_MS = Motion.EXPAND_MS
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val ExpandBounds = BoundsTransform { _, _ -> tween(EXPAND_MS, easing = ExpandEasing) }
@@ -137,9 +138,9 @@ fun HomeContent(
     liveWeb: Boolean = false,
     sharedScope: SharedTransitionScope? = null,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val startEditing = {
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptics.perform(HapticEvent.LongPress)
         callbacks.startEditing()
     }
     // The notifications tile only takes space while there is something to show (always while editing).

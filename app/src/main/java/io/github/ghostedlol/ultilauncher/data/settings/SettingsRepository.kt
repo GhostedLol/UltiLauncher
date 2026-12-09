@@ -40,6 +40,15 @@ class SettingsRepository @Inject constructor(
         .map { it[SHOW_FAVOURITES] ?: true }
         .distinctUntilChanged()
 
+    /** Haptic feedback on gestures and primary actions (default on). */
+    val haptics: Flow<Boolean> = dataStore.data
+        .map { it[HAPTICS] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setHaptics(on: Boolean) {
+        dataStore.edit { it[HAPTICS] = on }
+    }
+
     /** App key → category chosen by the user. */
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
@@ -103,6 +112,7 @@ class SettingsRepository @Inject constructor(
         val MIRROR_NOTIFICATIONS = booleanPreferencesKey("mirror_notifications")
         val MIRROR_EXCLUDED = stringSetPreferencesKey("mirror_excluded_apps")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
+        val HAPTICS = booleanPreferencesKey("haptics")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
     }
 }

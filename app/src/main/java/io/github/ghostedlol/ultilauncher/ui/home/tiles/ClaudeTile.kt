@@ -1,5 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,7 +98,7 @@ fun ClaudeTile(config: TileConfig, data: TileData, actions: TileActions, modifie
             Row(Modifier.height(24.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 ClaudeTab.entries.forEach { t ->
                     TabLabel(t.label, selected = pager.currentPage == t.ordinal) {
-                        scope.launch { pager.animateScrollToPage(t.ordinal, animationSpec = tween(450)) }
+                        scope.launch { pager.animateScrollToPage(t.ordinal, animationSpec = Motion.page()) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -146,7 +149,9 @@ private fun TabLabel(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ChatPage(config: TileConfig, data: TileData, actions: TileActions) {
     var text by rememberSaveable(config.id) { mutableStateOf("") }
+    val haptics = LocalHaptics.current
     val send = {
+        if (text.isNotBlank()) haptics.perform(HapticEvent.Confirm)
         actions.askClaude(config, text.trim())
         text = ""
     }
@@ -370,8 +375,10 @@ private fun ColumnScope.CodeComposer(config: TileConfig, data: TileData, actions
     var menu by remember { mutableStateOf(false) }
     val folder = folders.firstOrNull { it.path == folderPath } ?: folders.first()
     val chosenModel = CodeModel.valueOf(model)
+    val haptics = LocalHaptics.current
     val send = {
         if (task.isNotBlank()) {
+            haptics.perform(HapticEvent.Confirm)
             actions.codeStart(folder.path, task.trim(), chosenModel)
             task = ""
         }
