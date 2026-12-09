@@ -419,6 +419,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Folders the PC allows Claude Code in; reports a message instead when the PC can't answer. */
+    fun claudeRemoteFolders(onFolders: (List<io.github.ghostedlol.ultilauncher.pc.CodeFolder>) -> Unit) {
+        viewModelScope.launch {
+            codeRepository.folders()
+                .onSuccess(onFolders)
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't reach the PC") }
+        }
+    }
+
+    /** Starts `claude remote-control` on the PC in [folder], then opens its session (Claude app or claude.ai). */
+    fun startClaudeRemote(folder: String) {
+        _messages.tryEmit("Starting remote control on the PC…")
+        viewModelScope.launch {
+            codeRepository.startRemoteControl(folder)
+                .onSuccess { url -> if (!opener.openUrl(url)) _messages.tryEmit("Open $url in the Claude app") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't start remote control") }
+        }
+    }
+
     fun pcPushClipboard(text: String?) {
         if (text.isNullOrEmpty()) {
             _messages.tryEmit("Your clipboard is empty")

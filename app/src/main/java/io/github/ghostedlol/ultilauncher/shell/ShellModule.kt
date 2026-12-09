@@ -7,11 +7,10 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
-import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
 
 /**
  * Declares the shell's multibindings so they exist even with no contributors, and binds the
- * sources this phase owns (open apps and mini Claude).
+ * sources this phase owns (open apps).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -26,7 +25,4 @@ abstract class ShellModule {
 
     @Binds @IntoSet
     abstract fun appManager(source: AppManager): ShellTabSource
-
-    @Binds @IntoSet
-    abstract fun claudeTab(source: ClaudeTabSource): ShellTabSource
 }

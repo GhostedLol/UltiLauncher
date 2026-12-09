@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import io.github.ghostedlol.ultilauncher.capture.ScreenCapture
 
 /** Quick Settings tiles in the system shade. Each one only opens the launcher; nothing runs in the background. */
 @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -38,16 +37,6 @@ abstract class LauncherTileService : TileService() {
             startActivityAndCollapse(intent)
         }
     }
-}
-
-/** "Ask Claude": opens the launcher on the Claude chat composer. */
-class AskClaudeTileService : LauncherTileService() {
-    override fun target(): Intent = LauncherCommands.intent(this, LauncherCommand.AskClaude)
-}
-
-/** "Screenshot to Claude": asks for screen capture permission (each session), grabs one frame, attaches it to a new chat. */
-class ScreenshotClaudeTileService : LauncherTileService() {
-    override fun target(): Intent = ScreenCapture.intent(this)
 }
 
 /** "Launcher options": opens the launcher's options screen. */

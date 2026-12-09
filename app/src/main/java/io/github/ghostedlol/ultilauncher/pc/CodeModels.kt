@@ -43,6 +43,10 @@ data class CodeSession(
     val status: String,
     val startedEpochSeconds: Double,
     val exitCode: Int?,
+    /** "remote" for `claude remote-control` sessions, else "task". */
+    val kind: String = "task",
+    /** The remote-control session link, once Claude Code has printed it. */
+    val url: String? = null,
 ) {
     val running: Boolean get() = status == "running"
 
@@ -94,6 +98,8 @@ object CodeParse {
             status = o.optString("status", "running"),
             startedEpochSeconds = o.optDouble("started", 0.0),
             exitCode = if (o.isNull("exit_code")) null else o.optInt("exit_code"),
+            kind = o.optString("kind", "task").ifBlank { "task" },
+            url = if (o.isNull("url")) null else o.optString("url").takeIf { it.startsWith("https://") },
         )
     }.getOrNull()
 

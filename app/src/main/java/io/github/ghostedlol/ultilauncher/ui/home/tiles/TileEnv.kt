@@ -52,8 +52,6 @@ data class TileData(
     val notificationsReady: Boolean = true,
     /** Quick toggles and brightness, for the shade tiles. */
     val quick: QuickState = QuickState(),
-    /** Whether a Claude API key is saved (the shade's notification summary needs one). */
-    val claudeKey: Boolean = false,
     val themeName: String = "",
     val microsoft: MicrosoftState = MicrosoftState.SignedOut,
     val pc: PcLinkState = PcLinkState.NotPaired,
@@ -82,10 +80,6 @@ data class TileActions(
     val openUrl: (String) -> Unit = {},
     val launch: (AppEntry) -> Unit = {},
     val expand: (TileConfig) -> Unit = {},
-    /** Opens mini Claude with [String] as the prompt (blank opens a new chat). */
-    val askClaude: (TileConfig, String) -> Unit = { _, _ -> },
-    /** Opens mini Claude at a claude.ai path such as "projects" or "code". */
-    val openClaudePath: (TileConfig, String) -> Unit = { _, _ -> },
     val voiceInput: ((String) -> Unit) -> Unit = {},
     val openNotification: (NotificationItem) -> Unit = {},
     val dismissNotification: (NotificationItem) -> Unit = {},
@@ -123,6 +117,10 @@ data class TileActions(
     val openAuthenticator: () -> Unit = {},
     /** Brings a tab-bar tab (app, browser tab, mini Claude) to the front. */
     val openTab: (String) -> Unit = {},
+    /** Claude tile: opens the Claude app (or claude.ai). */
+    val openClaude: () -> Unit = {},
+    /** Claude tile: starts `claude remote-control` on the PC and opens its session. */
+    val startClaudeRemote: () -> Unit = {},
     /** Replies inline through the notification's own Reply action. */
     val replyNotification: (io.github.ghostedlol.ultilauncher.notifications.NotificationItem, String) -> Unit = { _, _ -> },
     val openPcRemote: () -> Unit = {},

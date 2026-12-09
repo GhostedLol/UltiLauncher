@@ -2,7 +2,6 @@ package io.github.ghostedlol.ultilauncher.shell
 
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
 import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
-import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
 import io.github.ghostedlol.ultilauncher.shell.system.GuardState
 import io.github.ghostedlol.ultilauncher.shell.system.SystemUiGuard
 import io.github.ghostedlol.ultilauncher.shell.system.SystemUiHides
@@ -30,7 +29,6 @@ class ShellController @Inject constructor(
     val renderers: Map<String, @JvmSuppressWildcards InLauncherTabRenderer>,
     private val store: ShellStore,
     val apps: AppManager,
-    val claude: ClaudeTabSource,
     private val systemUi: SystemUiGuard,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -90,7 +88,7 @@ class ShellController @Inject constructor(
         open.isNotEmpty() && !prompted && !apps.hasUsageAccess()
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    fun isInLauncher(sourceId: String) = sourceId == ClaudeTabSource.SOURCE_ID || sourceId in renderers
+    fun isInLauncher(sourceId: String) = sourceId in renderers
 
     /** Call when the launcher comes to the front: re-read usage events and the permission. */
     fun onLauncherResumed() {
@@ -135,17 +133,6 @@ class ShellController @Inject constructor(
     /** Saves the order the user dragged the visible tabs into. */
     fun commitOrder(visibleIds: List<String>) {
         scope.launch { store.setOrder(nextSavedOrder(visibleIds, store.order.first())) }
-    }
-
-    /** Claude's expanded tile appeared: make sure its tab is in the bar and in front. */
-    fun claudeShown() {
-        claude.markOpen()
-        _surface.value = ShellSurface.InLauncher(ClaudeTabSource.TAB_ID)
-    }
-
-    /** Claude's expanded tile went away (back or Home); the tab stays in the bar. */
-    fun claudeHidden() {
-        if ((_surface.value as? ShellSurface.InLauncher)?.tabId == ClaudeTabSource.TAB_ID) showHome()
     }
 
     fun markUsagePrompted() {

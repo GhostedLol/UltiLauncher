@@ -34,7 +34,7 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.shade.BrightnessTile
-import io.github.ghostedlol.ultilauncher.ui.shade.ClaudeBarTile
+
 import io.github.ghostedlol.ultilauncher.ui.shade.LauncherOptionsTile
 import io.github.ghostedlol.ultilauncher.ui.shade.NotificationListTile
 import io.github.ghostedlol.ultilauncher.ui.shade.ToggleTile
@@ -76,7 +76,7 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Device -> DeviceTile(config, data, actions, modifier)
         TileType.Toggle -> ToggleTile(config, data, actions, modifier)
         TileType.Brightness -> BrightnessTile(data, actions, modifier)
-        TileType.ClaudeBar -> ClaudeBarTile(config, data, actions, modifier)
+        TileType.ClaudeBar -> ClaudeTile(config, data, actions, modifier)
         TileType.LauncherOptions -> LauncherOptionsTile(data, actions, modifier)
         TileType.NotificationList -> NotificationListTile(config, data, actions, modifier)
         TileType.Clock -> ClockTile(config, actions, modifier)

@@ -297,3 +297,24 @@ def test_requires_auth(state):
     c = TestClient(create_app(state))
     assert c.post("/api/open", json={"url": "https://x.org"}).status_code == 401
     assert c.get("/api/code/sessions").status_code == 401
+
+
+def test_remote_control_link(api, client, auth, repo, folders, spawned):
+    def spawner(args, cwd):
+        proc = FakeProc("Starting...\nOpen https://claude.ai/code/session_abc123 to continue\n")
+        spawned.append((list(args), cwd, proc))
+        return proc
+
+    api.code = CodeRunner(folders, spawner=spawner, locate=lambda: "/usr/bin/claude")
+    folder = str((repo / "proj").resolve())
+    r = client.post("/api/code/remote", json={"folder": folder}, headers=auth)
+    assert r.status_code == 200
+    sid = r.json()["id"]
+    assert r.json()["kind"] == "remote"
+    wait_done(client, auth, sid)
+    got = client.get(f"/api/code/sessions/{sid}", headers=auth).json()
+    assert got["url"] == "https://claude.ai/code/session_abc123"
+    assert spawned[0][0] == ["/usr/bin/claude", "remote-control"]
+    assert client.get("/api/code/sessions/nope", headers=auth).status_code == 404
+    bad = client.post("/api/code/remote", json={"folder": "/etc"}, headers=auth)
+    assert bad.status_code == 403

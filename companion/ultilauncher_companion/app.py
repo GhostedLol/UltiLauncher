@@ -23,6 +23,8 @@ Phase 7 additions (each is listed in /api/version "capabilities" only when usabl
     GET    /api/code/sessions/{id}/events?after=N&wait=S
                                       {events: [{n, stream, text}], next, status, exit_code}
     POST   /api/code/sessions/{id}/stop
+    POST   /api/code/remote           {folder} -> session; `claude remote-control`, link in .url
+    GET    /api/code/sessions/{id}    session summary (with url once printed)
     notifications:
     POST   /api/notifications         {app, title, text, key} -> {result: shown|duplicate|...}
     media:
@@ -166,6 +168,10 @@ class CodeSessionBody(BaseModel):
     folder: str = Field(max_length=1000)
     model: str | None = Field(default=None, max_length=64)
     permission_mode: str = Field(default="acceptEdits", max_length=20)
+
+
+class CodeRemoteBody(BaseModel):
+    folder: str = Field(max_length=1000)
 
 
 class NotificationBody(BaseModel):
@@ -353,6 +359,21 @@ def create_app(state: AppState | None = None) -> FastAPI:
             session = code_runner().start(body.task, body.folder, body.model, body.permission_mode)
         except CodeError as exc:
             raise HTTPException(exc.status, exc.message) from exc
+        return session.summary()
+
+    @app.post("/api/code/remote")
+    def code_remote(body: CodeRemoteBody, _: Auth) -> dict[str, Any]:
+        try:
+            session = code_runner().start_remote(body.folder)
+        except CodeError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+        return session.summary()
+
+    @app.get("/api/code/sessions/{session_id}")
+    def code_get(session_id: str, _: Auth) -> dict[str, Any]:
+        session = code_runner().get(session_id)
+        if session is None:
+            raise HTTPException(404, "No such session")
         return session.summary()
 
     @app.get("/api/code/sessions")

@@ -26,6 +26,8 @@ MAX_RUNNING = 4
 MAX_SESSIONS = 50
 MODEL_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,63}$")
 PERMISSION_MODES = ("default", "acceptEdits", "plan")
+# The session link `claude remote-control` prints, opened on the phone in the Claude app.
+REMOTE_URL = re.compile(r"https://claude\.ai/\S+")
 
 
 class CodeError(Exception):
@@ -37,6 +39,11 @@ class CodeError(Exception):
 
 def find_claude() -> str | None:
     return os.environ.get("ULTILAUNCHER_CLAUDE") or shutil.which("claude")
+
+
+def build_remote_command(claude: str) -> list[str]:
+    """`claude remote-control`: a Claude Code session you drive from the Claude app or claude.ai."""
+    return [claude, "remote-control"]
 
 
 def build_command(claude: str, model: str | None, permission_mode: str) -> list[str]:
@@ -57,6 +64,8 @@ class CodeSession:
     started: float
     status: str = "running"  # running | done | failed | stopped
     exit_code: int | None = None
+    kind: str = "task"  # task | remote
+    url: str | None = None
     lines: list[tuple[str, str]] = field(default_factory=list)  # (stream, text)
     dropped: int = 0  # lines discarded from the front
     proc: Any = None
@@ -71,6 +80,8 @@ class CodeSession:
             "status": self.status,
             "started": self.started,
             "exit_code": self.exit_code,
+            "kind": self.kind,
+            "url": self.url,
         }
 
 
@@ -147,6 +158,37 @@ class CodeRunner:
         threading.Thread(target=self._pump, args=(session, task), daemon=True).start()
         return session
 
+    def start_remote(self, folder: str) -> CodeSession:
+        """Starts `claude remote-control` in [folder]; its link appears as [CodeSession.url]."""
+        try:
+            cwd = self.folders.resolve_allowed(folder)
+        except FolderNotAllowed as exc:
+            raise CodeError(403, str(exc)) from exc
+        claude = self._locate()
+        if claude is None:
+            raise CodeError(
+                501, "Claude Code is not installed on the PC (install it and log in with `claude`)"
+            )
+        with self._lock:
+            if sum(1 for s in self._sessions.values() if s.status == "running") >= MAX_RUNNING:
+                raise CodeError(429, "Too many Claude Code sessions are running")
+            session = CodeSession(
+                uuid.uuid4().hex[:12],
+                "Remote control",
+                str(cwd),
+                None,
+                self._clock(),
+                kind="remote",
+            )
+            try:
+                session.proc = self._spawn(build_remote_command(claude), str(cwd))
+            except OSError as exc:
+                raise CodeError(500, f"Could not start Claude Code: {exc.strerror or exc}") from exc
+            self._sessions[session.id] = session
+            self._trim()
+        threading.Thread(target=self._pump, args=(session, None), daemon=True).start()
+        return session
+
     def _trim(self) -> None:
         if len(self._sessions) <= MAX_SESSIONS:
             return
@@ -158,17 +200,20 @@ class CodeRunner:
 
     def _append(self, session: CodeSession, stream: str, text: str) -> None:
         with session.cond:
+            if session.url is None and (match := REMOTE_URL.search(text)):
+                session.url = match.group(0).rstrip(").,'\"")
             session.lines.append((stream, text))
             if len(session.lines) > MAX_LINES:
                 del session.lines[0]
                 session.dropped += 1
             session.cond.notify_all()
 
-    def _pump(self, session: CodeSession, task: str) -> None:
+    def _pump(self, session: CodeSession, task: str | None) -> None:
         proc = session.proc
         try:
             with contextlib.suppress(OSError):
-                proc.stdin.write(task)
+                if task is not None:
+                    proc.stdin.write(task)
                 proc.stdin.close()
             for line in proc.stdout:
                 self._append(session, "out", line.rstrip("\r\n"))

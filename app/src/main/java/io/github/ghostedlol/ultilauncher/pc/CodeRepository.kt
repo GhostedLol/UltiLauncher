@@ -56,6 +56,23 @@ class CodeRepository @Inject constructor(
     suspend fun start(task: String, folder: String, model: String?, permissionMode: String = PERMISSION_AUTO): Result<CodeSession> =
         io { client().startCode(task, folder, model, permissionMode) }.onSuccess { refresh() }
 
+    /**
+     * Starts Claude Code remote control on the PC in [folder] and waits (up to [timeoutMs]) for the
+     * session link it prints. Fails if the session ends or prints no link in time.
+     */
+    suspend fun startRemoteControl(folder: String, timeoutMs: Long = 30_000): Result<String> = io {
+        val c = client()
+        var session = c.startRemoteControl(folder)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (session.url == null && session.running && System.currentTimeMillis() < deadline) {
+            Thread.sleep(800)
+            session = c.codeSession(session.id)
+        }
+        session.url ?: throw PcException(
+            if (session.running) "Remote control started on the PC, but no link yet. Check the Claude app." else "Claude Code stopped on the PC (is it logged in?)",
+        )
+    }.also { refresh() }
+
     suspend fun events(id: String, after: Int, waitSeconds: Int): Result<CodeEventsPage> = io { client().codeEvents(id, after, waitSeconds) }
 
     suspend fun stop(id: String): Result<Unit> = io { client().stopCode(id) }.onSuccess { refresh() }

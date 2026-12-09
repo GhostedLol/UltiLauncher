@@ -2,7 +2,6 @@ package io.github.ghostedlol.ultilauncher.quicksettings
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import io.github.ghostedlol.ultilauncher.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,20 +9,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Things other parts of the system (Quick Settings tiles, the screenshot flow) ask the launcher to do. */
 sealed interface LauncherCommand {
-    /** Open the Claude chat composer. */
-    data object AskClaude : LauncherCommand
-
-    /** Open the notifications view (its summary card has the button). Never summarises by itself. */
-    data object SummariseNotifications : LauncherCommand
-
-    /** Open Claude Code (claude.ai/code in the launcher). */
-    data object CodeTask : LauncherCommand
+    /** Open the notifications view. */
+    data object OpenNotifications : LauncherCommand
 
     data object OpenOptions : LauncherCommand
-    data object OpenClaudeSettings : LauncherCommand
-
-    /** A captured screen is ready at [uri]; attach it to a new Claude chat. Posted in-process (a file Uri can't ride an intent). */
-    data class AskAboutScreen(val uri: Uri) : LauncherCommand
 }
 
 /**
@@ -56,21 +45,14 @@ object LauncherCommands {
     fun fromIntent(intent: Intent?): LauncherCommand? {
         if (intent?.action != ACTION) return null
         return when (intent.getStringExtra(EXTRA_KIND)) {
-            "ask" -> LauncherCommand.AskClaude
-            "notifications" -> LauncherCommand.SummariseNotifications
-            "code" -> LauncherCommand.CodeTask
+            "notifications" -> LauncherCommand.OpenNotifications
             "options" -> LauncherCommand.OpenOptions
-            "claude_settings" -> LauncherCommand.OpenClaudeSettings
             else -> null
         }
     }
 
     private fun kindOf(c: LauncherCommand) = when (c) {
-        LauncherCommand.AskClaude -> "ask"
-        LauncherCommand.SummariseNotifications -> "notifications"
-        LauncherCommand.CodeTask -> "code"
+        LauncherCommand.OpenNotifications -> "notifications"
         LauncherCommand.OpenOptions -> "options"
-        LauncherCommand.OpenClaudeSettings -> "claude_settings"
-        is LauncherCommand.AskAboutScreen -> "screen"
     }
 }

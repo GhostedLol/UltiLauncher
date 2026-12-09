@@ -16,7 +16,7 @@ object SurfaceDefaults {
         shadeToggleKinds.forEach { kind ->
             add(TileConfig("shade-toggle-$kind", TileType.Toggle, TileSize.Toggle, mapOf(TileDefaults.KIND to kind)))
         }
-        add(TileConfig("shade-claude", TileType.ClaudeBar, TileSize.Wide))
+        add(TileConfig("shade-claude", TileType.Claude, TileSize.Wide))
         add(TileConfig("shade-options", TileType.LauncherOptions, TileSize.Medium))
         add(TileConfig("shade-notifications", TileType.NotificationList, TileSize.Large))
     }

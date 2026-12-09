@@ -48,8 +48,10 @@ class SurfaceViewModel @Inject constructor(
 
     val quick: StateFlow<QuickState> = quickSettings.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickState())
 
-    val hasClaudeKey: StateFlow<Boolean> = secrets.keys.map { SecretKeys.ANTHROPIC_API_KEY in it }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    init {
+        // The in-launcher Claude chat is gone: don't keep an Anthropic API key nothing uses.
+        viewModelScope.launch { runCatching { secrets.remove(SecretKeys.ANTHROPIC_API_KEY) } }
+    }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,9 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
+
+/** Tiles the full shade no longer draws in its grid: notifications have their own list, options its gear. */
+val ShadeHiddenTypes = setOf(TileType.NotificationList, TileType.Notifications, TileType.LauncherOptions, TileType.ClaudeBar)
 
 /** What the shade chrome can trigger. Defaults are no-ops for previews and screenshot tests. */
 data class ShadeCallbacks(
@@ -94,6 +98,9 @@ fun ShadeContent(
     edgeDrop: EdgeDrop? = null,
 ) {
     val scroll = rememberScrollState()
+    // Notifications get their own list below (sized to what is there); options open from the
+    // header's gear only.
+    val gridItems = remember(items) { items?.filterNot { it.tile.type in ShadeHiddenTypes } }
     Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
         Column(
             Modifier
@@ -110,10 +117,10 @@ fun ShadeContent(
                     .verticalScroll(scroll)
                     .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
             ) {
-                if (items != null) {
+                if (gridItems != null) {
                     TileSurface(
                         spec = SurfaceSpec.Shade,
-                        items = items,
+                        items = gridItems,
                         editing = editing,
                         dragState = dragState,
                         edgeDrop = edgeDrop,
@@ -122,13 +129,14 @@ fun ShadeContent(
                         onAutoScroll = { scroll.dispatchRawDelta(it) },
                         arrange = true,
                         selectedOverlay = { item -> SelectedTileActions(item.tileForDrawing(), edit, callbacks.openTileSettings, Modifier.align(Alignment.TopEnd)) },
-                        editOverlay = { item -> TileEditOverlay(item.tileForDrawing(), isFirst = items.firstOrNull()?.id == item.id, isLast = items.lastOrNull()?.id == item.id, edit = edit, onSettings = callbacks.openTileSettings) },
+                        editOverlay = { item -> TileEditOverlay(item.tileForDrawing(), isFirst = gridItems.firstOrNull()?.id == item.id, isLast = gridItems.lastOrNull()?.id == item.id, edit = edit, onSettings = callbacks.openTileSettings) },
                     ) { item ->
                         Box(Modifier.fillMaxSize()) {
                             TileContent(item.tileForDrawing(), data, actions, liveWeb = false, onLongPress = callbacks.startEditing, modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
+                if (!editing) NotificationList(data, actions, Modifier.padding(top = 12.dp))
             }
             // Swipe up here (or anywhere on the content, or press back) to close.
             Box(
@@ -210,30 +218,60 @@ private fun HeaderPill(label: String, icon: String, onClick: () -> Unit) {
 }
 
 /**
- * Slides [ShadeContent] down over home by [state]'s progress and swallows touches so nothing
- * underneath reacts. Compose it only while `state.visible`.
+ * The shade over home, in two stops. A short pull shows [panel] (just notifications, as tall as
+ * they need); pulling further fades in the full shade, [content]. Touches never reach home
+ * underneath; tapping the dimmed area closes it. Compose only while `state.visible`.
  */
 @Composable
 fun ShadeHost(
     state: ShadeState,
     editing: Boolean,
     modifier: Modifier = Modifier,
+    panel: @Composable () -> Unit = {},
     content: @Composable (nested: Modifier, handle: Modifier) -> Unit,
 ) {
     val connection = rememberShadeDismissConnection(state, enabled = !editing)
     val scope = rememberCoroutineScope()
-    Box(
-        modifier
-            .fillMaxSize()
-            .graphicsLayer { translationY = -(1f - state.progress) * size.height }
-            .clickable(interactionSource = null, indication = null) {},
-    ) {
-        content(
-            Modifier.nestedScroll(connection),
-            Modifier.verticalDragWithVelocity(
-                onDelta = { if (!editing) state.dragBy(it) },
-                onEnd = { if (!editing) state.settle(scope, it) },
-            ),
+    val peek = state.peek
+    val past = ((state.progress - peek) / (1f - peek)).coerceIn(0f, 1f)
+    Box(modifier.fillMaxSize()) {
+        // Dim home; a tap there closes.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = (state.progress / peek).coerceIn(0f, 1f) }
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f))
+                .clickable(interactionSource = null, indication = null) { state.close(scope) },
         )
+        if (state.progress > peek + 0.001f || editing) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = -(1f - state.progress) * size.height
+                        alpha = (past * 2.5f).coerceIn(0f, 1f)
+                    }
+                    .clickable(interactionSource = null, indication = null) {},
+            ) {
+                content(
+                    Modifier.nestedScroll(connection),
+                    Modifier.verticalDragWithVelocity(
+                        onDelta = { if (!editing) state.dragBy(it) },
+                        onEnd = { if (!editing) state.settle(scope, it) },
+                    ),
+                )
+            }
+        }
+        if (past < 0.4f && !editing) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { if (state.heightPx > 1f) state.updatePeek(it.height / state.heightPx) }
+                    .graphicsLayer {
+                        translationY = -(1f - (state.progress / peek).coerceAtMost(1f)) * size.height
+                        alpha = 1f - (past * 2.5f).coerceIn(0f, 1f)
+                    },
+            ) { panel() }
+        }
     }
 }

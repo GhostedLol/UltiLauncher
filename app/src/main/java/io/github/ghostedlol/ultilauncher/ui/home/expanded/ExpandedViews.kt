@@ -64,7 +64,6 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.pc.PcLinkContent
 import io.github.ghostedlol.ultilauncher.system.Packages
-import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeFull
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
@@ -108,8 +107,6 @@ data class ExpandedCallbacks(
     val saveSettings: (TileConfig, Map<String, String>) -> Unit = { _, _ -> },
 )
 
-const val CLAUDE_TAB_ID = "mini-claude"
-const val CLAUDE_HOME = "https://claude.ai/new"
 
 /**
  * Full view of an expanded tile. [attachWeb] is false while the expand animation runs,
@@ -126,7 +123,6 @@ fun ExpandedTile(
 ) {
     Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
         when (config.type) {
-            TileType.Claude -> ClaudeFull(config, data, actions, callbacks, web = { MiniClaude(actions, callbacks, attachWeb) })
             TileType.Google -> GoogleFull(data, actions, callbacks)
             TileType.PcLink -> PcLinkFull(callbacks)
             TileType.Web -> WebFull(config, callbacks, attachWeb)
@@ -236,20 +232,6 @@ private fun WebBody(tab: WebTab?, attach: Boolean, modifier: Modifier = Modifier
  * Mini Claude: claude.ai in a tab that lives inside the launcher. It uses your Claude
  * login (email sign-in; Google sign-in is blocked inside embedded browsers by Google).
  */
-@Composable
-private fun MiniClaude(actions: TileActions, callbacks: ExpandedCallbacks, attach: Boolean) {
-    val tab = LocalWebTabs.current?.get(CLAUDE_TAB_ID, CLAUDE_HOME)
-    Frame("Claude", callbacks, trailing = {
-        BarButton(LineIcons.PLUS, "New chat") { tab?.load(CLAUDE_HOME) }
-        BarButton(LineIcons.REFRESH, "Reload") { tab?.reload() }
-        BarButton(LineIcons.OPEN_EXTERNAL, "Open the Claude app") { actions.openApp(Packages.CLAUDE) }
-    }) {
-        WebBody(tab, attach, Modifier.weight(1f).windowInsetsPadding(WindowInsets.navigationBars))
-    }
-}
-
-// Web tab
-
 @Composable
 private fun WebFull(config: TileConfig, callbacks: ExpandedCallbacks, attach: Boolean) {
     val tab = LocalWebTabs.current?.get(config.id, config.webUrl())
@@ -488,10 +470,6 @@ private fun NotificationsFull(data: TileData, actions: TileActions, callbacks: E
             )
         }
     }) {
-        io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost(
-            onGrantAccess = actions.requestNotificationAccess,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
         NotificationList(data.notifications, data, actions, empty = "You're all caught up")
     }
 }

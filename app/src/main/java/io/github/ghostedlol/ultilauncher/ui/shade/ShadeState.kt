@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * How far the shade is pulled down: 0 closed, 1 fully open. The grab handle on home drives it
@@ -38,6 +39,25 @@ class ShadeState {
 
     /** Height of the screen in px, set by the host. */
     var heightPx by mutableFloatStateOf(1f)
+
+    /**
+     * The first stop: the notifications panel's height as a fraction of the screen (set by the
+     * host once it has measured the panel). A short pull settles here, a longer one opens fully.
+     */
+    var peek by mutableFloatStateOf(DEFAULT_PEEK)
+        private set
+
+    /** The panel changed height: keep a shade resting at the old stop on the new one. */
+    fun updatePeek(value: Float) {
+        val next = value.coerceIn(0.1f, 0.8f)
+        if (abs(next - peek) < 0.002f) return
+        val resting = job?.isActive != true && abs(progress - peek) < 0.002f
+        peek = next
+        if (resting) progress = next
+    }
+
+    /** True while only the notifications panel is showing (not the full shade). */
+    val peeking: Boolean get() = progress > 0f && progress <= peek + 0.001f
 
     private var job: Job? = null
 
@@ -53,16 +73,14 @@ class ShadeState {
 
     /** Finger lifted with [velocity] px/s (positive is down): fling to the nearer end. */
     fun settle(scope: CoroutineScope, velocity: Float) {
-        val target = when {
-            velocity > FLING -> 1f
-            velocity < -FLING -> 0f
-            progress > 0.4f -> 1f
-            else -> 0f
-        }
-        animateTo(scope, target, velocity / heightPx)
+        animateTo(scope, settleTarget(progress, peek, velocity), velocity / heightPx)
     }
 
+    /** Opens the whole shade. */
     fun open(scope: CoroutineScope) = animateTo(scope, 1f, 0f)
+
+    /** Opens just the notifications panel. */
+    fun openPeek(scope: CoroutineScope) = animateTo(scope, peek, 0f)
 
     fun close(scope: CoroutineScope) = animateTo(scope, 0f, 0f)
 
@@ -79,8 +97,28 @@ class ShadeState {
         }
     }
 
-    private companion object {
-        const val FLING = 900f
+    companion object {
+        private const val FLING = 900f
+        const val DEFAULT_PEEK = 0.35f
+
+        /**
+         * Where a release at [progress] with [velocity] (px/s, positive down) lands: closed, the
+         * notifications stop at [peek], or fully open. Flings go one stop in their direction.
+         */
+        fun settleTarget(progress: Float, peek: Float, velocity: Float): Float = when {
+            progress <= peek -> when {
+                velocity > FLING -> peek
+                velocity < -FLING -> 0f
+                progress > peek * 0.45f -> peek
+                else -> 0f
+            }
+            else -> when {
+                velocity > FLING -> 1f
+                velocity < -FLING -> 0f
+                progress > peek + (1f - peek) * 0.35f -> 1f
+                else -> peek
+            }
+        }
     }
 }
 

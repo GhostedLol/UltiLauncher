@@ -40,7 +40,7 @@ enum class TileType(
     val expandable: Boolean,
     val hasSettings: Boolean = false,
 ) {
-    Claude("Claude", "Chat, projects and code, with a mini Claude", listOf(TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = true),
+    Claude("Claude", "Open Claude, or start remote control on your PC", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
     Google("Google", "Calendar, Gmail, Drive and quick create", listOf(TileSize.Small, TileSize.Medium, TileSize.Large), TileSize.Large, expandable = true),
     Microsoft("Microsoft", "Outlook, Teams and Office apps", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
     PcLink("PC link", "Your Windows PC: status, files, clipboard", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = true),
@@ -123,7 +123,7 @@ object TileDefaults {
 
     /** First-run home: the mockup's tiles plus a messages hub. */
     val layout: List<TileConfig> = listOf(
-        TileConfig("claude", TileType.Claude, TileSize.Medium),
+        TileConfig("claude", TileType.Claude, TileSize.Wide),
         TileConfig("google", TileType.Google, TileSize.Large),
         TileConfig("microsoft", TileType.Microsoft, TileSize.Small),
         TileConfig("pc", TileType.PcLink, TileSize.Small),

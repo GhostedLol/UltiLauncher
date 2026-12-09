@@ -142,6 +142,15 @@ class PcClient(
             ?: throw PcException("Unreadable session from PC")
     }
 
+    /** Starts `claude remote-control` in [folder]; poll [codeSession] for its link. */
+    fun startRemoteControl(folder: String): CodeSession =
+        call("/api/code/remote", "POST", JSONObject().put("folder", folder).toString()) { CodeParse.session(text(it)) }
+            ?: throw PcException("Unreadable session from PC")
+
+    fun codeSession(id: String): CodeSession =
+        call("/api/code/sessions/${java.net.URLEncoder.encode(id, "UTF-8")}") { CodeParse.session(text(it)) }
+            ?: throw PcException("Unreadable session from PC")
+
     /** Long-polls for output after line [after]; the PC answers early when something arrives. */
     fun codeEvents(id: String, after: Int, waitSeconds: Int): CodeEventsPage {
         val path = "/api/code/sessions/${java.net.URLEncoder.encode(id, "UTF-8")}/events?after=$after&wait=$waitSeconds"
