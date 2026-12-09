@@ -34,6 +34,11 @@ Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
 ### Not yet verified on a device
 - Everything above compiles and the new logic is unit-tested, but none of it has been run on a phone yet. The ones to watch are the launch animation (some ROMs ignore it), blur performance with live web tiles, and the wallpaper on/off switch.
 
+### Tiles
+- **Any tile size**: drag a tile's edge to any width (1-4) and height (1-8 rows), not just the presets.
+- **Cog on every tile**: hold a tile, tap the cog for its size (width/height steppers), **Fit to content** (auto height) and its own options.
+- Favourites sit in a larger frame in your icon shape, with no bar behind the row.
+
 ### Tab bar and Shizuku task tabs
 - Tab bar moved to the top, just under the status bar, both in the launcher and over other apps. It replaces the Home pill and Home icon at the top of Claude, expanded tiles and browser tabs (their titles and actions stay).
 - Over other apps the bar marks the app in front as the active tab, ignores taps on it, hides on the lock screen and follows rotation.
