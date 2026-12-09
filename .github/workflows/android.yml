@@ -145,10 +145,22 @@ jobs:
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "UltiLauncher-${GITHUB_REF_NAME}.apk"
 
+      # Release notes: the matching "## [x.y.z]" section of CHANGELOG.md (falls back to generated notes).
+      - name: Extract release notes from CHANGELOG
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on=1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if [ ! -s "$RUNNER_TEMP/release-notes.md" ]; then echo "See CHANGELOG.md." > "$RUNNER_TEMP/release-notes.md"; fi
+
       - name: Attach to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: UltiLauncher-${{ github.ref_name }}.apk
+          body_path: ${{ runner.temp }}/release-notes.md
 
       - name: Remove keystore
         if: always()

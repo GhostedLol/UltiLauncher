@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -209,7 +210,22 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    val tileData: StateFlow<TileData> = combine(tileDataBase, googleRepository.state) { data, google -> data.copy(google = google) }
+    /** Google's state, re-fetched every [GOOGLE_REFRESH_MS] only while home is being collected (not while stopped). */
+    private val googleWhileShown: Flow<io.github.ghostedlol.ultilauncher.data.google.GoogleState> = channelFlow {
+        val ticker = launch {
+            while (true) {
+                delay(GOOGLE_REFRESH_MS)
+                googleRepository.refresh()
+            }
+        }
+        try {
+            googleRepository.state.collect { send(it) }
+        } finally {
+            ticker.cancel()
+        }
+    }
+
+    val tileData: StateFlow<TileData> = combine(tileDataBase, googleWhileShown) { data, google -> data.copy(google = google) }
         .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
         .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
         .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
@@ -225,12 +241,6 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { seedFavourites() }
-        viewModelScope.launch {
-            while (true) {
-                delay(GOOGLE_REFRESH_MS)
-                googleRepository.refresh()
-            }
-        }
     }
 
     /** First run: phone, messages, browser, camera and Photos, whichever are installed. */

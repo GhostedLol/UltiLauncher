@@ -452,6 +452,21 @@ class WebTabs(
         }
     }
 
+    /**
+     * Pauses (or resumes) every live WebView and the process-wide JS/layout timers. Called from the
+     * activity's pause/resume so pages stop burning CPU and network while the launcher is not in front.
+     */
+    fun setPaused(paused: Boolean) {
+        val views = tabs.values.mapNotNull { it.peekWebView() }
+        if (paused) {
+            views.forEach { it.onPause() }
+            views.firstOrNull()?.pauseTimers()
+        } else {
+            views.firstOrNull()?.resumeTimers()
+            views.filter { it.parent != null }.forEach { it.onResume() }
+        }
+    }
+
     fun destroyAll() {
         tabs.values.forEach { it.destroy() }
         tabs.clear()
@@ -474,6 +489,7 @@ fun WebTabView(tab: WebTab, modifier: Modifier = Modifier) {
                 tab.lastUsed = System.currentTimeMillis()
                 (view.parent as? ViewGroup)?.removeView(view)
                 addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                view.onResume()
             }
         },
         modifier = modifier,
@@ -483,6 +499,7 @@ fun WebTabView(tab: WebTab, modifier: Modifier = Modifier) {
             if (view != null && view.parent === container) {
                 tab.captureThumbnail()
                 container.removeView(view)
+                view.onPause() // off screen: stop its media and per-view work
             }
         },
     )

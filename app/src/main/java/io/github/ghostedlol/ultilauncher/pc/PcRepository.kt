@@ -79,7 +79,8 @@ class PcRepository @Inject constructor(
             combine(polling, _pairing) { on, p -> on && p != null }.collectLatest { active ->
                 while (active) {
                     refresh()
-                    delay(POLL_MS)
+                    // Back off while the PC is unreachable (asleep or off): no point asking every 10 s.
+                    delay(if (_state.value is PcLinkState.Offline) OFFLINE_POLL_MS else POLL_MS)
                 }
             }
         }
@@ -151,5 +152,6 @@ class PcRepository @Inject constructor(
 
     private companion object {
         const val POLL_MS = 10_000L
+        const val OFFLINE_POLL_MS = 30_000L
     }
 }
