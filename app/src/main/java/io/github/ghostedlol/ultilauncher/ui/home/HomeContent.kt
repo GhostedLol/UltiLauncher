@@ -45,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
@@ -158,6 +160,41 @@ fun HomeContent(
     val favouritesVisible = showFavourites && (editing || !favourites.isNullOrEmpty())
     val scroll = rememberScrollState()
     val dragState = remember { SurfaceDragState() }
+    // Pulling down past the top of home opens the shade from anywhere, like Android's own.
+    val latestCallbacks by androidx.compose.runtime.rememberUpdatedState(callbacks)
+    val pullToShade = remember(editing) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            private var pulling = false
+
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (pulling && available.y < 0f) {
+                    latestCallbacks.shadeDrag(available.y)
+                    return androidx.compose.ui.geometry.Offset(0f, available.y)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (!editing && available.y > 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    pulling = true
+                    latestCallbacks.shadeDrag(available.y)
+                    return androidx.compose.ui.geometry.Offset(0f, available.y)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (!pulling) return androidx.compose.ui.unit.Velocity.Zero
+                pulling = false
+                latestCallbacks.shadeSettle(available.y)
+                return available
+            }
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -175,6 +212,7 @@ fun HomeContent(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .nestedScroll(pullToShade)
                     .verticalScroll(scroll)
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

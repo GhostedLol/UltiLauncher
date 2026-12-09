@@ -177,19 +177,43 @@ class ShellAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Thin invisible strip along the bottom: a short swipe up reveals the bar. */
+    /**
+     * A strip just above Android's gesture area (not inside it, where Android takes swipes
+     * first): a short swipe up, or a quick flick, reveals the bar. A faint line shows where it is.
+     */
     private fun showStrip() {
         if (strip != null) return
-        val height = (28 * resources.displayMetrics.density).toInt()
-        val threshold = 24 * resources.displayMetrics.density
-        val view = View(this).apply {
+        val density = resources.displayMetrics.density
+        val height = (22 * density).toInt()
+        val threshold = 10 * density
+        val view = object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(70, 255, 255, 255)
+                strokeWidth = 3 * density
+                strokeCap = android.graphics.Paint.Cap.ROUND
+            }
+
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                val y = height - 5 * density
+                canvas.drawLine(width / 2f - 28 * density, y, width / 2f + 28 * density, y, paint)
+            }
+        }.apply {
             var startY = 0f
+            var startTime = 0L
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> startY = event.rawY
+                    MotionEvent.ACTION_DOWN -> {
+                        startY = event.rawY
+                        startTime = event.eventTime
+                    }
                     MotionEvent.ACTION_MOVE -> if (startY - event.rawY > threshold) {
                         revealed.value = true
                         startY = Float.MAX_VALUE
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        // A flick that ended before a MOVE crossed the threshold still counts.
+                        val quick = event.eventTime - startTime < 250
+                        if (startY != Float.MAX_VALUE && quick && startY - event.rawY > threshold / 2) revealed.value = true
                     }
                 }
                 true
@@ -203,6 +227,8 @@ class ShellAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM
+            y = windowManager.currentWindowMetrics.windowInsets
+                .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.systemGestures()).bottom
             title = "UltiLauncher tab bar edge"
         }
         runCatching { windowManager.addView(view, params) }.onSuccess { strip = view }
