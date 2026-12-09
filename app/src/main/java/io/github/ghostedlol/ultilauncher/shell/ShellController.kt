@@ -30,6 +30,7 @@ class ShellController @Inject constructor(
     val renderers: Map<String, @JvmSuppressWildcards InLauncherTabRenderer>,
     private val store: ShellStore,
     val apps: AppManager,
+    val pinnedTabs: PinnedTabsSource,
     val claude: ClaudeTabSource,
     private val systemUi: SystemUiGuard,
     @ApplicationScope private val scope: CoroutineScope,
@@ -40,7 +41,11 @@ class ShellController @Inject constructor(
         val all: Flow<List<ShellTab>> =
             if (sources.isEmpty()) flowOf(emptyList())
             else combine(sources.map { it.tabs }) { lists -> lists.toList().flatten() }
-        combine(all, store.order) { tabs, order -> mergeShellTabs(tabs, order) }
+        // A pinned app replaces its plain app tab so it never shows twice.
+        combine(all, store.order, store.pinned) { tabs, order, pinned ->
+            val pinnedPackages = pinned.mapNotNull { if (it.uri == null) it.packageName else null }.toSet()
+            mergeShellTabs(tabs.filterNot { it.sourceId == AppManager.SOURCE_ID && it.packageName in pinnedPackages }, order)
+        }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _surface = MutableStateFlow<ShellSurface>(ShellSurface.Home)

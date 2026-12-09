@@ -697,6 +697,12 @@ fun HomeScreen(
         openInfo = homeViewModel::openAppInfo,
         uninstall = homeViewModel::uninstall,
         moveToCategory = { categoryApp = it },
+        pinTab = { shell.pinnedTabs.pin(it.label, it.packageName); Toast.makeText(context, "Pinned ${it.label} to the tab bar", Toast.LENGTH_SHORT).show() },
+        openWindow = {
+            val dm = context.resources.displayMetrics
+            val w = dm.widthPixels; val h = dm.heightPixels
+            shell.apps.launchWindowed(it.packageName, android.graphics.Rect(w / 8, h / 6, w * 7 / 8, h * 5 / 6))
+        },
         hide = { homeViewModel.setHidden(it, true) },
     )
     val callbacks = HomeCallbacks(

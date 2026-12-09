@@ -122,6 +122,14 @@ class ShizukuManager @Inject constructor(
 
     suspend fun removeTask(taskId: Int): Boolean = call { it.removeTask(taskId) } ?: false
 
+    /** Small snapshot of the task, or null (no Shizuku, task gone, or Android refused). */
+    suspend fun thumbnail(taskId: Int): android.graphics.Bitmap? =
+        call { it.taskThumbnail(taskId) }?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
+
+    /** Starts the app in a freeform window at [bounds] (pixels). False when the phone or Android refuses. */
+    suspend fun startFreeform(component: String, bounds: android.graphics.Rect): Boolean =
+        call { it.startFreeform(component, bounds.left, bounds.top, bounds.right, bounds.bottom) } ?: false
+
     suspend fun frontPackage(): String? = call { it.frontPackage() }
 
     private suspend fun <T> call(block: (IShellService) -> T): T? {

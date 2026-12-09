@@ -92,7 +92,8 @@ class AppManager @Inject constructor(
             launch { apps.collect { list -> history.update { mergeRecent(it, list) } } }
             launch { history.drop(1).collect { store.setRecentApps(it) } }
             launch { shizuku.connected.collect { if (it) syncTasks() } }
-            apps.drop(1).collect { store.setOpenApps(it) }
+            // Extra per-window tabs are rebuilt from Android's task list, never saved.
+            apps.drop(1).collect { list -> store.setOpenApps(list.filter { it.taskKey == null }) }
         }
     }
 
@@ -108,7 +109,10 @@ class AppManager @Inject constructor(
 
     val open: Flow<List<OpenApp>> get() = apps
 
-    override val tabs: Flow<List<ShellTab>> = combine(apps, notifications.unreadByPackage) { list, unread ->
+    /** Live snapshots by task id (Shizuku only), for the tab preview. */
+    private val thumbnails = MutableStateFlow<Map<Int, android.graphics.Bitmap>>(emptyMap())
+
+    override val tabs: Flow<List<ShellTab>> = combine(apps, notifications.unreadByPackage, thumbnails) { list, unread, thumbs ->
         list.map { app ->
             ShellTab(
                 id = "$SOURCE_ID:${app.id}",
@@ -117,7 +121,38 @@ class AppManager @Inject constructor(
                 packageName = app.packageName,
                 lastUsed = app.lastUsed,
                 badge = unread[app.packageName] ?: 0,
+                thumbnail = app.taskId?.let { thumbs[it] },
             )
+        }
+    }
+
+    /** Refreshes the snapshots of every open window. No-op without Shizuku. */
+    fun refreshThumbnails() {
+        if (!shizuku.connected.value) return
+        scope.launch {
+            val ids = apps.value.mapNotNull { it.taskId }.distinct()
+            val fresh = ids.mapNotNull { id -> shizuku.thumbnail(id)?.let { id to it } }.toMap()
+            if (fresh.isNotEmpty()) thumbnails.value = fresh
+        }
+    }
+
+    /**
+     * Opens [packageName] in a freeform window at [bounds] (screen pixels) when Shizuku and the phone
+     * allow it; otherwise as a normal launch (with the bounds as a hint some Android builds honour).
+     */
+    fun launchWindowed(packageName: String, bounds: android.graphics.Rect) {
+        if (!trackable(packageName)) return
+        scope.launch {
+            val component = pm.getLaunchIntentForPackage(packageName)?.component
+            if (component != null && shizuku.connected.value && shizuku.startFreeform(component.flattenToString(), bounds)) {
+                recordLaunch(packageName)
+                return@launch
+            }
+            val intent = pm.getLaunchIntentForPackage(packageName) ?: return@launch
+            val options = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds)
+            if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle()) }.isSuccess) {
+                recordLaunch(packageName)
+            }
         }
     }
 
@@ -171,6 +206,7 @@ class AppManager @Inject constructor(
                 apps.update { it.applyUsage(events, ::trackable, ::labelOf) }
             }
             syncTasks()
+            refreshThumbnails()
         }
     }
 

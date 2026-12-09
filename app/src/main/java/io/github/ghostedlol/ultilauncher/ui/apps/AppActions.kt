@@ -36,6 +36,10 @@ data class AppActions(
     val moveToCategory: ((AppEntry) -> Unit)? = null,
     /** Hides the app from the drawer and search; null hides the menu item. */
     val hide: ((AppEntry) -> Unit)? = null,
+    /** Pins the app as a permanent tab in the bar; null hides the menu item. */
+    val pinTab: ((AppEntry) -> Unit)? = null,
+    /** Opens the app in a window on the desktop (Workspace); null hides the menu item. */
+    val openWindow: ((AppEntry) -> Unit)? = null,
 )
 
 /** Tap launches; long-press opens a small menu. */
@@ -85,6 +89,8 @@ fun AppPressable(
                 if (isFavourite) add("Remove from favourites" to actions.removeFavourite)
                 else add("Add to favourites" to actions.addFavourite)
                 actions.moveToCategory?.let { add("Move to category…" to it) }
+                actions.pinTab?.let { add("Pin as tab" to it) }
+                actions.openWindow?.let { add("Open in a window" to it) }
                 actions.hide?.let { add("Hide from apps" to it) }
                 add("App info" to actions.openInfo)
                 add("Uninstall" to actions.uninstall)

@@ -73,6 +73,29 @@ class ShellService : IShellService.Stub {
         (field(info, "topActivity") as? ComponentName)?.packageName
     }.getOrNull()
 
+    override fun taskThumbnail(taskId: Int): ByteArray? = runCatching {
+        val snapshot = method("getTaskSnapshot", 2)?.invoke(atm, taskId, true) ?: return null
+        val buffer = snapshot.javaClass.getMethod("getHardwareBuffer").invoke(snapshot) as? android.hardware.HardwareBuffer ?: return null
+        val space = snapshot.javaClass.getMethod("getColorSpace").invoke(snapshot) as? android.graphics.ColorSpace
+        val hardware = android.graphics.Bitmap.wrapHardwareBuffer(buffer, space) ?: return null
+        val soft = hardware.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return null
+        val width = 240
+        val small = android.graphics.Bitmap.createScaledBitmap(soft, width, (soft.height * width / soft.width.coerceAtLeast(1)).coerceAtLeast(1), true)
+        java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+    }.getOrNull()
+
+    override fun startFreeform(component: String, left: Int, top: Int, right: Int, bottom: Int): Boolean = runCatching {
+        if (!COMPONENT.matches(component)) return false
+        val start = Runtime.getRuntime().exec(arrayOf("cmd", "activity", "start-activity", "--windowingMode", "5", "-n", component))
+        if (start.waitFor() != 0) return false
+        Thread.sleep(700)
+        val task = recentTasks(1)?.firstOrNull()?.let(ShellTask::decode)
+        if (task != null) {
+            Runtime.getRuntime().exec(arrayOf("cmd", "activity", "task", "resize", task.taskId.toString(), "$left,$top,$right,$bottom")).waitFor()
+        }
+        true
+    }.getOrDefault(false)
+
     private fun toTask(info: Any): ShellTask? {
         val id = field(info, "taskId") as? Int ?: return null
         val component = (field(info, "baseIntent") as? Intent)?.component
@@ -95,6 +118,7 @@ class ShellService : IShellService.Stub {
     }.getOrDefault(0)
 
     private companion object {
+        val COMPONENT = Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
         const val SHELL_PACKAGE = "com.android.shell"
         /** ActivityManager.RECENT_WITH_EXCLUDED */
         const val RECENT_WITH_EXCLUDED = 0x0001

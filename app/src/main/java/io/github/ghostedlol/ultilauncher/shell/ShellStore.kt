@@ -56,12 +56,35 @@ class ShellStore @Inject constructor(private val dataStore: DataStore<Preference
         dataStore.edit { it[RECENT_APPS] = org.json.JSONObject(recent.mapValues { (_, v) -> v }).toString() }
     }
 
+    /** Tabs the user pinned: they stay in the bar until unpinned. */
+    val pinned: Flow<List<PinnedTab>> = dataStore.data.map { decodePinned(it[PINNED]) }
+
+    suspend fun setPinned(tabs: List<PinnedTab>) {
+        dataStore.edit {
+            it[PINNED] = org.json.JSONArray(
+                tabs.map { t ->
+                    org.json.JSONObject().put("id", t.id).put("title", t.title).put("pkg", t.packageName.orEmpty()).put("uri", t.uri.orEmpty())
+                },
+            ).toString()
+        }
+    }
+
+    private fun decodePinned(json: String?): List<PinnedTab> = runCatching {
+        val array = org.json.JSONArray(json ?: return emptyList())
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            PinnedTab(id, o.optString("title", id), o.optString("pkg").takeIf { it.isNotBlank() }, o.optString("uri").takeIf { it.isNotBlank() })
+        }
+    }.getOrDefault(emptyList())
+
     private fun decodeRecent(json: String?): Map<String, Long> = runCatching {
         val obj = org.json.JSONObject(json ?: return emptyMap())
         obj.keys().asSequence().associateWith { obj.optLong(it) }
     }.getOrDefault(emptyMap())
 
     private companion object {
+        val PINNED = stringPreferencesKey("shell_pinned_tabs")
         val RECENT_APPS = stringPreferencesKey("shell_recent_apps")
         val ORDER = stringPreferencesKey("shell_tab_order")
         val OPEN_APPS = stringPreferencesKey("shell_open_apps")

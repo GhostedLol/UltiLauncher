@@ -173,6 +173,18 @@ fun ShellTabBar(
                 }
             }
         }
+        // Holding a tab shows its last snapshot (Shizuku only) under the bar.
+        val preview = dragging?.let { byId[it]?.thumbnail }
+        if (preview != null) {
+            val image = remember(preview) { preview.asImageBitmap() }
+            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    image,
+                    contentDescription = "Preview of ${byId[dragging]?.title.orEmpty()}",
+                    modifier = Modifier.height(160.dp).clip(RoundedCornerShape(12.dp)),
+                )
+            }
+        }
         // The bar sits at the top, so the one-line prompt goes under the tabs.
         if (usagePrompt) UsagePrompt(onUsageAllow, onUsageDismiss)
     }

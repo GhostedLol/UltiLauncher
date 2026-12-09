@@ -16,4 +16,10 @@ interface IShellService {
 
     /** Package of the focused task, or null. */
     String frontPackage() = 4;
+
+    /** Low-resolution snapshot of task [taskId] as JPEG bytes, or null. */
+    byte[] taskThumbnail(int taskId) = 5;
+
+    /** Starts [component] ("pkg/Class") in a freeform window, then sizes it to the given pixel bounds. */
+    boolean startFreeform(String component, int left, int top, int right, int bottom) = 6;
 }

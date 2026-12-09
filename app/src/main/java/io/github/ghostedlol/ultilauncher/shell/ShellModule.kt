@@ -28,5 +28,8 @@ abstract class ShellModule {
     abstract fun appManager(source: AppManager): ShellTabSource
 
     @Binds @IntoSet
+    abstract fun pinnedTabs(source: PinnedTabsSource): ShellTabSource
+
+    @Binds @IntoSet
     abstract fun claudeTab(source: ClaudeTabSource): ShellTabSource
 }

@@ -18,8 +18,10 @@ data class OpenApp(
     val label: String = packageName,
     val taskId: Int? = null,
     val lastUsed: Long = 0L,
+    /** Set on the extra tabs of an app that has several windows (Shizuku): the task this tab stands for. */
+    val taskKey: Int? = null,
 ) {
-    val id: String get() = "$packageName#$userSerial"
+    val id: String get() = if (taskKey != null) "$packageName#$userSerial#$taskKey" else "$packageName#$userSerial"
 }
 
 /** One foreground-related event from UsageStatsManager. */
@@ -73,16 +75,26 @@ fun List<OpenApp>.applyUsage(
  * recents, or ended) leave the bar. Apps of other profiles are kept: their tasks aren't listed.
  */
 fun List<OpenApp>.withTasks(tasks: List<ShellTask>): List<OpenApp> {
-    val newest = tasks.groupBy { it.packageName }.mapValues { (_, list) -> list.maxBy { it.lastActive } }
-    return mapNotNull { app ->
+    val byPackage = tasks.groupBy { it.packageName }
+    val newest = byPackage.mapValues { (_, list) -> list.maxBy { it.lastActive } }
+    return filter { it.taskKey == null }.flatMap { app ->
         val task = newest[app.packageName]
-        when {
+        val kept = when {
             task != null -> app.copy(taskId = task.taskId, className = app.className ?: task.className)
             // A just-launched app may not show in the task list yet: give it a moment before dropping it.
             app.userSerial == 0L && System.currentTimeMillis() - app.lastUsed > 15_000 -> null
-            app.userSerial == 0L -> app
             else -> app
+        } ?: return@flatMap emptyList()
+        // One extra tab for every other window of the same app.
+        val extras = if (app.userSerial == 0L) {
+            byPackage[app.packageName].orEmpty()
+                .filter { it.taskId != task?.taskId }
+                .sortedByDescending { it.lastActive }
+                .map { t -> kept.copy(taskId = t.taskId, taskKey = t.taskId, className = t.className ?: kept.className) }
+        } else {
+            emptyList()
         }
+        listOf(kept) + extras
     }
 }
 
