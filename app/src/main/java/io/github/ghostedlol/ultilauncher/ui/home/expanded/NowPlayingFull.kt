@@ -284,6 +284,6 @@ internal fun artworkTint(bitmap: Bitmap): Color {
         b += p and 0xFF
         n++
     }
-    if (n == 0) return LauncherColors.Background
+    if (n == 0) return Color.Black
     return Color((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
 }
