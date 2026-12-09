@@ -288,7 +288,14 @@ private fun HomeBody(
                 actions.openClaudePath(config, "artifacts")
             }
             NavRow(LineIcons.CLOCK, "Scheduled", "Not in API chat", LauncherColors.Placeholder, null)
-            NavRow(LineIcons.CODE, "Code sessions", "Needs PC link", LauncherColors.Placeholder, null)
+            // Claude Code runs on the paired PC; the sessions screen lists and drives them.
+            val paired = data.pc !is io.github.ghostedlol.ultilauncher.pc.PcLinkState.NotPaired
+            NavRow(
+                LineIcons.CODE, "Code sessions",
+                if (paired) "On your PC" else "Pair a PC first",
+                if (paired) LauncherColors.TextMuted else LauncherColors.Placeholder,
+                if (paired) actions.codeOpenSessions else null,
+            )
         }
 
         Row(Modifier.padding(top = 20.dp).fillMaxWidth()) {

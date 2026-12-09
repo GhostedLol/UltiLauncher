@@ -30,6 +30,7 @@ class SearchViewModel @Inject constructor(
     webSuggestions: WebSuggestions,
     private val opener: Opener,
     private val browser: BrowserController,
+    settings: io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -44,10 +45,15 @@ class SearchViewModel @Inject constructor(
         }
         .onStart { emit("" to emptyList()) }
 
-    val results: StateFlow<SearchResults> = combine(_query, appRepository.apps, suggestions) { q, apps, (forQuery, list) ->
+    /** Installed apps minus the ones the user hid. */
+    private val visibleApps = combine(appRepository.apps, settings.hiddenApps) { apps, hidden ->
+        apps.orEmpty().filterNot { it.key in hidden }
+    }
+
+    val results: StateFlow<SearchResults> = combine(_query, visibleApps, suggestions) { q, apps, (forQuery, list) ->
         // Keep earlier suggestions only while they still fit what's typed.
         val fresh = if (forQuery.isNotEmpty() && q.trim().startsWith(forQuery, ignoreCase = true)) list else emptyList()
-        SearchResults.build(q, apps.orEmpty(), fresh)
+        SearchResults.build(q, apps, fresh)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults.Empty)
 
     fun setQuery(value: String) {
@@ -63,6 +69,11 @@ class SearchViewModel @Inject constructor(
         if (SearchResults.looksLikePackage(q)) opener.openPlayStore(q) else opener.searchPlayStore(q)
     }
 
+    /** Opens a system settings page from search. */
+    fun openSetting(shortcut: io.github.ghostedlol.ultilauncher.data.search.SystemShortcut) {
+        opener.start(android.content.Intent(shortcut.action)) || opener.start(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+    }
+
     fun askClaude(query: String) = opener.askClaude(query.trim())
 
     fun searchVideo(provider: VideoProvider, query: String) = opener.searchVideo(provider, query.trim())
@@ -74,6 +85,8 @@ class SearchViewModel @Inject constructor(
     fun submit() {
         val current = results.value
         if (current.isEmpty) return
-        current.apps.firstOrNull()?.let(::launch) ?: searchWeb(current.query)
+        current.apps.firstOrNull()?.let(::launch)
+            ?: current.settings.firstOrNull()?.let(::openSetting)
+            ?: searchWeb(current.query)
     }
 }

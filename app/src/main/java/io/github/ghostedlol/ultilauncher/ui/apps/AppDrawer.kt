@@ -70,6 +70,7 @@ fun AppDrawer(
     actions: AppActions,
     modifier: Modifier = Modifier,
     onOptions: () -> Unit = {},
+    recent: List<AppEntry> = emptyList(),
 ) {
     val type = LauncherTheme.type
     var filter by rememberSaveable { mutableStateOf("") }
@@ -86,7 +87,7 @@ fun AppDrawer(
     Column(
         modifier
             .fillMaxSize()
-            .background(LauncherColors.Background)
+            .background(io.github.ghostedlol.ultilauncher.ui.components.pageBackground())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
             .padding(top = 22.dp),
     ) {
@@ -112,6 +113,9 @@ fun AppDrawer(
             if (shown == null) {
                 item { SkeletonCard() }
             } else {
+                if (filter.isBlank() && recent.isNotEmpty()) {
+                    item(key = "recent") { CategoryCard(null, recent, actions, favouriteKeys, title = "Recent", look = LineIcons.CLOCK to LauncherColors.Accent) }
+                }
                 items(shown, key = { (category, _) -> category?.name ?: "results" }) { (category, apps) ->
                     CategoryCard(category, apps, actions, favouriteKeys)
                 }
@@ -130,11 +134,18 @@ fun AppDrawer(
 }
 
 @Composable
-private fun CategoryCard(category: AppCategory?, apps: List<AppEntry>, actions: AppActions, favouriteKeys: Set<String>) {
+private fun CategoryCard(
+    category: AppCategory?,
+    apps: List<AppEntry>,
+    actions: AppActions,
+    favouriteKeys: Set<String>,
+    title: String? = null,
+    look: Pair<String, androidx.compose.ui.graphics.Color>? = null,
+) {
     if (apps.isEmpty()) return
     val type = LauncherTheme.type
-    val (icon, color) = category?.look() ?: (LineIcons.SEARCH to LauncherColors.Accent)
-    Tile(Modifier.fillMaxWidth()) {
+    val (icon, color) = look ?: category?.look() ?: (LineIcons.SEARCH to LauncherColors.Accent)
+    Tile(Modifier.fillMaxWidth(), pressable = false) {
         Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
             Row(
                 Modifier.padding(horizontal = 14.dp).height(28.dp),
@@ -143,11 +154,11 @@ private fun CategoryCard(category: AppCategory?, apps: List<AppEntry>, actions: 
             ) {
                 IconChip(icon, color, size = 26.dp, iconSize = 14.dp)
                 Text(
-                    category?.label ?: "Results",
+                    title ?: category?.label ?: "Results",
                     style = type.ui(14.sp, weight = FontWeight.SemiBold),
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                Text("${apps.size}", style = type.ui(12.sp, LauncherColors.Placeholder))
+                if (title == null) Text("${apps.size}", style = type.ui(12.sp, LauncherColors.Placeholder))
             }
             apps.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
@@ -163,7 +174,7 @@ private fun CategoryCard(category: AppCategory?, apps: List<AppEntry>, actions: 
 
 @Composable
 private fun SkeletonCard() {
-    Tile(Modifier.fillMaxWidth()) {
+    Tile(Modifier.fillMaxWidth(), pressable = false) {
         Column(Modifier.padding(vertical = 12.dp)) {
             repeat(2) {
                 Row(Modifier.fillMaxWidth()) { repeat(4) { Box(Modifier.weight(1f)) { SkeletonCell() } } }
@@ -210,7 +221,7 @@ private fun AppCell(app: AppEntry, actions: AppActions, isFavourite: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            AppIcon(app)
+            AppIcon(app, showBadge = true)
             Text(
                 app.label,
                 style = type.ui(12.sp),

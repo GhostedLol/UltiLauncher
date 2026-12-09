@@ -98,7 +98,13 @@ class AppRepository @Inject constructor(
 
     fun launch(entry: AppEntry, sourceBounds: Rect? = null) {
         val user = user(entry) ?: return
-        val started = runCatching { launcherApps.startMainActivity(component(entry), user, sourceBounds, null) }.isSuccess
+        val (origin, options) = io.github.ghostedlol.ultilauncher.system.LaunchOrigin.take()
+        val started = runCatching {
+            launcherApps.startMainActivity(component(entry), user, sourceBounds ?: origin, options)
+        }.recoverCatching {
+            // A ROM that rejects the custom animation still gets a plain launch.
+            launcherApps.startMainActivity(component(entry), user, sourceBounds, null)
+        }.isSuccess
         // Every app launch from home, drawer, search and favourites ends up here: tell the app manager.
         if (started) appManager.recordLaunch(entry.packageName, entry.className, entry.userSerial, entry.label)
     }

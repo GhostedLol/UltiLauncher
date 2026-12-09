@@ -116,6 +116,7 @@ import io.github.ghostedlol.ultilauncher.ui.search.SearchScreen
 import io.github.ghostedlol.ultilauncher.ui.search.SearchViewModel
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.ui.theme.Motion
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeCallbacks
 import io.github.ghostedlol.ultilauncher.ui.workspace.AlsoOpenSheet
@@ -131,10 +132,23 @@ import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceViewModel
 import io.github.ghostedlol.ultilauncher.ui.web.LocalWebTabs
 import io.github.ghostedlol.ultilauncher.ui.web.WebTabs
 import kotlinx.coroutines.launch
+import android.app.role.RoleManager
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.animateDpAsState
+import io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction
+import io.github.ghostedlol.ultilauncher.ui.home.edit.HiddenAppsSheet
+import io.github.ghostedlol.ultilauncher.ui.welcome.WelcomeCallbacks
+import io.github.ghostedlol.ultilauncher.ui.welcome.WelcomeScreen
+import io.github.ghostedlol.ultilauncher.ui.welcome.WelcomeState
 
 /** Mini Claude opened from search when there is no Claude tile to grow out of. */
 private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, TileSize.Medium)
 private val standaloneNotifications = TileConfig("standalone-notifications", TileType.Notifications, TileSize.Small)
+
+/** How soft home gets behind a fully open quick panel. */
+private val ShadeBlur = 28.dp
 
 /** Pager pages, left to right: Workspace, Home (the start page), Apps. */
 private const val WORKSPACE_PAGE = 0
@@ -182,6 +196,15 @@ fun HomeScreen(
     val tileData = remember(rawTileData, quick, claudeKey, theme) {
         rawTileData.copy(quick = quick, claudeKey = claudeKey == true, themeName = theme.label)
     }
+    val doubleTap by homeViewModel.doubleTap.collectAsStateWithLifecycle()
+    val onboarded by homeViewModel.onboarded.collectAsStateWithLifecycle()
+    val hiddenApps by homeViewModel.hiddenApps.collectAsStateWithLifecycle()
+    val recentApps by homeViewModel.recentApps.collectAsStateWithLifecycle()
+    val battery by homeViewModel.battery.collectAsStateWithLifecycle()
+    val look by homeViewModel.look.collectAsStateWithLifecycle()
+    var hiddenSheetOpen by remember { mutableStateOf(false) }
+    var lockInfoOpen by remember { mutableStateOf(false) }
+    var welcomeOpen by rememberSaveable { mutableStateOf(false) }
     val query by searchViewModel.query.collectAsStateWithLifecycle()
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
@@ -491,6 +514,23 @@ fun HomeScreen(
         }
     }
     val pcFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { homeViewModel.pcUpload(it) }
+    val backupExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(homeViewModel::exportBackup)
+    }
+    val backupImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(homeViewModel::importBackup)
+    }
+    val roleManager = remember { context.getSystemService(RoleManager::class.java) }
+    val homeRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resumes++ }
+    fun requestDefaultHome() {
+        val rm = roleManager
+        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+            runCatching { homeRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
+                .onFailure { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        } else {
+            opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
+        }
+    }
     val tileActions = TileActions(
         connectMicrosoft = ::connectMicrosoft,
         openApp = opener::openApp,
@@ -586,6 +626,7 @@ fun HomeScreen(
         openInfo = homeViewModel::openAppInfo,
         uninstall = homeViewModel::uninstall,
         moveToCategory = { categoryApp = it },
+        hide = { homeViewModel.setHidden(it, true) },
     )
     val callbacks = HomeCallbacks(
         openApp = opener::openApp,
@@ -610,6 +651,15 @@ fun HomeScreen(
         },
         moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
         edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
+        doubleTap = {
+            when (doubleTap) {
+                DoubleTapAction.Off -> Unit
+                DoubleTapAction.Lock -> if (!ShellAccessibilityService.lockScreen()) lockInfoOpen = true
+                DoubleTapAction.Search -> searchOpen = true
+                DoubleTapAction.Claude -> if (!askClaudeApi(null, "")) openClaude(null, CLAUDE_HOME)
+                DoubleTapAction.Shade -> shade.open(scope)
+            }
+        },
     )
 
     val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
@@ -629,23 +679,31 @@ fun HomeScreen(
         LocalClaudeTile provides claudeInfo,
         LocalNotificationSummary provides summaryCard,
     ) {
-      Box(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+      // With the wallpaper on, a flat dim over it keeps text readable; otherwise the theme colour.
+      val rootColor = if (look.wallpaper) Color.Black.copy(alpha = look.wallpaperDim) else LauncherColors.Background
+      Box(Modifier.fillMaxSize().background(rootColor)) {
         Box(Modifier.fillMaxSize()) {
-        SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
             val homeAlpha by animateFloatAsState(if (expanded) 0f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-alpha")
             val liveWeb = !expanded && !isTransitionActive
+            // Search floats over a softly blurred home instead of replacing it.
+            val homeBlur by animateDpAsState(if (searchOpen) 24.dp else 0.dp, tween(Motion.SHADE_MS, easing = ExpandEasing), label = "home-blur")
 
             HorizontalPager(
                 pager,
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !editing && !workspaceDragging,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = homeScale
-                    scaleY = homeScale
-                    alpha = homeAlpha
-                },
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = homeScale
+                        scaleY = homeScale
+                        alpha = homeAlpha
+                        // Read here (draw phase), so dragging the shade never recomposes home.
+                        val radius = maxOf(homeBlur.toPx(), shade.progress * ShadeBlur.toPx())
+                        renderEffect = if (radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    },
             ) { page ->
                 when (page) {
                     WORKSPACE_PAGE -> WorkspacePage(
@@ -670,8 +728,9 @@ fun HomeScreen(
                         expandedId = expandedId,
                         liveWeb = liveWeb,
                         sharedScope = this@SharedTransitionLayout,
+                        battery = battery,
                     )
-                    else -> AppDrawer(drawer, favouriteKeys, appActions, onOptions = { optionsOpen = true })
+                    else -> AppDrawer(drawer, favouriteKeys, appActions, onOptions = { optionsOpen = true }, recent = recentApps)
                 }
             }
 
@@ -707,7 +766,11 @@ fun HomeScreen(
             }
         }
 
-        androidx.compose.animation.AnimatedVisibility(searchOpen, enter = fadeIn(), exit = fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(
+            searchOpen,
+            enter = fadeIn(tween(Motion.SHADE_MS)) + slideInVertically(tween(Motion.SHADE_MS, easing = ExpandEasing)) { -it / 24 },
+            exit = fadeOut(tween(Motion.FADE_OUT_MS)),
+        ) {
             SearchScreen(
                 query = query,
                 results = results,
@@ -724,6 +787,16 @@ fun HomeScreen(
                     },
                     onVideo = searchViewModel::searchVideo,
                     onWeb = searchViewModel::searchWeb,
+                    onCopyAnswer = { answer ->
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Answer", answer))
+                        haptics.perform(HapticEvent.Confirm)
+                        toast("Copied $answer")
+                    },
+                    onSystemShortcut = { shortcut ->
+                        closeSearch()
+                        searchViewModel.openSetting(shortcut)
+                    },
                 ),
             )
         }
@@ -764,7 +837,7 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, hideSystemUi, systemUiState, claudeKey, claudeModel, claudeEffort) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, hideSystemUi, systemUiState, claudeKey, claudeModel, claudeEffort, look, doubleTap, hiddenApps) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -789,6 +862,9 @@ fun HomeScreen(
                         googleEmail = tileData.google.account?.email,
                         claudeSummary = if (claudeKey == true) "Key saved · ${claudeModel.label} ${claudeEffort.label}" else "Add a key to chat in the launcher",
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
+                        look = look,
+                        doubleTap = doubleTap,
+                        hiddenCount = hiddenApps.size,
                     )
                 },
                 callbacks = OptionsCallbacks(
@@ -813,7 +889,7 @@ fun HomeScreen(
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                     microsoftAccount = ::microsoftOption,
-                    defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
+                    defaultHome = ::requestDefaultHome,
                     toggleShellBar = { shell.setBarEnabled(!barEnabled) },
                     usageAccess = {
                         shell.markUsagePrompted()
@@ -831,6 +907,18 @@ fun HomeScreen(
                     importCookies = { context.startActivity(PasswordsActivity.cookiesIntent(context)) },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                    },
+                    setWallpaper = homeViewModel::setWallpaper,
+                    setWallpaperDim = homeViewModel::setWallpaperDim,
+                    setIconShape = homeViewModel::setIconShape,
+                    setNotificationDots = homeViewModel::setNotificationDots,
+                    setDoubleTap = homeViewModel::setDoubleTap,
+                    hiddenApps = { hiddenSheetOpen = true },
+                    exportBackup = { backupExport.launch("ultilauncher-backup-${java.time.LocalDate.now()}.json") },
+                    importBackup = { backupImport.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    showWelcome = { optionsOpen = false; welcomeOpen = true },
+                    systemWallpaper = {
+                        opener.start(Intent(Intent.ACTION_SET_WALLPAPER)) || opener.start(Intent(Settings.ACTION_DISPLAY_SETTINGS))
                     },
                 ),
             )
@@ -909,7 +997,7 @@ fun HomeScreen(
                     "This uses an Android accessibility service. It only learns which app is in front and draws " +
                         "the bar on top of it; it does not read your screen. Android still shows its own navigation " +
                         "in other apps, and the bar covers a strip at the bottom of them. It stays off until you " +
-                        "turn \"UltiLauncher tab bar\" on in Accessibility settings.",
+                        "turn \"UltiLauncher controls\" on in Accessibility settings.",
                 )
             },
             confirmButton = {
@@ -968,6 +1056,76 @@ fun HomeScreen(
                 settingsTileId = null
             },
             onDismiss = { settingsTileId = null },
+        )
+    }
+    if (hiddenSheetOpen) {
+        HiddenAppsSheet(
+            apps = hiddenApps,
+            onUnhide = { homeViewModel.setHidden(it, false) },
+            onDismiss = { hiddenSheetOpen = false },
+        )
+    }
+    if (lockInfoOpen) {
+        AlertDialog(
+            onDismissRequest = { lockInfoOpen = false },
+            title = { Text("Double tap to lock") },
+            text = {
+                Text(
+                    "Android only lets an app lock the screen through an accessibility service. Turn on " +
+                        "\"UltiLauncher controls\" in Accessibility settings; it doesn't read your screen. " +
+                        "The same service also shows the tab bar over other apps while the custom tab bar is on. " +
+                        "Or change what a double tap does in Launcher options → Gestures.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    lockInfoOpen = false
+                    opener.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text("Open Accessibility settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    lockInfoOpen = false
+                    homeViewModel.setDoubleTap(DoubleTapAction.Off)
+                }) { Text("Turn double tap off") }
+            },
+        )
+    }
+    // First run (and "Welcome tour" in options): above everything, closes into home.
+    AnimatedVisibility(onboarded == false || welcomeOpen, enter = fadeIn(tween(250)), exit = fadeOut(tween(Motion.EXPAND_MS, easing = ExpandEasing))) {
+        val granted = { permission: String ->
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        WelcomeScreen(
+            state = remember(resumes, theme, look, tileData.notificationAccess, claudeKey, header) {
+                WelcomeState(
+                    partOfDay = header?.partOfDay ?: "evening",
+                    isDefaultHome = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true,
+                    theme = theme,
+                    wallpaper = look.wallpaper,
+                    notificationAccess = tileData.notificationAccess,
+                    calendarAccess = granted(Manifest.permission.READ_CALENDAR),
+                    locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+                    claudeKey = claudeKey == true,
+                )
+            },
+            callbacks = WelcomeCallbacks(
+                setDefaultHome = ::requestDefaultHome,
+                setTheme = homeViewModel::setTheme,
+                setWallpaper = homeViewModel::setWallpaper,
+                notificationAccess = ::requestNotificationAccess,
+                calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
+                locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                claudeKey = {
+                    homeViewModel.finishOnboarding()
+                    welcomeOpen = false
+                    openClaudeSettings()
+                },
+                finish = {
+                    homeViewModel.finishOnboarding()
+                    welcomeOpen = false
+                },
+            ),
         )
     }
     categoryApp?.let { app ->

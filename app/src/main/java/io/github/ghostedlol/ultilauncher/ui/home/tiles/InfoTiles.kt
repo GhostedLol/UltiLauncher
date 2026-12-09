@@ -231,7 +231,7 @@ fun AppFolderTile(config: TileConfig, data: TileData, actions: TileActions, modi
                 apps.take(perRow * maxRows).chunked(perRow).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { app ->
-                            AppIcon(app, Modifier.clickable(onClickLabel = "Open ${app.label}", role = Role.Button) { actions.launch(app) }, size = 40.dp)
+                            AppIcon(app, Modifier.clickable(onClickLabel = "Open ${app.label}", role = Role.Button) { actions.launch(app) }, size = 40.dp, showBadge = true)
                         }
                     }
                 }

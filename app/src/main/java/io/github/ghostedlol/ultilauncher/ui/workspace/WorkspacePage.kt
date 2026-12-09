@@ -140,7 +140,7 @@ fun WorkspacePage(
     Box(
         modifier
             .fillMaxSize()
-            .background(LauncherColors.Background)
+            .background(io.github.ghostedlol.ultilauncher.ui.components.pageBackground())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
     ) {
         Column(

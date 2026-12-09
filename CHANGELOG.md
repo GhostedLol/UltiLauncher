@@ -2,6 +2,33 @@
 
 All notable changes to UltiLauncher. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased] (1.1.0)
+
+Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
+
+### Look and feel
+- New default **Claude** theme: warm charcoal and terracotta, serif headings, matching the Claude desktop and phone apps. The other themes stay in Launcher options.
+- **Wallpaper** behind home, apps and workspace (opt-in), with a dim slider and a shortcut to Android's wallpaper picker.
+- **Icon shapes**: squircle, circle, rounded or square.
+- **Notification dots** on app icons in the drawer, favourites, search and app folders.
+- Home **blurs** behind search and the quick panel; the panel is slightly see-through, like Android's own.
+- Tiles and icons **dip when pressed** and spring back; apps **open from their icon** (scale-up launch animation).
+- **Battery** percent and glyph under the clock (the status bar is hidden on home).
+- **At a glance** line under the date: the next event within three hours, or what's playing. Tap to open it.
+
+### New features
+- **First-run welcome**: set as home app, pick a theme and wallpaper, grant access, add a Claude key, and a tips page. Replay it from Launcher options.
+- **Search answers**: a calculator (`12*(3+4)`, `15% of 80`, `200 + 15%`; tap to copy) and system settings shortcuts (type `wifi`, `battery`, `bluetooth`…).
+- **Hidden apps**: long-press an app → Hide from apps; unhide in Launcher options.
+- **Recent** apps card at the top of the drawer.
+- **Double tap** on empty home: lock the screen (default), search, Ask Claude, quick panel, or off. Locking needs the "UltiLauncher controls" accessibility service (renamed from "UltiLauncher tab bar"; the same service still draws the tab bar over other apps).
+- **Backup and restore** of layout and settings to a JSON file. API keys, passwords, authenticator codes and sign-ins are never included.
+- Claude full view: **Code sessions** now opens the PC's Claude Code sessions when a PC is paired.
+- "Default home app" asks with Android's role prompt instead of opening Settings.
+
+### Not yet verified on a device
+- Everything above compiles and the new logic is unit-tested, but none of it has been run on a phone yet. The ones to watch are the launch animation (some ROMs ignore it), blur performance with live web tiles, and the wallpaper on/off switch.
+
 ## [1.0.0]
 
 First release. Built in ten phases; everything below was written and unit-tested in CI, but most of it has not been run on a physical Pixel 8 Pro by the developer yet (see "Not yet verified on a device").

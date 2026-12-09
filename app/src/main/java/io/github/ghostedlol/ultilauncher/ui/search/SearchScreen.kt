@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.search.SearchResults
+import io.github.ghostedlol.ultilauncher.data.search.SystemShortcut
 import io.github.ghostedlol.ultilauncher.data.search.VideoProvider
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
@@ -55,6 +56,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
+import io.github.ghostedlol.ultilauncher.ui.theme.serif
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
 /** Callbacks from the search screen. */
@@ -67,6 +69,9 @@ data class SearchCallbacks(
     val onAskClaude: (String) -> Unit = {},
     val onVideo: (VideoProvider, String) -> Unit = { _, _ -> },
     val onWeb: (String) -> Unit = {},
+    /** Copies a calculator answer to the clipboard. */
+    val onCopyAnswer: (String) -> Unit = {},
+    val onSystemShortcut: (SystemShortcut) -> Unit = {},
 )
 
 /** Full-screen universal search (docs/mockups/FinalSearch.dc.html). */
@@ -85,7 +90,7 @@ fun SearchScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(LauncherColors.Background)
+            .background(LauncherColors.Background.copy(alpha = 0.84f))
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .imePadding()
             .padding(start = 20.dp, end = 20.dp, top = 18.dp),
@@ -145,9 +150,27 @@ fun SearchScreen(
 
 private fun LazyListScope.results(results: SearchResults, playStore: AppEntry?, callbacks: SearchCallbacks) {
     val q = results.query
+    results.answer?.let { answer ->
+        item(key = "answer") { AnswerCard(q, answer) { callbacks.onCopyAnswer(answer) } }
+    }
     if (results.apps.isNotEmpty()) {
         item { SectionLabel("Apps", top = 18) }
         items(results.apps, key = { it.key }) { app -> InstalledRow(app) { callbacks.onLaunch(app) } }
+    }
+    if (results.settings.isNotEmpty()) {
+        item { SectionLabel("Settings", top = 18) }
+        items(results.settings, key = { "settings-${it.name}" }) { shortcut ->
+            LinkRow(onClick = { callbacks.onSystemShortcut(shortcut) }, height = 52) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(LauncherColors.IconTile),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(LineIcons.SETTINGS, LauncherColors.IconLight, size = 17.dp, strokeWidth = 1.7f)
+                }
+                Text(shortcut.label, style = LauncherTheme.type.ui(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                LineIcon(LineIcons.ARROW_UP_RIGHT, LauncherColors.Placeholder, size = 14.dp, strokeWidth = 2f)
+            }
+        }
     }
     if (results.showPlayStore) {
         item { SectionLabel("Not installed · from Play Store", top = 18) }
@@ -215,7 +238,7 @@ private fun LinkRow(onClick: () -> Unit, height: Int, content: @Composable andro
 private fun InstalledRow(app: AppEntry, onClick: () -> Unit) {
     val type = LauncherTheme.type
     LinkRow(onClick = onClick, height = 72) {
-        AppIcon(app)
+        AppIcon(app, showBadge = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(app.label, style = type.ui(16.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.category.label, style = type.ui(12.sp, LauncherColors.TextMuted))
@@ -247,5 +270,25 @@ private fun PlayStoreRow(query: String, playStore: AppEntry?, onInstall: () -> U
         ) {
             Text("Install", style = type.ui(13.sp, LauncherColors.OnAccent, FontWeight.SemiBold))
         }
+    }
+}
+
+/** Calculator result, Spotlight style: the sum small, the answer large in serif. Tap copies. */
+@Composable
+private fun AnswerCard(expression: String, answer: String, onCopy: () -> Unit) {
+    val type = LauncherTheme.type
+    Column(
+        Modifier
+            .padding(top = 18.dp)
+            .fillMaxWidth()
+            .clip(LauncherShapes.Tile)
+            .background(LauncherColors.Tile)
+            .clickable(onClickLabel = "Copy $answer", role = Role.Button, onClick = onCopy)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(expression, style = type.ui(13.sp, LauncherColors.TextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("= $answer", style = type.serif(34.sp, LauncherColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Tap to copy", style = type.ui(11.sp, LauncherColors.Placeholder))
     }
 }

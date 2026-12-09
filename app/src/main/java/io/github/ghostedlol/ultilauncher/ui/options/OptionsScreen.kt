@@ -35,13 +35,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction
+import io.github.ghostedlol.ultilauncher.data.settings.IconShape
+import io.github.ghostedlol.ultilauncher.data.settings.Look
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
@@ -74,6 +87,9 @@ data class OptionsState(
     val microsoftConfigured: Boolean = true,
     /** Subtitle for the Claude API row, e.g. "Key saved · Opus 5.5 High". */
     val claudeSummary: String = "Add a key to chat in the launcher",
+    val look: Look = Look(),
+    val doubleTap: DoubleTapAction = DoubleTapAction.Lock,
+    val hiddenCount: Int = 0,
 )
 
 data class OptionsCallbacks(
@@ -102,6 +118,16 @@ data class OptionsCallbacks(
     /** Connect when signed out, disconnect when signed in, copy setup values when not configured. */
     val microsoftAccount: () -> Unit = {},
     val claudeSettings: () -> Unit = {},
+    val setWallpaper: (Boolean) -> Unit = {},
+    val setWallpaperDim: (Float) -> Unit = {},
+    val setIconShape: (IconShape) -> Unit = {},
+    val setNotificationDots: (Boolean) -> Unit = {},
+    val setDoubleTap: (DoubleTapAction) -> Unit = {},
+    val hiddenApps: () -> Unit = {},
+    val exportBackup: () -> Unit = {},
+    val importBackup: () -> Unit = {},
+    val showWelcome: () -> Unit = {},
+    val systemWallpaper: () -> Unit = {},
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
@@ -135,6 +161,42 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             }
         }
 
+        Section("Appearance")
+        Group {
+            OptionRow(
+                LineIcons.IMAGE, LauncherColors.IconPink, "Show wallpaper",
+                "Your wallpaper behind home, apps and workspace, dimmed so text stays readable",
+                toggle = state.look.wallpaper, onClick = { callbacks.setWallpaper(!state.look.wallpaper) },
+            )
+            if (state.look.wallpaper) {
+                Divider()
+                DimSlider(state.look.wallpaperDim, callbacks.setWallpaperDim)
+                Divider()
+                OptionRow(LineIcons.IMAGE, LauncherColors.IconPink, "Change wallpaper", "Android's wallpaper and style picker", onClick = callbacks.systemWallpaper)
+            }
+            Divider()
+            IconShapeRow(state.look.iconShape, callbacks.setIconShape)
+            Divider()
+            OptionRow(
+                LineIcons.BELL, LauncherColors.IconYellow, "Notification dots",
+                "A dot on app icons with unread notifications",
+                toggle = state.look.notificationDots, onClick = { callbacks.setNotificationDots(!state.look.notificationDots) },
+            )
+        }
+
+        Section("Gestures")
+        Group {
+            ChoiceRow(
+                LineIcons.HAND, LauncherColors.IconTeal, "Double tap on home",
+                state.doubleTap.label, DoubleTapAction.entries.map { it to it.label }, callbacks.setDoubleTap,
+            )
+        }
+        Text(
+            "Locking with a double tap uses the UltiLauncher accessibility service; you'll be asked to turn it on the first time.",
+            style = type.ui(12.sp, LauncherColors.Placeholder),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        )
+
         Section("Home")
         Group {
             OptionRow(LineIcons.PENCIL, LauncherColors.IconOrange, "Edit tiles", "Move, resize, remove · or long-press any tile", onClick = callbacks.editTiles)
@@ -147,6 +209,12 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 LineIcons.HOME, LauncherColors.IconBlue, "Show favourites",
                 "The app row above search · hidden while none are set",
                 toggle = state.showFavourites, onClick = { callbacks.setShowFavourites(!state.showFavourites) },
+            )
+            Divider()
+            OptionRow(
+                LineIcons.EYE_OFF, LauncherColors.IconLightStatic, "Hidden apps",
+                if (state.hiddenCount == 0) "None. Long-press an app → Hide from apps" else "${state.hiddenCount} hidden from apps and search",
+                onClick = callbacks.hiddenApps,
             )
             Divider()
             OptionRow(
@@ -258,8 +326,22 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 onClick = callbacks.microsoftAccount,
             )
         }
+        Section("Backup")
+        Group {
+            OptionRow(LineIcons.UPLOAD, LauncherColors.IconGreen, "Back up layout and settings", "Save tiles, theme, favourites and options to a file", onClick = callbacks.exportBackup)
+            Divider()
+            OptionRow(LineIcons.DOWNLOAD, LauncherColors.IconBlue, "Restore from a backup", "Replaces the current layout and settings", onClick = callbacks.importBackup)
+        }
+        Text(
+            "Backups never include API keys, passwords, authenticator codes or sign-ins.",
+            style = type.ui(12.sp, LauncherColors.Placeholder),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        )
+
         Section("System")
         Group {
+            OptionRow(LineIcons.SPARK, LauncherColors.Accent, "Welcome tour", "See the first-run setup again", onClick = callbacks.showWelcome)
+            Divider()
             OptionRow(LineIcons.HOME, LauncherColors.IconPurple, "Default home app", "Choose UltiLauncher as your home screen", onClick = callbacks.defaultHome)
             Divider()
             OptionRow(LineIcons.SETTINGS, LauncherColors.IconLightStatic, "App info", "Permissions, storage, restricted settings", onClick = callbacks.appInfo)
@@ -316,7 +398,7 @@ private fun OptionRow(icon: String, color: Color, title: String, subtitle: Strin
 }
 
 @Composable
-private fun ThemeSwatch(choice: LauncherThemeChoice, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun ThemeSwatch(choice: LauncherThemeChoice, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = choice.palette
     Column(
         modifier
@@ -343,5 +425,90 @@ private fun ThemeSwatch(choice: LauncherThemeChoice, selected: Boolean, modifier
             }
         }
         Text(choice.label, style = LauncherTheme.type.ui(12.sp, if (selected) LauncherColors.Text else LauncherColors.TextMuted))
+    }
+}
+
+/** Wallpaper dim, saved when the finger lifts. */
+@Composable
+private fun DimSlider(value: Float, onChange: (Float) -> Unit) {
+    val type = LauncherTheme.type
+    var current by remember(value) { mutableFloatStateOf(value) }
+    Column(Modifier.fillMaxWidth().padding(start = 62.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Dim", style = type.ui(14.sp), modifier = Modifier.weight(1f))
+            Text("${(current * 100).toInt()}%", style = type.ui(12.sp, LauncherColors.TextMuted))
+        }
+        Slider(
+            value = current,
+            onValueChange = { current = it },
+            onValueChangeFinished = { onChange(current) },
+            valueRange = 0f..0.85f,
+            colors = SliderDefaults.colors(
+                thumbColor = LauncherColors.Accent,
+                activeTrackColor = LauncherColors.Accent,
+                inactiveTrackColor = LauncherColors.Input,
+            ),
+            modifier = Modifier.semantics { contentDescription = "Wallpaper dim" },
+        )
+    }
+}
+
+/** Four icon masks side by side; the chosen one is outlined in the accent colour. */
+@Composable
+private fun IconShapeRow(selected: IconShape, onPick: (IconShape) -> Unit) {
+    val type = LauncherTheme.type
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconChip(LineIcons.GRID, LauncherColors.IconBlue, size = 34.dp, iconSize = 17.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Icon shape", style = type.ui(15.sp, weight = FontWeight.Medium))
+                Text(selected.label, style = type.ui(12.sp, LauncherColors.TextMuted))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconShape.entries.forEach { shape ->
+                val isSelected = shape == selected
+                val clip = if (shape.radius >= 0.5f) CircleShape else RoundedCornerShape(40.dp * shape.radius)
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(clip)
+                        .background(if (isSelected) LauncherColors.Accent.copy(alpha = 0.22f) else LauncherColors.Input)
+                        .border(if (isSelected) 2.dp else 1.dp, if (isSelected) LauncherColors.Accent else LauncherColors.InputBorder, clip)
+                        .semantics { this.selected = isSelected }
+                        .clickable(onClickLabel = "${shape.label} icons", role = Role.RadioButton) { onPick(shape) },
+                )
+            }
+        }
+    }
+}
+
+/** A row whose value is picked from a short menu. */
+@Composable
+private fun <T> ChoiceRow(icon: String, color: Color, title: String, value: String, choices: List<Pair<T, String>>, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val type = LauncherTheme.type
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Change $title") { open = true }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IconChip(icon, color, size = 34.dp, iconSize = 17.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = type.ui(15.sp, weight = FontWeight.Medium))
+                Text(value, style = type.ui(12.sp, LauncherColors.TextMuted))
+            }
+            LineIcon(LineIcons.CHEVRON_DOWN, LauncherColors.Placeholder, size = 14.dp)
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = LauncherColors.Input, shape = RoundedCornerShape(14.dp)) {
+            choices.forEach { (choice, label) ->
+                DropdownMenuItem(
+                    text = { Text(label, style = type.ui(14.sp, if (label == value) LauncherColors.Accent else LauncherColors.Text)) },
+                    onClick = { open = false; onPick(choice) },
+                )
+            }
+        }
     }
 }

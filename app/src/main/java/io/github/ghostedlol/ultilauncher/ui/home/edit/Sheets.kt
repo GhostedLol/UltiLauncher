@@ -304,3 +304,35 @@ fun AppCategory.look(): Pair<String, Color> = when (this) {
     AppCategory.Tools -> LineIcons.TOOLS to LauncherColors.IconLightStatic
     AppCategory.Other -> LineIcons.DOTS to LauncherColors.IconLightStatic
 }
+
+/** Apps hidden from the drawer and search, each with Unhide. */
+@Composable
+fun HiddenAppsSheet(apps: List<AppEntry>, onUnhide: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+    Sheet(onDismiss) {
+        SheetTitle("Hidden apps")
+        if (apps.isEmpty()) {
+            Text(
+                "Nothing hidden. Long-press an app in the drawer and choose Hide from apps.",
+                style = LauncherTheme.type.ui(14.sp, LauncherColors.TextMuted),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            )
+        }
+        LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
+            items(apps, key = { it.key }) { app ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    io.github.ghostedlol.ultilauncher.ui.components.AppIcon(app, size = 40.dp)
+                    Text(app.label, style = LauncherTheme.type.ui(15.sp), modifier = Modifier.weight(1f))
+                    Text(
+                        "Unhide",
+                        style = LauncherTheme.type.ui(13.sp, LauncherColors.Accent, androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onUnhide(app) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}

@@ -41,9 +41,9 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
-/** Tile surface: 22dp radius, a faint accent wash from the top and a hairline edge. */
+/** Tile surface: 22dp radius, a faint accent wash from the top and a hairline edge. Dips slightly when pressed. */
 @Composable
-fun Tile(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun Tile(modifier: Modifier = Modifier, pressable: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val tile = LauncherColors.Tile
     val accent = LauncherColors.Accent
     val wash = remember(tile, accent) {
@@ -51,6 +51,7 @@ fun Tile(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
     }
     Box(
         modifier
+            .then(if (pressable) Modifier.pressScale() else Modifier)
             .clip(LauncherShapes.Tile)
             .background(tile)
             .background(wash)

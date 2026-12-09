@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
@@ -47,6 +48,64 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setHaptics(on: Boolean) {
         dataStore.edit { it[HAPTICS] = on }
+    }
+
+    /** Wallpaper, icon shape and notification dots (see [Look]). */
+    val look: Flow<Look> = dataStore.data
+        .map { prefs ->
+            Look(
+                wallpaper = prefs[WALLPAPER] ?: false,
+                wallpaperDim = (prefs[WALLPAPER_DIM] ?: Look.DEFAULT_DIM).coerceIn(0f, 0.85f),
+                iconShape = IconShape.fromName(prefs[ICON_SHAPE]),
+                notificationDots = prefs[NOTIFICATION_DOTS] ?: true,
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setWallpaper(on: Boolean) {
+        dataStore.edit { it[WALLPAPER] = on }
+    }
+
+    suspend fun setWallpaperDim(dim: Float) {
+        dataStore.edit { it[WALLPAPER_DIM] = dim.coerceIn(0f, 0.85f) }
+    }
+
+    suspend fun setIconShape(shape: IconShape) {
+        dataStore.edit { it[ICON_SHAPE] = shape.name }
+    }
+
+    suspend fun setNotificationDots(on: Boolean) {
+        dataStore.edit { it[NOTIFICATION_DOTS] = on }
+    }
+
+    /** App keys hidden from the drawer and search. */
+    val hiddenApps: Flow<Set<String>> = dataStore.data
+        .map { it[HIDDEN_APPS] ?: emptySet() }
+        .distinctUntilChanged()
+
+    suspend fun setHidden(appKey: String, hidden: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[HIDDEN_APPS] ?: emptySet()
+            prefs[HIDDEN_APPS] = if (hidden) current + appKey else current - appKey
+        }
+    }
+
+    /** What a double tap on an empty part of home does. */
+    val doubleTap: Flow<DoubleTapAction> = dataStore.data
+        .map { DoubleTapAction.fromName(it[DOUBLE_TAP]) }
+        .distinctUntilChanged()
+
+    suspend fun setDoubleTap(action: DoubleTapAction) {
+        dataStore.edit { it[DOUBLE_TAP] = action.name }
+    }
+
+    /** False until the first-run welcome has been finished or skipped. Null while loading. */
+    val onboarded: Flow<Boolean> = dataStore.data
+        .map { it[ONBOARDED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setOnboarded() {
+        dataStore.edit { it[ONBOARDED] = true }
     }
 
     /** App key → category chosen by the user. */
@@ -114,5 +173,12 @@ class SettingsRepository @Inject constructor(
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
         val HAPTICS = booleanPreferencesKey("haptics")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
+        val WALLPAPER = booleanPreferencesKey("wallpaper")
+        val WALLPAPER_DIM = floatPreferencesKey("wallpaper_dim")
+        val ICON_SHAPE = stringPreferencesKey("icon_shape")
+        val NOTIFICATION_DOTS = booleanPreferencesKey("notification_dots")
+        val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val DOUBLE_TAP = stringPreferencesKey("double_tap")
+        val ONBOARDED = booleanPreferencesKey("onboarded")
     }
 }

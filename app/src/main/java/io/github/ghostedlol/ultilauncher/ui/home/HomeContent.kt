@@ -13,6 +13,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +76,7 @@ import io.github.ghostedlol.ultilauncher.ui.surface.TileSurface
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppPressable
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
+import io.github.ghostedlol.ultilauncher.ui.components.appIconShape
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
@@ -108,6 +111,8 @@ data class HomeCallbacks(
     val moveTile: (String, GridRect) -> Unit = { _, _ -> },
     /** Dragging a tile to the top edge hands it to the shade. */
     val edgeDrop: EdgeDrop? = null,
+    /** Double tap on empty space (between tiles, the header, margins). */
+    val doubleTap: () -> Unit = {},
 )
 
 /** Reserved space between the scrolling tiles and the favourites row. */
@@ -141,6 +146,7 @@ fun HomeContent(
     expandedId: String? = null,
     liveWeb: Boolean = false,
     sharedScope: SharedTransitionScope? = null,
+    battery: io.github.ghostedlol.ultilauncher.data.device.BatteryLevel? = null,
 ) {
     val haptics = LocalHaptics.current
     val startEditing = {
@@ -159,7 +165,11 @@ fun HomeContent(
     Box(
         Modifier
             .fillMaxSize()
-            .background(LauncherColors.Background)
+            .background(io.github.ghostedlol.ultilauncher.ui.components.pageBackground())
+            // Only taps nothing else consumed reach here: tiles, icons and buttons take theirs first.
+            .pointerInput(editing) {
+                if (!editing) detectTapGestures(onDoubleTap = { callbacks.doubleTap() })
+            }
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
     ) {
         Column(
@@ -179,9 +189,11 @@ fun HomeContent(
             ) {
                 HomeHeader(
                     header,
+                    battery = battery,
                     onLongPress = callbacks.openOptions,
                     modifier = Modifier.padding(top = 22.dp, start = 4.dp, end = 4.dp, bottom = 0.dp).fillMaxWidth().heightIn(min = 64.dp),
                 )
+                GlanceLine(header, data, tileActions)
                 if (editing) {
                     EditBar(callbacks)
                 }
@@ -354,7 +366,12 @@ private fun GrabHandle(callbacks: HomeCallbacks, modifier: Modifier = Modifier) 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HomeHeader(state: HeaderState?, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeHeader(
+    state: HeaderState?,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    battery: io.github.ghostedlol.ultilauncher.data.device.BatteryLevel? = null,
+) {
     val type = LauncherTheme.type
     Row(
         modifier.combinedClickable(
@@ -375,13 +392,60 @@ private fun HomeHeader(state: HeaderState?, onLongPress: () -> Unit, modifier: M
             Text(state.month, style = type.dateLabel.copy(color = LauncherColors.TextMuted))
         }
         Spacer(Modifier.weight(1f))
-        Text(
-            state.time,
-            style = type.clock,
-            modifier = Modifier
-                .align(Alignment.Top)
-                .padding(top = 6.dp),
-        )
+        Column(
+            Modifier.align(Alignment.Top).padding(top = 6.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(state.time, style = type.clock)
+            if (battery != null) BatteryReadout(battery)
+        }
+    }
+}
+
+/** "84%" with a small battery glyph; accent while charging, red at 15% or less. */
+@Composable
+private fun BatteryReadout(battery: io.github.ghostedlol.ultilauncher.data.device.BatteryLevel) {
+    val type = LauncherTheme.type
+    val color = when {
+        battery.charging -> LauncherColors.Online
+        battery.percent <= 15 -> LauncherColors.Down
+        else -> LauncherColors.TextMuted
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Battery ${battery.percent} percent" + if (battery.charging) ", charging" else ""
+        },
+    ) {
+        Canvas(Modifier.size(width = 20.dp, height = 10.dp)) {
+            val stroke = 1.3.dp.toPx()
+            val nub = 2.dp.toPx()
+            val bodyW = size.width - nub
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = androidx.compose.ui.geometry.Size(bodyW - stroke, size.height - stroke),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+            )
+            val inset = stroke * 2
+            val fillW = (bodyW - inset * 2) * battery.percent / 100f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(fillW.coerceAtLeast(0f), size.height - inset * 2),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(bodyW, size.height * 0.3f),
+                size = androidx.compose.ui.geometry.Size(nub, size.height * 0.4f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
+            )
+        }
+        Text("${battery.percent}%", style = type.ui(12.sp, color))
     }
 }
 
@@ -394,14 +458,14 @@ private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbac
             when {
                 app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
                     // Each favourite gets its own curved outline (same radius as the icon).
-                    AppIcon(app, Modifier.border(1.5.dp, LauncherColors.Accent, RoundedCornerShape(15.dp)))
+                    AppIcon(app, Modifier.border(1.5.dp, LauncherColors.Accent, appIconShape()), showBadge = true)
                 }
-                favourites == null -> Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(LauncherColors.IconTile))
+                favourites == null -> Box(Modifier.size(52.dp).clip(appIconShape()).background(LauncherColors.IconTile))
                 !editing -> Spacer(Modifier.size(52.dp))
                 else -> Box(
                     Modifier
                         .size(52.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .clip(appIconShape())
                         .background(LauncherColors.Tile)
                         .clickable(onClickLabel = "Add a favourite from all apps", role = Role.Button, onClick = callbacks.openDrawer),
                     contentAlignment = Alignment.Center,
@@ -472,6 +536,47 @@ private fun AllAppsButton(onClick: () -> Unit) {
             for (y in listOf(6f, 12f, 18f)) for (x in listOf(6f, 12f, 18f)) {
                 drawCircle(dot, radius = 1.7f * unit, center = Offset(x * unit, y * unit))
             }
+        }
+    }
+}
+
+/** Next event or what's playing, under the date. Tapping opens it. Hidden when there's nothing. */
+@Composable
+private fun GlanceLine(header: HeaderState?, data: TileData, actions: TileActions) {
+    if (header == null) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val events = (data.calendar as? io.github.ghostedlol.ultilauncher.ui.home.tiles.CalendarState.Ready)?.events.orEmpty()
+    val playing = data.nowPlaying?.takeIf { it.isPlaying }?.let { it.title to it.artist }
+    // header changes every minute, so this re-evaluates with the clock.
+    val glance = remember(header, events, playing) {
+        GlanceRules.pick(events, playing, System.currentTimeMillis(), android.text.format.DateFormat.is24HourFormat(context))
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        glance != null,
+        enter = fadeIn(tween(Motion.SHADE_MS)) + androidx.compose.animation.expandVertically(tween(Motion.SHADE_MS, easing = Motion.Emphasized)),
+        exit = fadeOut(tween(Motion.FADE_OUT_MS)) + androidx.compose.animation.shrinkVertically(tween(Motion.SHADE_MS)),
+    ) {
+        val g = glance ?: return@AnimatedVisibility
+        val (icon, tint) = when (g) {
+            is Glance.Event -> LineIcons.CALENDAR to LauncherColors.Accent
+            is Glance.Playing -> LineIcons.MUSIC to LauncherColors.IconPink
+        }
+        Row(
+            Modifier
+                .padding(start = 4.dp, end = 4.dp)
+                .clip(LauncherShapes.Pill)
+                .clickable(role = Role.Button, onClickLabel = "Open") {
+                    when (g) {
+                        is Glance.Event -> actions.openCalendarEvent(g.event)
+                        is Glance.Playing -> actions.mediaOpen()
+                    }
+                }
+                .padding(vertical = 6.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LineIcon(icon, tint, size = 15.dp, strokeWidth = 1.9f)
+            Text(g.text, style = LauncherTheme.type.ui(14.sp, LauncherColors.TextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

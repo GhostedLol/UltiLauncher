@@ -93,7 +93,8 @@ fun ShadeContent(
     edgeDrop: EdgeDrop? = null,
 ) {
     val scroll = rememberScrollState()
-    Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
+    // Slightly see-through: the blurred home shows behind, like Android's own panel.
+    Box(modifier.fillMaxSize().background(LauncherColors.Background.copy(alpha = 0.9f))) {
         Column(
             Modifier
                 .fillMaxSize()

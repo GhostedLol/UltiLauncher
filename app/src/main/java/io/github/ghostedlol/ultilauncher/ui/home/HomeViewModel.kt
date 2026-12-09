@@ -77,6 +77,9 @@ class HomeViewModel @Inject constructor(
     private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
     private val googleRepository: GoogleRepository,
     val opener: Opener,
+    notificationRepository: io.github.ghostedlol.ultilauncher.notifications.NotificationRepository,
+    private val backup: io.github.ghostedlol.ultilauncher.data.settings.BackupRepository,
+    appManager: io.github.ghostedlol.ultilauncher.shell.apps.AppManager,
 ) : ViewModel() {
 
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -86,10 +89,85 @@ class HomeViewModel @Inject constructor(
         .map { HeaderState.from(it.now, it.is24Hour, Locale.getDefault()) }
         .stateIn(viewModelScope, whileShown, null)
 
-    /** Null while apps load. */
-    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = appRepository.apps
-        .map { apps -> apps?.let(::groupByCategory) }
-        .stateIn(viewModelScope, whileShown, null)
+    /** App keys the user hid from the drawer and search. */
+    private val hiddenKeys: StateFlow<Set<String>> = settings.hiddenApps
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Battery for the header (the status bar is hidden on home). Null until the first reading. */
+    val battery: StateFlow<io.github.ghostedlol.ultilauncher.data.device.BatteryLevel?> =
+        io.github.ghostedlol.ultilauncher.data.device.batteryLevels(context)
+            .stateIn(viewModelScope, whileShown, null)
+
+    /** Null while apps load. Hidden apps are left out. */
+    val drawer: StateFlow<List<Pair<AppCategory, List<AppEntry>>>?> = combine(appRepository.apps, hiddenKeys) { apps, hidden ->
+        apps?.filterNot { it.key in hidden }?.let(::groupByCategory)
+    }.stateIn(viewModelScope, whileShown, null)
+
+    /** Up to four apps opened most recently, for the top of the drawer. */
+    val recentApps: StateFlow<List<AppEntry>> = combine(appRepository.apps, appManager.open, hiddenKeys) { apps, open, hidden ->
+        val all = apps.orEmpty()
+        open.sortedByDescending { it.lastUsed }
+            .mapNotNull { o ->
+                all.firstOrNull { it.packageName == o.packageName && it.userSerial == o.userSerial && (o.className == null || it.className == o.className) }
+                    ?: all.firstOrNull { it.packageName == o.packageName && it.userSerial == o.userSerial }
+            }
+            .filterNot { it.key in hidden }
+            .distinctBy { it.key }
+            .take(4)
+    }.stateIn(viewModelScope, whileShown, emptyList())
+
+    /** Hidden apps, for the list in Launcher options. */
+    val hiddenApps: StateFlow<List<AppEntry>> = combine(appRepository.apps, hiddenKeys) { apps, hidden ->
+        apps.orEmpty().filter { it.key in hidden }
+    }.stateIn(viewModelScope, whileShown, emptyList())
+
+    fun setHidden(entry: AppEntry, hidden: Boolean) {
+        viewModelScope.launch {
+            settings.setHidden(entry.key, hidden)
+            if (hidden) _messages.tryEmit("${entry.label} is hidden. Unhide it in Launcher options.")
+        }
+    }
+
+    /** Wallpaper, icon shape and dots. */
+    val look: StateFlow<io.github.ghostedlol.ultilauncher.data.settings.Look> = settings.look
+        .stateIn(viewModelScope, SharingStarted.Eagerly, io.github.ghostedlol.ultilauncher.data.settings.Look())
+
+    fun setWallpaper(on: Boolean) { viewModelScope.launch { settings.setWallpaper(on) } }
+    fun setWallpaperDim(dim: Float) { viewModelScope.launch { settings.setWallpaperDim(dim) } }
+    fun setIconShape(shape: io.github.ghostedlol.ultilauncher.data.settings.IconShape) { viewModelScope.launch { settings.setIconShape(shape) } }
+    fun setNotificationDots(on: Boolean) { viewModelScope.launch { settings.setNotificationDots(on) } }
+
+    val doubleTap: StateFlow<io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction> = settings.doubleTap
+        .stateIn(viewModelScope, SharingStarted.Eagerly, io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction.Lock)
+
+    fun setDoubleTap(action: io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction) {
+        viewModelScope.launch { settings.setDoubleTap(action) }
+    }
+
+    /** Null while loading, so the welcome screen never flashes for people who finished it. */
+    val onboarded: StateFlow<Boolean?> = settings.onboarded.map<Boolean, Boolean?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun finishOnboarding() { viewModelScope.launch { settings.setOnboarded() } }
+
+    /** Package → notification count, for dots on app icons. */
+    val badges: StateFlow<Map<String, Int>> = notificationRepository.unreadByPackage
+
+    fun exportBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            backup.export(uri)
+                .onSuccess { _messages.tryEmit("Backed up $it settings") }
+                .onFailure { _messages.tryEmit(it.message ?: "Backup failed") }
+        }
+    }
+
+    fun importBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            backup.import(uri)
+                .onSuccess { _messages.tryEmit("Restored $it settings") }
+                .onFailure { _messages.tryEmit(it.message ?: "Restore failed") }
+        }
+    }
 
     val allApps: StateFlow<List<AppEntry>?> = appRepository.apps
 

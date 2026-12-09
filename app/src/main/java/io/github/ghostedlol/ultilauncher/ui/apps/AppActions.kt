@@ -13,6 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
+import io.github.ghostedlol.ultilauncher.system.LaunchOrigin
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +34,8 @@ data class AppActions(
     val uninstall: (AppEntry) -> Unit = {},
     /** Opens the category picker; null hides "Move to category…". */
     val moveToCategory: ((AppEntry) -> Unit)? = null,
+    /** Hides the app from the drawer and search; null hides the menu item. */
+    val hide: ((AppEntry) -> Unit)? = null,
 )
 
 /** Tap launches; long-press opens a small menu. */
@@ -44,14 +50,29 @@ fun AppPressable(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val type = LauncherTheme.type
+    val view = LocalView.current
+    val haptics = io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics.current
+    var bounds by remember { mutableStateOf<android.graphics.Rect?>(null) }
     Box(
-        modifier.combinedClickable(
-            role = Role.Button,
-            onClickLabel = "Open ${entry.label}",
-            onLongClickLabel = "Options for ${entry.label}",
-            onLongClick = { menuOpen = true },
-            onClick = { actions.launch(entry) },
-        ),
+        modifier
+            .then(io.github.ghostedlol.ultilauncher.ui.components.PressScaleIcon)
+            .onGloballyPositioned { coords ->
+                val r = coords.boundsInWindow()
+                bounds = android.graphics.Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+            }
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = "Open ${entry.label}",
+                onLongClickLabel = "Options for ${entry.label}",
+                onLongClick = {
+                    haptics.perform(io.github.ghostedlol.ultilauncher.ui.components.HapticEvent.LongPress)
+                    menuOpen = true
+                },
+                onClick = {
+                    bounds?.let { LaunchOrigin.mark(view, it) }
+                    actions.launch(entry)
+                },
+            ),
     ) {
         content()
         DropdownMenu(
@@ -64,6 +85,7 @@ fun AppPressable(
                 if (isFavourite) add("Remove from favourites" to actions.removeFavourite)
                 else add("Add to favourites" to actions.addFavourite)
                 actions.moveToCategory?.let { add("Move to category…" to it) }
+                actions.hide?.let { add("Hide from apps" to it) }
                 add("App info" to actions.openInfo)
                 add("Uninstall" to actions.uninstall)
             }

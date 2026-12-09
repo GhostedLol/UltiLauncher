@@ -226,6 +226,9 @@ class ShellAccessibilityService : AccessibilityService() {
         @Volatile var instance: ShellAccessibilityService? = null
             private set
 
+        /** Locks the phone like the power button (double tap on home). False when the service is off. */
+        fun lockScreen(): Boolean = instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) == true
+
         /** True when the user has switched this service on in system settings. */
         fun isEnabled(context: Context): Boolean {
             val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)

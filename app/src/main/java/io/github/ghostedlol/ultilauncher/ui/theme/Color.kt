@@ -29,6 +29,18 @@ data class LauncherPalette(
 
 /** Themes offered in Launcher options. */
 enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) {
+    /** Warm charcoal and terracotta, after the Claude desktop and phone apps. */
+    Claude(
+        "Claude",
+        LauncherPalette(
+            background = Color(0xFF262624), tile = Color(0xFF30302E), input = Color(0xFF383835),
+            inputBorder = Color(0xFF4A4943), divider = Color(0xFF3A3936), text = Color(0xFFFAF9F5),
+            textMuted = Color(0xFFC2C0B6), placeholder = Color(0xFFA6A39A), searchPill = Color(0xFF30302E),
+            handle = Color(0xFF4A4943), iconMuted = Color(0xFFCFCCC2), iconLight = Color(0xFFE5E2D8),
+            iconTile = Color(0xFF353431), accent = Color(0xFFE08B6D), onAccent = Color(0xFF1F1E1D),
+            offline = Color(0xFF6B6A63),
+        ),
+    ),
     Purple(
         "Purple",
         LauncherPalette(
@@ -76,7 +88,7 @@ enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) 
     ;
 
     companion object {
-        val Default = Purple
+        val Default = Claude
         fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: Default
     }
 }

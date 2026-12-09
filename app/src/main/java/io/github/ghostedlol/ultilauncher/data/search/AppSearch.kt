@@ -45,6 +45,10 @@ data class SearchResults(
     val showPlayStore: Boolean,
     val video: List<VideoProvider>,
     val web: List<String>,
+    /** Answer when the query is a sum ("12*4", "15% of 80"); null otherwise. */
+    val answer: String? = null,
+    /** System settings pages that match ("wifi", "battery"). */
+    val settings: List<SystemShortcut> = emptyList(),
 ) {
     val isEmpty: Boolean get() = query.isBlank()
 
@@ -65,7 +69,9 @@ data class SearchResults(
             val web = (listOf(trimmed) + suggestions)
                 .distinctBy { it.lowercase(Locale.ROOT) }
                 .take(5)
-            return SearchResults(trimmed, apps, apps.isEmpty(), video, web)
+            val answer = Calculator.evaluate(trimmed)
+            val settings = if (answer != null) emptyList() else SystemShortcut.match(trimmed)
+            return SearchResults(trimmed, apps, apps.isEmpty() && answer == null && settings.isEmpty(), video, web, answer, settings)
         }
     }
 }

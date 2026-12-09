@@ -1,6 +1,13 @@
 package io.github.ghostedlol.ultilauncher
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import io.github.ghostedlol.ultilauncher.ui.components.LocalAppBadges
+import io.github.ghostedlol.ultilauncher.ui.components.LocalLook
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
@@ -64,6 +71,11 @@ class MainActivity : FragmentActivity() {
                 shell.barEnabled.collect { applyNavigationBar(it) }
             }
         }
+        // Wallpaper behind home is opt-in: the window only shows it (and drops its solid
+        // background) while the option is on, so the default never flashes the wallpaper.
+        lifecycleScope.launch {
+            homeViewModel.look.map { it.wallpaper }.distinctUntilChanged().collect { applyWallpaper(it) }
+        }
         // Back on the home screen itself has nowhere to go; screens on top handle it first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = Unit
@@ -71,6 +83,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             val theme by homeViewModel.theme.collectAsStateWithLifecycle()
             UltiLauncherTheme(theme = theme, sans = fonts.sans, serif = fonts.serif) {
+                val look by homeViewModel.look.collectAsStateWithLifecycle()
+                val badges by homeViewModel.badges.collectAsStateWithLifecycle()
                 val hapticsOn by homeViewModel.haptics.collectAsStateWithLifecycle()
                 val haptics = rememberHaptics(LocalView.current, hapticsOn)
                 val composeHaptics = remember(haptics) { haptics.asComposeFeedback() }
@@ -78,10 +92,22 @@ class MainActivity : FragmentActivity() {
                     LocalAppIconLoader provides iconLoader,
                     LocalHaptics provides haptics,
                     LocalHapticFeedback provides composeHaptics,
+                    LocalLook provides look,
+                    LocalAppBadges provides badges,
                 ) {
                     HomeScreen(homeViewModel)
                 }
             }
+        }
+    }
+
+    private fun applyWallpaper(show: Boolean) {
+        if (show) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawableResource(R.color.background)
         }
     }
 
