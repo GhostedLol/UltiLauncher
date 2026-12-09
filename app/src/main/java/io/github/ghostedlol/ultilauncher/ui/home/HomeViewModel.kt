@@ -306,7 +306,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The drawer's Recent card, also used by the Recent apps tile. */
-    private val recentApps: Flow<List<AppEntry>> = drawer.map { groups ->
+    private val recentCard: Flow<List<AppEntry>> = drawer.map { groups ->
         groups?.firstOrNull { it.first == AppCategory.Recent }?.second.orEmpty()
     }.distinctUntilChanged()
 
@@ -335,7 +335,7 @@ class HomeViewModel @Inject constructor(
         .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
         .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
         .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
-        .combine(recentApps) { data, recent -> data.copy(recentApps = recent) }
+        .combine(recentCard) { data, recent -> data.copy(recentApps = recent) }
         .combine(photos) { data, p -> data.copy(photos = p) }
         .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
