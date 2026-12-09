@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ultilauncher_companion.app import create_app
+from ultilauncher_companion.notify import Notifier
 from ultilauncher_companion.remote import (
     AppLauncher,
     FileBrowser,
@@ -48,6 +49,8 @@ def remote(state, tmp_path):
     (files / "a.txt").write_text("hello")
     (files / ".hidden").write_text("x")
     fake_input = FakeInput()
+    # No real Windows toasts in tests (they fail off the main thread on CI).
+    state.notifier = Notifier(type("NoToast", (), {"available": False, "show": lambda *a: None})())
     state.notes = NoteBox(tmp_path / "notes", opener=opened.append)
     state.apps = AppLauncher(roots=lambda: [start], opener=opened.append)
     state.browser = FileBrowser(roots=lambda: [files])

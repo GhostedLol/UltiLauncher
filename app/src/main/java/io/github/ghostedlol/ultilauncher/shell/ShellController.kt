@@ -51,8 +51,6 @@ class ShellController @Inject constructor(
     /** False in safe mode: the system bar is left alone and no bar is drawn. */
     val barEnabled: StateFlow<Boolean> = store.barEnabled.stateIn(scope, SharingStarted.Eagerly, true)
 
-    private val launcherInFront = MutableStateFlow(false)
-
     /** The user's "hide Android's own navigation" choice. Always off in safe mode. */
     val hideSystemUi: StateFlow<Boolean> = store.hideSystemUi.stateIn(scope, SharingStarted.Eagerly, false)
 
