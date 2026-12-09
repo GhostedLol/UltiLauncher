@@ -1,11 +1,19 @@
 [project]
 name = "ultilauncher-companion"
-version = "0.1.0"
+version = "1.0.0"
 description = "Windows companion for the UltiLauncher Android launcher"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.32",
+    "python-multipart>=0.0.12",
+    "cryptography>=43",
+    "psutil>=6",
+    "pyperclip>=1.9",
+    "qrcode[pil]>=8",
+    "pystray>=0.19; sys_platform == 'win32'",
+    "windows-toasts>=1.1; sys_platform == 'win32'",
+    "pycaw>=20240210; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

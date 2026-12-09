@@ -117,6 +117,9 @@ class SecretStore @Inject constructor(@ApplicationContext context: Context) {
 
 /** Key names, one block per feature, so parallel features don't collide. */
 object SecretKeys {
+    // Phase 4: Google (email + display name only; access tokens are never stored)
+    const val GOOGLE_ACCOUNT = "google.account"
+
     // Phase 5: Claude
     const val ANTHROPIC_API_KEY = "anthropic.api_key"
 
@@ -125,4 +128,8 @@ object SecretKeys {
 
     // Phase 8: Microsoft (MSAL keeps its own token cache; this is only for non-MSAL fallbacks)
     const val MS_ACCOUNT = "ms.account"
+
+    // Phase 3.3b: browser password manager. JSON list of saved origins (no usernames or passwords),
+    // readable without biometrics so the browser can show a fill button only where something matches.
+    const val PASSWORDS_ORIGIN_INDEX = "passwords.origin_index"
 }

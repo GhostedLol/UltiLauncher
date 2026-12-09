@@ -3,6 +3,7 @@ package io.github.ghostedlol.ultilauncher.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.ghostedlol.ultilauncher.browser.BrowserController
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
 import io.github.ghostedlol.ultilauncher.data.apps.AppRepository
 import io.github.ghostedlol.ultilauncher.data.search.SearchResults
@@ -28,6 +29,7 @@ class SearchViewModel @Inject constructor(
     private val appRepository: AppRepository,
     webSuggestions: WebSuggestions,
     private val opener: Opener,
+    private val browser: BrowserController,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -65,7 +67,8 @@ class SearchViewModel @Inject constructor(
 
     fun searchVideo(provider: VideoProvider, query: String) = opener.searchVideo(provider, query.trim())
 
-    fun searchWeb(text: String) = opener.searchWeb(text)
+    /** Web results open in the launcher's own browser, not Chrome. */
+    fun searchWeb(text: String) = browser.search(text.trim()).let { }
 
     /** Keyboard "Go": open the top app, otherwise search the web. */
     fun submit() {

@@ -52,10 +52,28 @@ jobs:
 
       - name: Assemble debug and preview, unit tests, lint
         env:
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assemblePreview testDebugUnitTest lintDebug
+
+      # Paste these into the Android OAuth clients in Google Cloud (docs/setup.md). Certificate
+      # fingerprints are public information, not secrets.
+      - name: Print signing certificate SHA-1 (for Google OAuth)
+        if: github.event_name != 'pull_request'
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_PATH" ]; then
+            echo "Preview/debug are signed with the release key:"
+            keytool -list -v -keystore "$RELEASE_KEYSTORE_PATH" -alias "$RELEASE_KEY_ALIAS" -storepass "$RELEASE_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" || true
+          else
+            echo "Preview/debug are signed with the cached debug key:"
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+          fi
 
       - name: Remove keystore
         if: always()
@@ -118,6 +136,8 @@ jobs:
 
       - name: Assemble release
         env:
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -125,10 +145,22 @@ jobs:
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "UltiLauncher-${GITHUB_REF_NAME}.apk"
 
+      # Release notes: the matching "## [x.y.z]" section of CHANGELOG.md (falls back to generated notes).
+      - name: Extract release notes from CHANGELOG
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on=1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if [ ! -s "$RUNNER_TEMP/release-notes.md" ]; then echo "See CHANGELOG.md." > "$RUNNER_TEMP/release-notes.md"; fi
+
       - name: Attach to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: UltiLauncher-${{ github.ref_name }}.apk
+          body_path: ${{ runner.temp }}/release-notes.md
 
       - name: Remove keystore
         if: always()

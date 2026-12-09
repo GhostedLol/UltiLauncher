@@ -8,19 +8,23 @@ import android.net.Uri
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ghostedlol.ultilauncher.data.search.VideoProvider
+import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Starts other apps and links. Every call fails quietly to the next-best target. */
 @Singleton
-class Opener @Inject constructor(@ApplicationContext private val context: Context) {
+class Opener @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val appManager: AppManager,
+) {
 
     private val pm get() = context.packageManager
 
     /** Opens the app, or its Play Store page when it isn't installed. */
     fun openApp(packageName: String) {
         val launch = pm.getLaunchIntentForPackage(packageName)
-        if (launch == null || !start(launch)) openPlayStore(packageName)
+        if (launch == null || !start(launch)) openPlayStore(packageName) else appManager.recordLaunch(packageName)
     }
 
     fun openPlayStore(packageName: String) {
@@ -53,10 +57,12 @@ class Opener @Inject constructor(@ApplicationContext private val context: Contex
         val q = Uri.encode(query)
         when (provider) {
             VideoProvider.YouTube -> {
-                val search = Intent(Intent.ACTION_SEARCH)
-                    .setPackage(provider.packageName)
-                    .putExtra(SearchManager.QUERY, query)
-                start(search) || openUrl("https://www.youtube.com/results?search_query=$q")
+                // ReVanced first, then stock YouTube: in-app search, then the results link in that app, then the web.
+                val url = provider.searchUrl(q)
+                provider.packageNames.any { pkg ->
+                    start(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, query)) ||
+                        start(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(pkg))
+                } || openUrl(url)
             }
             else -> {
                 val url = provider.searchUrl(q)

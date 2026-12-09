@@ -44,7 +44,7 @@ class AppSearchTest {
 }
 
 class SearchResultsTest {
-    private val installed = listOf(app("Spotify"), app("YouTube", pkg = VideoProvider.YouTube.packageName), app("Netflix", pkg = VideoProvider.Netflix.packageName))
+    private val installed = listOf(app("Spotify"), app("YouTube", pkg = "com.google.android.youtube"), app("Netflix", pkg = VideoProvider.Netflix.packageName))
 
     @Test
     fun `installed match hides the Play Store result`() {
@@ -61,6 +61,15 @@ class SearchResultsTest {
     @Test
     fun `video lists only installed providers`() {
         assertEquals(listOf(VideoProvider.YouTube, VideoProvider.Netflix), SearchResults.build("x", installed, emptyList()).video)
+    }
+
+    @Test
+    fun `ReVanced counts as YouTube and is preferred`() {
+        val revanced = listOf(app("YouTube ReVanced", pkg = "app.revanced.android.youtube"))
+        assertEquals(listOf(VideoProvider.YouTube), SearchResults.build("x", revanced, emptyList()).video)
+        val both = setOf("app.revanced.android.youtube", "com.google.android.youtube")
+        assertEquals("app.revanced.android.youtube", VideoProvider.YouTube.installedPackage(both))
+        assertEquals("com.google.android.youtube", VideoProvider.YouTube.installedPackage(setOf("com.google.android.youtube")))
     }
 
     @Test

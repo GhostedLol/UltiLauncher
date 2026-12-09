@@ -5,10 +5,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
-import io.github.ghostedlol.ultilauncher.data.tiles.TileCodec
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceRepository
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
+import io.github.ghostedlol.ultilauncher.data.surface.tiles
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
-import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -19,25 +23,57 @@ import javax.inject.Singleton
 
 /** Launcher options: theme, home tiles and app-category overrides. */
 @Singleton
-class SettingsRepository @Inject constructor(private val dataStore: DataStore<Preferences>) {
+class SettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+    private val surfaces: SurfaceRepository,
+) {
 
     val theme: Flow<LauncherThemeChoice> = dataStore.data
         .map { LauncherThemeChoice.fromName(it[THEME]) }
         .distinctUntilChanged()
 
-    val tiles: Flow<List<TileConfig>> = dataStore.data
-        .map { prefs -> prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout }
-        .distinctUntilChanged()
+    /** Home tiles in order, each sized to its footprint. Stored by the surface engine ([SurfaceRepository]). */
+    val tiles: Flow<List<TileConfig>> = surfaces.layout(SurfaceId.HOME).map { it.tiles() }.distinctUntilChanged()
 
     /** Whether the favourites row is shown on home (default on). */
     val showFavourites: Flow<Boolean> = dataStore.data
         .map { it[SHOW_FAVOURITES] ?: true }
         .distinctUntilChanged()
 
+    /** Haptic feedback on gestures and primary actions (default on). */
+    val haptics: Flow<Boolean> = dataStore.data
+        .map { it[HAPTICS] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setHaptics(on: Boolean) {
+        dataStore.edit { it[HAPTICS] = on }
+    }
+
     /** App key → category chosen by the user. */
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
         .distinctUntilChanged()
+
+    /** Phase 7: forward phone notifications to the paired PC as toasts (off by default). */
+    val mirrorNotifications: Flow<Boolean> = dataStore.data
+        .map { it[MIRROR_NOTIFICATIONS] ?: false }
+        .distinctUntilChanged()
+
+    /** Package names whose notifications are never mirrored. */
+    val mirrorExcludedApps: Flow<Set<String>> = dataStore.data
+        .map { it[MIRROR_EXCLUDED] ?: emptySet() }
+        .distinctUntilChanged()
+
+    suspend fun setMirrorNotifications(on: Boolean) {
+        dataStore.edit { it[MIRROR_NOTIFICATIONS] = on }
+    }
+
+    suspend fun setMirrorExcluded(packageName: String, excluded: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[MIRROR_EXCLUDED] ?: emptySet()
+            prefs[MIRROR_EXCLUDED] = if (excluded) current + packageName else current - packageName
+        }
+    }
 
     suspend fun setTheme(theme: LauncherThemeChoice) {
         dataStore.edit { it[THEME] = theme.name }
@@ -47,15 +83,15 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
         dataStore.edit { it[SHOW_FAVOURITES] = show }
     }
 
+    /** Edits the home tile list (order, sizes, settings); positions are re-flowed from it. */
     suspend fun updateTiles(transform: (List<TileConfig>) -> List<TileConfig>) {
-        dataStore.edit { prefs ->
-            val current = prefs[TILES]?.let(TileCodec::decode) ?: TileDefaults.layout
-            prefs[TILES] = TileCodec.encode(transform(current))
+        surfaces.update(SurfaceId.HOME) { items ->
+            SurfaceEngine.fromTiles(transform(items.tiles()), SurfaceSpec.Home)
         }
     }
 
     suspend fun resetTiles() {
-        dataStore.edit { it.remove(TILES) }
+        surfaces.reset(SurfaceId.HOME)
     }
 
     suspend fun setCategory(appKey: String, category: AppCategory?) {
@@ -73,8 +109,10 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val MIRROR_NOTIFICATIONS = booleanPreferencesKey("mirror_notifications")
+        val MIRROR_EXCLUDED = stringSetPreferencesKey("mirror_excluded_apps")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
-        val TILES = stringPreferencesKey("home_tiles")
+        val HAPTICS = booleanPreferencesKey("haptics")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
     }
 }

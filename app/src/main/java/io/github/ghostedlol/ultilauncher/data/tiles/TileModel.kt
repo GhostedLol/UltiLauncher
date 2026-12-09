@@ -4,12 +4,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Tile footprints. Small is half width; the rest are full width. Heights are dp. */
-enum class TileSize(val label: String, val fullWidth: Boolean, val heightDp: Int) {
-    Small("Small", fullWidth = false, heightDp = 128),
-    Wide("Wide", fullWidth = true, heightDp = 128),
-    Medium("Medium", fullWidth = true, heightDp = 192),
-    Large("Large", fullWidth = true, heightDp = 272),
+/**
+ * Tile footprints on the 4-column surface grid ([io.github.ghostedlol.ultilauncher.data.surface.GridSpec]):
+ * [cols] × [rows] cells. Small is half width; Wide, Medium and Large are full width.
+ * [Toggle] and [Bar] are the one-row shapes used by the shade.
+ */
+enum class TileSize(val label: String, val cols: Int, val rows: Int) {
+    Small("Small", cols = 2, rows = 2),
+    Wide("Wide", cols = 4, rows = 2),
+    Medium("Medium", cols = 4, rows = 3),
+    Large("Large", cols = 4, rows = 4),
+    Toggle("Toggle", cols = 2, rows = 1),
+    Bar("Bar", cols = 4, rows = 1),
+    ;
+
+    val fullWidth: Boolean get() = cols >= 4
+
+    /** Height on the home grid, dp. */
+    val heightDp: Int get() = io.github.ghostedlol.ultilauncher.data.surface.GridSpec.Default.heightDp(rows)
+
+    companion object {
+        /** The size whose footprint is exactly [cols] × [rows], else the closest by area. */
+        fun fromFootprint(cols: Int, rows: Int): TileSize =
+            entries.firstOrNull { it.cols == cols && it.rows == rows }
+                ?: entries.minBy { Math.abs(it.cols * it.rows - cols * rows) * 10 + Math.abs(it.cols - cols) }
+    }
 }
 
 /** Every kind of tile the home screen can show. */
@@ -34,7 +53,14 @@ enum class TileType(
     Weather("Weather", "Local conditions and today's range", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
     Notes("Notes", "A quick note pad", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Small, expandable = false),
     AppFolder("App folder", "A group of apps you choose", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Small, expandable = false, hasSettings = true),
-    Device("Device", "Battery and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
+    Device("Device", "Battery, power and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
+
+    // Shade tiles (phase 3.4). They can live on any surface.
+    Toggle("Quick toggle", "Internet, Bluetooth, flashlight, Do Not Disturb, auto-rotate, battery saver", listOf(TileSize.Toggle, TileSize.Small), TileSize.Toggle, expandable = false, hasSettings = true),
+    Brightness("Brightness", "Screen brightness slider", listOf(TileSize.Bar), TileSize.Bar, expandable = false),
+    ClaudeBar("Claude bar", "Ask Claude, screenshot, summarise, code task", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
+    LauncherOptions("Launcher options", "Edit home, theme and all options", listOf(TileSize.Wide, TileSize.Medium), TileSize.Medium, expandable = false),
+    NotificationList("Notification list", "Notifications with a Claude summary on top", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = false),
     ;
 
     companion object {
@@ -63,10 +89,20 @@ object TileDefaults {
     const val APPS = "apps"
     const val NOTE = "note"
 
+    /** Device tile: charge rate (W) above which the amount is shown large in the accent colour. */
+    const val CHARGE_THRESHOLD = "chargeThresholdW"
+    /** Workspace tiles: ids of other workspace tiles this one also opens (comma separated). */
+    const val RELATED = "related"
+
+    /** Quick toggle kind: internet, bluetooth, flashlight, dnd, rotate or battery. */
+    const val KIND = "kind"
+
     fun settings(type: TileType): Map<String, String> = when (type) {
         TileType.Web -> mapOf(URL to "https://www.google.com")
         TileType.Stocks -> mapOf(SYMBOLS to "^GSPC,^IXIC,BTC-USD")
         TileType.AppFolder -> mapOf(TITLE to "Folder")
+        TileType.Device -> mapOf(CHARGE_THRESHOLD to "15")
+        TileType.Toggle -> mapOf(KIND to "internet")
         else -> emptyMap()
     }
 

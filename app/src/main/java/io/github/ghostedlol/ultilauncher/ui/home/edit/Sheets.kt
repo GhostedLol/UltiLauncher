@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.home.edit
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.apps.AppCategory
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
@@ -54,6 +57,7 @@ import io.github.ghostedlol.ultilauncher.ui.components.IconChip
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.folderKeys
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeIcons
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
@@ -76,11 +80,16 @@ fun TileType.look(): Pair<String, Color> = when (this) {
     TileType.Notes -> LineIcons.PENCIL to LauncherColors.IconOrange
     TileType.AppFolder -> LineIcons.FOLDER to LauncherColors.IconPurple
     TileType.Device -> LineIcons.BATTERY to LauncherColors.Online
+    TileType.Toggle -> ShadeIcons.WIFI to LauncherColors.IconBlue
+    TileType.Brightness -> ShadeIcons.BRIGHTNESS to LauncherColors.IconYellow
+    TileType.ClaudeBar -> LineIcons.CHAT to LauncherColors.IconPurple
+    TileType.LauncherOptions -> LineIcons.SETTINGS to LauncherColors.IconLightStatic
+    TileType.NotificationList -> LineIcons.BELL to LauncherColors.IconYellow
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -92,7 +101,7 @@ private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetTitle(text: String) {
+internal fun SheetTitle(text: String) {
     Text(
         text,
         style = LauncherTheme.type.serif(22.sp),
@@ -102,10 +111,10 @@ private fun SheetTitle(text: String) {
 
 /** Every tile type with a one-line description; tap to add it to the bottom of home. */
 @Composable
-fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit) {
+fun AddTileSheet(onAdd: (TileType) -> Unit, onDismiss: () -> Unit, title: String = "Add a tile") {
     val type = LauncherTheme.type
     Sheet(onDismiss) {
-        SheetTitle("Add a tile")
+        SheetTitle(title)
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
             items(TileType.entries) { t ->
                 val (icon, color) = t.look()
@@ -175,6 +184,11 @@ fun TileSettingsSheet(
                 Field(symbols, { symbols = it }, "Symbols, comma separated (AAPL, ^GSPC, BTC-USD)", KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                 SaveRow { onSave(mapOf(TileDefaults.SYMBOLS to symbols)) }
             }
+            TileType.Device -> {
+                var threshold by remember { mutableStateOf(tile.setting(TileDefaults.CHARGE_THRESHOLD) ?: "15") }
+                Field(threshold, { threshold = it }, "Show charge rate large above (watts, default 15)", KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                SaveRow { onSave(mapOf(TileDefaults.CHARGE_THRESHOLD to threshold.trim())) }
+            }
             TileType.AppFolder -> {
                 var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
                 var chosen by remember { mutableStateOf(tile.folderKeys()) }
@@ -191,6 +205,7 @@ fun TileSettingsSheet(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(LauncherShapes.Input)
+                                .semantics { toggleableState = ToggleableState(selected) }
                                 .clickable(role = Role.Checkbox) { chosen = if (selected) chosen - app.key else chosen + app.key }
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -211,13 +226,22 @@ fun TileSettingsSheet(
                 }
                 SaveRow { onSave(mapOf(TileDefaults.TITLE to title.trim(), TileDefaults.APPS to chosen.joinToString("\n"))) }
             }
+            TileType.Toggle -> {
+                var kind by remember { mutableStateOf(QuickKind.fromKey(tile.setting(TileDefaults.KIND))) }
+                Column(Modifier.padding(horizontal = 12.dp)) {
+                    QuickKind.entries.forEach { k ->
+                        CategoryRow(k.label, ShadeIcons.forKind(k), LauncherColors.IconLight, selected = k == kind) { kind = k }
+                    }
+                }
+                SaveRow { onSave(mapOf(TileDefaults.KIND to kind.key)) }
+            }
             else -> Text("This tile has no settings.", style = type.ui(14.sp, LauncherColors.TextMuted), modifier = Modifier.padding(20.dp))
         }
     }
 }
 
 @Composable
-private fun SaveRow(onSave: () -> Unit) {
+internal fun SaveRow(onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 32.dp), horizontalArrangement = Arrangement.End) {
         AccentPill("Save", onClick = onSave)
     }

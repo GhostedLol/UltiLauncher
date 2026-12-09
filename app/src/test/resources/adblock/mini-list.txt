@@ -1,0 +1,23 @@
+[Adblock Plus 2.0]
+! Title: UltiLauncher test fixture (not a real list)
+! Comments start with a bang.
+||ads.example.com^
+||tracker.test^$third-party
+/banners/*/ad_
+-advert-
+||cdn.example.net/scripts/ads.js$script
+||media.example.org^$image,domain=news.example|~sports.news.example
+@@||ads.example.com/allowed^
+@@||example.com^$document
+|https://secure-ads.example/pixel|
+ad-frame.html$subdocument
+/^https?:\/\/regex\.example\//
+||csp.example^$csp=script-src 'none'
+||popup.example^$popup
+example.com##.ad-banner
+##.sponsored-box
+~safe.example##div[data-ad]
+news.example,shop.example##.promo
+shop.example#@#.promo
+##.has-text:has-text(Sponsored)
+example.com#?#div:-abp-has(.ad)

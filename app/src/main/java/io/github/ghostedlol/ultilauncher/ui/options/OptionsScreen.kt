@@ -1,5 +1,9 @@
 package io.github.ghostedlol.ultilauncher.ui.options
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,24 +54,49 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 data class OptionsState(
     val theme: LauncherThemeChoice = LauncherThemeChoice.Default,
     val showFavourites: Boolean = true,
+    val haptics: Boolean = true,
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
+    /** Shell tab bar on (false after safe mode). */
+    val shellBar: Boolean = true,
+    val usageAccess: Boolean = false,
+    val overlayAccess: Boolean = false,
+    val googleConfigured: Boolean = false,
+    val googleEmail: String? = null,
     val version: String = "",
+    /** Microsoft: signed-in account name, null when signed out. */
+    val microsoftAccount: String? = null,
+    val microsoftConfigured: Boolean = true,
+    /** Subtitle for the Claude API row, e.g. "Key saved · Opus 5.5 High". */
+    val claudeSummary: String = "Add a key to chat in the launcher",
 )
 
 data class OptionsCallbacks(
     val close: () -> Unit = {},
     val setTheme: (LauncherThemeChoice) -> Unit = {},
     val setShowFavourites: (Boolean) -> Unit = {},
+    val setHaptics: (Boolean) -> Unit = {},
     val editTiles: () -> Unit = {},
     val addTile: () -> Unit = {},
     val resetTiles: () -> Unit = {},
     val notificationAccess: () -> Unit = {},
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
+    val googleAccount: () -> Unit = {},
+    val authenticator: () -> Unit = {},
     val defaultHome: () -> Unit = {},
+    val toggleShellBar: () -> Unit = {},
+    val usageAccess: () -> Unit = {},
+    val overlayAccess: () -> Unit = {},
+    val safeMode: () -> Unit = {},
+    val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
+    val passwords: () -> Unit = {},
+    val importCookies: () -> Unit = {},
+    /** Connect when signed out, disconnect when signed in, copy setup values when not configured. */
+    val microsoftAccount: () -> Unit = {},
+    val claudeSettings: () -> Unit = {},
 )
 
 /** Launcher options: theme, home tiles, access and system settings. */
@@ -86,7 +115,7 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Launcher options", style = type.serif(26.sp), modifier = Modifier.weight(1f).semantics { heading() })
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).background(LauncherColors.SearchPill)
                     .clickable(onClickLabel = "Close options", role = Role.Button, onClick = callbacks.close),
                 contentAlignment = Alignment.Center,
             ) {
@@ -114,6 +143,36 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
                 "The app row above search · hidden while none are set",
                 toggle = state.showFavourites, onClick = { callbacks.setShowFavourites(!state.showFavourites) },
             )
+            Divider()
+            OptionRow(
+                LineIcons.PHONE, LauncherColors.IconPurple, "Haptics",
+                "Vibration feedback for drags, long-presses and primary actions",
+                toggle = state.haptics, onClick = { callbacks.setHaptics(!state.haptics) },
+            )
+        }
+
+        Section("Browser")
+        Group {
+            OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Browser settings", "Ad blocker, pop-ups, desktop site, search engine, clear data", onClick = callbacks.browserSettings)
+            Divider()
+            OptionRow(LineIcons.KEY, LauncherColors.IconGreen, "Passwords", "Saved logins, Chrome import, autofill", onClick = callbacks.passwords)
+            Divider()
+            OptionRow(LineIcons.GLOBE, LauncherColors.IconBlue, "Import cookies", "From a cookie export file", onClick = callbacks.importCookies)
+        }
+
+        Section("Google")
+        Group {
+            OptionRow(
+                LineIcons.PEOPLE, LauncherColors.IconBlue, "Google account",
+                when {
+                    state.googleEmail != null -> "${state.googleEmail} · tap to disconnect"
+                    state.googleConfigured -> "Connect for unread Gmail and recent Drive files"
+                    else -> "Google sign-in isn't configured (see docs/setup.md)"
+                },
+                onClick = callbacks.googleAccount,
+            )
+            Divider()
+            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Authenticator", "Codes behind your fingerprint or screen lock", onClick = callbacks.authenticator)
         }
 
         Section("Access")
@@ -134,6 +193,60 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
 
+        Section("Tab bar")
+        Group {
+            OptionRow(
+                LineIcons.HOME, LauncherColors.IconPurple, "Custom tab bar",
+                "Hides Android's navigation bar in the launcher and draws open apps and tabs instead",
+                status = state.shellBar, onClick = callbacks.toggleShellBar,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.CLIPBOARD, LauncherColors.IconBlue, "Usage access",
+                "Lists apps you open outside the launcher. Not needed for apps opened from here",
+                status = state.usageAccess, onClick = callbacks.usageAccess,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.MONITOR, LauncherColors.IconTeal, "Tab bar over other apps",
+                "Optional accessibility service. Off by default; Android's own navigation stays",
+                status = state.overlayAccess, onClick = callbacks.overlayAccess,
+            )
+            Divider()
+            OptionRow(
+                LineIcons.REFRESH, LauncherColors.IconRed, "Safe mode: use Pixel Launcher",
+                "Turns the custom bar off and opens Default home app settings",
+                onClick = callbacks.safeMode,
+            )
+        }
+        Text(
+            "Android doesn't let a launcher remove gesture navigation or the system bar inside other apps without root.",
+            style = type.ui(12.sp, LauncherColors.Placeholder),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        )
+        Section("Claude")
+        Group {
+            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Claude API key and model", state.claudeSummary, onClick = callbacks.claudeSettings)
+        }
+
+        Section("Accounts")
+        Group {
+            val account = state.microsoftAccount
+            OptionRow(
+                LineIcons.GRID, LauncherColors.IconBlue, "Microsoft account",
+                when {
+                    !state.microsoftConfigured -> "Not set up. Tap to copy this build's signature hash for Azure."
+                    account != null -> account
+                    else -> "Outlook unread and Teams meetings on the Microsoft tile"
+                },
+                trailing = when {
+                    !state.microsoftConfigured -> "Copy"
+                    account != null -> "Disconnect"
+                    else -> "Connect"
+                },
+                onClick = callbacks.microsoftAccount,
+            )
+        }
         Section("System")
         Group {
             OptionRow(LineIcons.HOME, LauncherColors.IconPurple, "Default home app", "Choose UltiLauncher as your home screen", onClick = callbacks.defaultHome)
@@ -164,10 +277,13 @@ private fun Group(content: @Composable () -> Unit) {
 private fun Divider() = HorizontalDivider(Modifier.padding(start = 62.dp), thickness = 1.dp, color = LauncherColors.Divider)
 
 @Composable
-private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, onClick: () -> Unit) {
+private fun OptionRow(icon: String, color: Color, title: String, subtitle: String, status: Boolean? = null, toggle: Boolean? = null, trailing: String? = null, onClick: () -> Unit) {
+    val haptics = LocalHaptics.current
     val type = LauncherTheme.type
     Row(
-        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = if (toggle != null) Role.Switch else Role.Button, onClick = { if (toggle != null) haptics.toggle(!toggle); onClick() })
+            .semantics { if (toggle != null) toggleableState = ToggleableState(toggle) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -178,6 +294,8 @@ private fun OptionRow(icon: String, color: Color, title: String, subtitle: Strin
         }
         if (toggle != null) {
             Switch(checked = toggle, onCheckedChange = null)
+        } else if (trailing != null) {
+            Text(trailing, style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))
         } else when (status) {
             true -> Text("On", style = type.ui(12.sp, LauncherColors.Online, FontWeight.Medium))
             false -> Text("Allow", style = type.ui(12.sp, LauncherColors.Accent, FontWeight.Medium))

@@ -1,5 +1,9 @@
 package io.github.ghostedlol.ultilauncher.ui.home
 
+import io.github.ghostedlol.ultilauncher.ui.components.LocalHaptics
+import io.github.ghostedlol.ultilauncher.ui.components.HapticEvent
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -10,6 +14,9 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.view.WindowManager
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,7 +35,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -40,6 +51,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,13 +64,28 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
+import io.github.ghostedlol.ultilauncher.pc.readPhoneClipboard
 import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.apps.AppActions
 import io.github.ghostedlol.ultilauncher.ui.apps.AppDrawer
+import io.github.ghostedlol.ultilauncher.shell.ShellSurface
+import io.github.ghostedlol.ultilauncher.shell.ShellViewModel
+import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
+import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
+import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
+import io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
+import io.github.ghostedlol.ultilauncher.ui.shade.LocalNotificationSummary
+import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeScreen
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeTileInfo
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeViewModel
+import io.github.ghostedlol.ultilauncher.ui.claude.LocalClaudeTile
 import io.github.ghostedlol.ultilauncher.ui.home.edit.AddTileSheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.CategorySheet
 import io.github.ghostedlol.ultilauncher.ui.home.edit.TileSettingsSheet
@@ -65,8 +94,13 @@ import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_HOME
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.CLAUDE_TAB_ID
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedCallbacks
 import io.github.ghostedlol.ultilauncher.ui.home.expanded.ExpandedTile
+import io.github.ghostedlol.ultilauncher.ui.authenticator.AuthenticatorScreen
+import io.github.ghostedlol.ultilauncher.ui.google.rememberGoogleController
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileEditActions
+import io.github.ghostedlol.ultilauncher.browser.BrowserController
+import io.github.ghostedlol.ultilauncher.browser.ui.BrowserViewModel
+import io.github.ghostedlol.ultilauncher.browser.passwords.ui.PasswordsActivity
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsCallbacks
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsScreen
 import io.github.ghostedlol.ultilauncher.ui.options.OptionsState
@@ -75,79 +109,204 @@ import io.github.ghostedlol.ultilauncher.ui.search.SearchScreen
 import io.github.ghostedlol.ultilauncher.ui.search.SearchViewModel
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeCallbacks
+import io.github.ghostedlol.ultilauncher.ui.workspace.AlsoOpenSheet
+import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspaceCallbacks
+import io.github.ghostedlol.ultilauncher.ui.workspace.WorkspacePage
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeContent
+import io.github.ghostedlol.ultilauncher.ui.shade.ShadeHost
+import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
+import io.github.ghostedlol.ultilauncher.ui.surface.EdgeDrop
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceDragState
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceEdge
+import io.github.ghostedlol.ultilauncher.ui.surface.SurfaceViewModel
 import io.github.ghostedlol.ultilauncher.ui.web.LocalWebTabs
 import io.github.ghostedlol.ultilauncher.ui.web.WebTabs
 import kotlinx.coroutines.launch
 
 /** Mini Claude opened from search when there is no Claude tile to grow out of. */
 private val standaloneClaude = TileConfig("standalone-claude", TileType.Claude, TileSize.Medium)
+private val standaloneNotifications = TileConfig("standalone-notifications", TileType.Notifications, TileSize.Small)
 
-/** Root: page 1 (home) and page 2 (apps) in a pager, with search, full views and options on top. */
+/** Pager pages, left to right: Workspace, Home (the start page), Apps. */
+private const val WORKSPACE_PAGE = 0
+private const val HOME_PAGE = 1
+private const val APPS_PAGE = 2
+
+/** Root: workspace, home and apps in a pager, with search, full views and options on top. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
     homeViewModel: HomeViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
+    shellViewModel: ShellViewModel = hiltViewModel(),
+    browserViewModel: BrowserViewModel = hiltViewModel(),
+    surfaceViewModel: SurfaceViewModel = hiltViewModel(),
+    claudeViewModel: ClaudeViewModel = hiltViewModel(),
 ) {
+    val shell = shellViewModel.shell
+    val shellTabs by shell.tabs.collectAsStateWithLifecycle()
+    val surface by shell.surface.collectAsStateWithLifecycle()
+    val barEnabled by shell.barEnabled.collectAsStateWithLifecycle()
+    val usagePrompt by shell.usagePrompt.collectAsStateWithLifecycle()
+    val claudeOpen by shell.claude.open.collectAsStateWithLifecycle()
     val header by homeViewModel.header.collectAsStateWithLifecycle()
     val favourites by homeViewModel.favourites.collectAsStateWithLifecycle()
     val showFavourites by homeViewModel.showFavourites.collectAsStateWithLifecycle()
+    val hapticsOn by homeViewModel.haptics.collectAsStateWithLifecycle()
     val drawer by homeViewModel.drawer.collectAsStateWithLifecycle()
     val allApps by homeViewModel.allApps.collectAsStateWithLifecycle()
     val tiles by homeViewModel.tiles.collectAsStateWithLifecycle()
-    val tileData by homeViewModel.tileData.collectAsStateWithLifecycle()
+    val rawTileData by homeViewModel.tileData.collectAsStateWithLifecycle()
     val theme by homeViewModel.theme.collectAsStateWithLifecycle()
+    val claudeKey by claudeViewModel.engine.hasKey.collectAsStateWithLifecycle()
+    val claudeModel by claudeViewModel.engine.model.collectAsStateWithLifecycle()
+    val claudeEffort by claudeViewModel.engine.effort.collectAsStateWithLifecycle()
+    val claudeProjects by claudeViewModel.engine.projects.collectAsStateWithLifecycle()
+    val shadeItems by surfaceViewModel.shade.collectAsStateWithLifecycle()
+    val workspaceItems by surfaceViewModel.workspace.collectAsStateWithLifecycle()
+    val quick by surfaceViewModel.quick.collectAsStateWithLifecycle()
+    val tileData = remember(rawTileData, quick, claudeKey, theme) {
+        rawTileData.copy(quick = quick, claudeKey = claudeKey == true, themeName = theme.label)
+    }
     val query by searchViewModel.query.collectAsStateWithLifecycle()
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = HOME_PAGE) { 3 }
+    var workspaceDragging by remember { mutableStateOf(false) }
+    var alsoOpenTileId by remember { mutableStateOf<String?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
-    var addSheetOpen by remember { mutableStateOf(false) }
+    var addSheetFor by remember { mutableStateOf<SurfaceId?>(null) }
+    val shade = rememberShadeState()
+    var shadeEditing by rememberSaveable { mutableStateOf(false) }
+    var windowBrightness by remember { mutableStateOf(false) }
+    var authenticatorOpen by rememberSaveable { mutableStateOf(false) }
     var settingsTileId by remember { mutableStateOf<String?>(null) }
     var categoryApp by remember { mutableStateOf<AppEntry?>(null) }
+    var overlayInfoOpen by remember { mutableStateOf(false) }
     var resumes by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val expandedTile: TileConfig? = expandedId?.let { id ->
-        if (id == standaloneClaude.id) standaloneClaude else tiles?.firstOrNull { it.id == id }
+        if (id == standaloneClaude.id) standaloneClaude
+        else if (id == standaloneNotifications.id) standaloneNotifications
+        else tiles?.firstOrNull { it.id == id } ?: shadeItems?.firstOrNull { it.id == id }?.tileForDrawing()
+            ?: workspaceItems?.firstOrNull { it.id == id }?.tileForDrawing()
     }
+
+    val density = LocalDensity.current
+    shade.heightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
 
     fun closeSearch() {
         searchOpen = false
         searchViewModel.clear()
     }
 
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    // Mini Claude is a shell tab: showing its expanded tile opens the tab, and the bar's tab,
+    // Home button and X drive the tile back.
+    val claudeShown = expandedTile?.type == TileType.Claude
+    LaunchedEffect(claudeShown) { if (claudeShown) shell.claudeShown() else shell.claudeHidden() }
+    // The browser draws inside the shell: when it comes forward (link, search, new tab) its tab
+    // takes the front; when the shell moves away from a browser tab, the browser hides.
+    val browserVisible by browserViewModel.controller.visible.collectAsStateWithLifecycle()
+    val browserActive by browserViewModel.controller.activeId.collectAsStateWithLifecycle()
+    LaunchedEffect(browserVisible, browserActive) {
+        val front = shell.surface.value as? ShellSurface.InLauncher
+        if (browserVisible && browserActive != null) {
+            shell.showInLauncher("${BrowserController.SOURCE_ID}:$browserActive")
+        } else if (front != null && front.tabId.startsWith("${BrowserController.SOURCE_ID}:")) {
+            shell.showHome()
+        }
+    }
+    LaunchedEffect(surface) {
+        val front = shell.surface.value as? ShellSurface.InLauncher
+        if (front == null || !front.tabId.startsWith("${BrowserController.SOURCE_ID}:")) browserViewModel.controller.hide()
+    }
+    LaunchedEffect(surface) {
+        val front = surface
+        if (front is ShellSurface.InLauncher && front.tabId == ClaudeTabSource.TAB_ID && !claudeShown) {
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        } else if (front is ShellSurface.Home && claudeShown) {
+            expandedId = null
+        }
+    }
 
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    val google = rememberGoogleController(onMessage = ::toast)
+
+    var resumed by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
+        shell.onLauncherResumed()
         homeViewModel.recheckPermissions()
+        resumed = true
         resumes++
-        onPauseOrDispose { }
+        onPauseOrDispose { resumed = false }
+    }
+    // Poll the PC only while home, the workspace, the shade or mini Claude is on screen; not behind
+    // another app or a browser tab.
+    val pcSurfaceVisible = surface !is ShellSurface.InLauncher ||
+        (surface as ShellSurface.InLauncher).tabId == ClaudeTabSource.TAB_ID
+    DisposableEffect(resumed, pcSurfaceVisible) {
+        homeViewModel.setPcPolling(resumed && pcSurfaceVisible)
+        onDispose { homeViewModel.setPcPolling(false) }
     }
     LaunchedEffect(Unit) {
         homeViewModel.homePresses.collect {
+            shell.showHome()
+            browserViewModel.controller.hide()
             closeSearch()
             expandedId = null
             optionsOpen = false
+            authenticatorOpen = false
             editing = false
-            pager.animateScrollToPage(0)
+            shadeEditing = false
+            shade.close(scope)
+            pager.animateScrollToPage(HOME_PAGE)
         }
     }
     LaunchedEffect(Unit) {
         homeViewModel.messages.collect { toast(it) }
     }
-    BackHandler(enabled = searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != 0) {
+    val haptics = LocalHaptics.current
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.drop(1).collect { haptics.perform(HapticEvent.Switch) }
+    }
+    LaunchedEffect(shade) {
+        snapshotFlow { shade.isOpen }.drop(1).collect { haptics.perform(HapticEvent.Switch) }
+    }
+    // A link or web search opened the browser: the search overlay has done its job.
+    LaunchedEffect(browserVisible) { if (browserVisible) closeSearch() }
+    LaunchedEffect(Unit) {
+        surfaceViewModel.messages.collect { toast(it) }
+    }
+    // Window-level brightness (the fallback without "Modify system settings") only lasts while the shade is open.
+    LaunchedEffect(shade.visible) {
+        if (!shade.visible && windowBrightness) {
+            context.findActivity()?.window?.let { w ->
+                w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            }
+            windowBrightness = false
+        }
+        if (!shade.visible) shadeEditing = false
+    }
+    BackHandler(enabled = authenticatorOpen || searchOpen || optionsOpen || expandedId != null || editing || pager.currentPage != HOME_PAGE) {
         when {
+            authenticatorOpen -> authenticatorOpen = false
             optionsOpen -> optionsOpen = false
             searchOpen -> closeSearch()
             expandedId != null -> expandedId = null
             editing -> editing = false
-            else -> scope.launch { pager.animateScrollToPage(0) }
+            else -> scope.launch { pager.animateScrollToPage(HOME_PAGE) }
         }
+    }
+
+    BackHandler(enabled = shade.visible && !optionsOpen && !searchOpen && addSheetFor == null) {
+        if (shadeEditing) shadeEditing = false else shade.close(scope)
     }
 
     // Web tabs (Web tiles and mini Claude), with file uploads through the system picker.
@@ -170,8 +329,18 @@ fun HomeScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { webTabs.destroyAll() } }
-    LaunchedEffect(tiles) {
-        tiles?.let { list -> webTabs.retainOnly(list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id } + CLAUDE_TAB_ID) }
+    // Pause pages (timers, media, network) whenever the launcher is not in front.
+    LifecycleResumeEffect(webTabs) {
+        webTabs.setPaused(false)
+        onPauseOrDispose { webTabs.setPaused(true) }
+    }
+    LaunchedEffect(tiles, shadeItems, workspaceItems, claudeOpen) {
+        tiles?.let { list ->
+            val shadeWeb = shadeItems.orEmpty().filter { it.tile.type == TileType.Web }.map { it.id }
+            val workspaceWeb = workspaceItems.orEmpty().filter { it.tile.type == TileType.Web }.map { it.id }
+            val keep = list.filter { it.type == TileType.Web }.mapTo(HashSet()) { it.id } + shadeWeb + workspaceWeb
+            webTabs.retainOnly(if (claudeOpen) keep + CLAUDE_TAB_ID else keep)
+        }
     }
 
     // Voice input: search by default, or whichever composer asked for it.
@@ -220,19 +389,104 @@ fun HomeScreen(
     val claudeSender = remember { ClaudeSender(context, scope) }
     /** Opens mini Claude on a new chat; a non-blank [prompt] is typed into the composer and sent. */
     fun openClaude(from: TileConfig?, url: String, prompt: String? = null) {
+        claudeViewModel.show(ClaudeScreen.Web)
         val tab = webTabs.get(CLAUDE_TAB_ID, url)
         if (!prompt.isNullOrBlank()) claudeSender.send(tab, CLAUDE_HOME, prompt) else tab.load(url)
-        expandedId = (from ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        val homeFrom = from?.takeIf { f -> tiles?.any { it.id == f.id } == true }
+        expandedId = (homeFrom ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
     }
 
+    /** API chat when a key is set (blank prompt opens the Claude home); otherwise claude.ai as before. */
+    fun askClaudeApi(from: TileConfig?, prompt: String): Boolean {
+        if (claudeKey != true) return false
+        if (prompt.isBlank()) claudeViewModel.show(ClaudeScreen.Home) else claudeViewModel.ask(prompt)
+        val homeFrom = from?.takeIf { f -> tiles?.any { it.id == f.id } == true }
+        expandedId = (homeFrom ?: tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        return true
+    }
+    fun openClaudeSettings() {
+        claudeViewModel.show(ClaudeScreen.Settings)
+        optionsOpen = false
+        expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+    }
+    // Commands from Quick Settings tiles and the screenshot flow (see quicksettings/LauncherCommands.kt).
+    val command by LauncherCommands.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(command, claudeKey, tiles) {
+        val c = command ?: return@LaunchedEffect
+        if (tiles == null || claudeKey == null) return@LaunchedEffect // wait until loaded
+        LauncherCommands.consume(c)
+        scope.launch { pager.scrollToPage(HOME_PAGE) }
+        when (c) {
+            LauncherCommand.AskClaude -> if (!askClaudeApi(null, "")) openClaude(null, CLAUDE_HOME)
+            LauncherCommand.CodeTask -> openClaude(null, "https://claude.ai/code")
+            LauncherCommand.OpenOptions -> optionsOpen = true
+            LauncherCommand.OpenClaudeSettings -> openClaudeSettings()
+            LauncherCommand.SummariseNotifications ->
+                expandedId = (tiles?.firstOrNull { it.type == TileType.Notifications } ?: standaloneNotifications).id
+            is LauncherCommand.AskAboutScreen -> if (claudeKey == true) {
+                claudeViewModel.engine.ensureBlank(null)
+                claudeViewModel.engine.attach(c.uri)
+                askClaudeApi(null, "")
+            } else {
+                toast("Add an Anthropic API key to ask Claude about your screen")
+                openClaudeSettings()
+            }
+        }
+    }
+    val claudeInfo = ClaudeTileInfo(
+        hasKey = claudeKey,
+        model = claudeModel,
+        effort = claudeEffort,
+        projects = claudeProjects.orEmpty(),
+        setModelEffort = claudeViewModel.engine::setModelAndEffort,
+        openSettings = ::openClaudeSettings,
+        openProjects = {
+            claudeViewModel.show(ClaudeScreen.Projects)
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        },
+        openProject = { id ->
+            claudeViewModel.show(ClaudeScreen.ProjectEditor(id))
+            expandedId = (tiles?.firstOrNull { it.type == TileType.Claude } ?: standaloneClaude).id
+        },
+    )
+
+    val summaryCard: @Composable (() -> Unit) -> Unit = remember { { onGrant -> ClaudeSummaryHost(onGrantAccess = onGrant) } }
     val opener = homeViewModel.opener
+    fun connectMicrosoft() {
+        if (!homeViewModel.microsoft.setupInfo.clientIdPresent) {
+            optionsOpen = true
+            toast("Microsoft sign-in isn't set up yet. Copy this build's hash below and follow docs/setup.md.")
+        } else {
+            homeViewModel.connectMicrosoft(context as? Activity)
+        }
+    }
+    fun microsoftOption() {
+        val ms = homeViewModel.microsoft
+        when {
+            !ms.setupInfo.clientIdPresent -> {
+                val info = ms.setupInfo
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(
+                    android.content.ClipData.newPlainText(
+                        "Microsoft app setup",
+                        "Package: ${info.packageName}\nSignature hash: ${info.signatureHash ?: "unavailable"}",
+                    ),
+                )
+                toast("Copied package name and signature hash")
+            }
+            ms.accountName != null -> homeViewModel.disconnectMicrosoft()
+            else -> connectMicrosoft()
+        }
+    }
+    val pcFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { homeViewModel.pcUpload(it) }
     val tileActions = TileActions(
+        connectMicrosoft = ::connectMicrosoft,
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
         launch = homeViewModel::launch,
         expand = { expandedId = it.id },
         askClaude = { tile, text ->
-            openClaude(tile, CLAUDE_HOME, text)
+            if (!askClaudeApi(tile, text.trim())) openClaude(tile, CLAUDE_HOME, text)
         },
         openClaudePath = { tile, path -> openClaude(tile, "https://claude.ai/$path") },
         voiceInput = { target -> startVoice(target) },
@@ -253,12 +507,63 @@ fun HomeScreen(
         mediaOpen = homeViewModel::mediaOpen,
         setTileSetting = homeViewModel::setTileSettingDebounced,
         openTileSettings = { settingsTileId = it.id },
+        quickToggle = surfaceViewModel::toggle,
+        setBrightness = { level ->
+            if (!surfaceViewModel.setSystemBrightness(level)) {
+                context.findActivity()?.window?.let { w ->
+                    w.attributes = w.attributes.apply { screenBrightness = level.coerceIn(0.01f, 1f) }
+                    windowBrightness = true
+                }
+            }
+        },
+        allowSystemBrightness = surfaceViewModel::allowSystemBrightness,
+        openOptions = { optionsOpen = true },
+        editLayout = { editing = true },
+        toast = ::toast,
+        pcClipboard = { homeViewModel.pcPushClipboard(readPhoneClipboard(context)) },
+        pcSend = { pcFilePicker.launch(arrayOf("*/*")) },
+        codeStart = { folder, task, model -> homeViewModel.codeStart(folder, task, model) },
+        codeOpenSessions = { io.github.ghostedlol.ultilauncher.pc.CodeSessionsActivity.open(context) },
+        googleConnect = google.connect,
+        openAuthenticator = { authenticatorOpen = true },
     )
     val editActions = TileEditActions(
         moveUp = { homeViewModel.moveTile(it, -1) },
         moveDown = { homeViewModel.moveTile(it, 1) },
         resize = homeViewModel::cycleSize,
         remove = homeViewModel::removeTile,
+        moveToSurface = { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it.id) },
+        moveToSurfaceLabel = "Move to Shade",
+        moveToWorkspace = { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.WORKSPACE, it.id) },
+    )
+    // The shade closes first when something it opens takes over the screen.
+    val shadeActions = tileActions.copy(
+        expand = { shade.close(scope); tileActions.expand(it) },
+        askClaude = { tile, text -> shade.close(scope); tileActions.askClaude(tile, text) },
+        openClaudePath = { tile, path -> shade.close(scope); tileActions.openClaudePath(tile, path) },
+        editLayout = { shadeEditing = true },
+    )
+    val shadeEditActions = TileEditActions(
+        moveUp = { surfaceViewModel.shift(SurfaceId.SHADE, it.id, -1) },
+        moveDown = { surfaceViewModel.shift(SurfaceId.SHADE, it.id, 1) },
+        resize = { surfaceViewModel.cycleSize(SurfaceId.SHADE, it.id) },
+        remove = { surfaceViewModel.remove(SurfaceId.SHADE, it.id) },
+        moveToSurface = { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.HOME, it.id) },
+        moveToSurfaceLabel = "Move to Home",
+        moveToWorkspace = { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.WORKSPACE, it.id) },
+    )
+    val workspaceCallbacks = WorkspaceCallbacks(
+        open = surfaceViewModel::openWindow,
+        minimise = surfaceViewModel::minimiseWindow,
+        focus = surfaceViewModel::focusWindow,
+        move = { id, rect -> surfaceViewModel.move(SurfaceId.WORKSPACE, id, rect) },
+        resize = { id, size -> surfaceViewModel.resizeTo(SurfaceId.WORKSPACE, id, size) },
+        remove = { surfaceViewModel.remove(SurfaceId.WORKSPACE, it) },
+        openSettings = { settingsTileId = it.id },
+        alsoOpen = { alsoOpenTileId = it.id },
+        moveToSurface = { id, to -> surfaceViewModel.moveToSurface(SurfaceId.WORKSPACE, to, id) },
+        addTile = { addSheetFor = SurfaceId.WORKSPACE },
+        dragging = { workspaceDragging = it },
     )
 
     val favouriteKeys = favourites?.mapTo(HashSet()) { it.key }.orEmpty()
@@ -274,17 +579,32 @@ fun HomeScreen(
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
         openSearch = { searchOpen = true },
-        openDrawer = { scope.launch { pager.animateScrollToPage(1) } },
+        openDrawer = { scope.launch { pager.animateScrollToPage(APPS_PAGE) } },
         voiceSearch = { startVoice(null) },
         openOptions = { optionsOpen = true },
         startEditing = { editing = true },
         stopEditing = { editing = false },
-        addTile = { addSheetOpen = true },
+        addTile = { addSheetFor = SurfaceId.HOME },
         openTileSettings = { settingsTileId = it.id },
         appActions = appActions,
+        openShade = { shade.open(scope) },
+        shadeDrag = shade::dragBy,
+        shadeSettle = { shade.settle(scope, it) },
+        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
+        edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
     )
 
-    CompositionLocalProvider(LocalWebTabs provides webTabs) {
+    val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
+    val inLauncherRenderer = shellTabs.firstOrNull { it.id == inLauncherTabId }?.let { shell.renderers[it.sourceId] }
+    val barVisible = barEnabled && shellTabs.isNotEmpty() && !searchOpen && !optionsOpen && !editing
+
+    CompositionLocalProvider(
+        LocalWebTabs provides webTabs,
+        LocalClaudeTile provides claudeInfo,
+        LocalNotificationSummary provides summaryCard,
+    ) {
+      Column(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+        Box(Modifier.weight(1f)) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
@@ -294,7 +614,7 @@ fun HomeScreen(
             HorizontalPager(
                 pager,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = !editing,
+                userScrollEnabled = !editing && !workspaceDragging,
                 modifier = Modifier.graphicsLayer {
                     scaleX = homeScale
                     scaleY = homeScale
@@ -302,7 +622,16 @@ fun HomeScreen(
                 },
             ) { page ->
                 when (page) {
-                    0 -> HomeContent(
+                    WORKSPACE_PAGE -> WorkspacePage(
+                        items = workspaceItems,
+                        data = tileData,
+                        actions = tileActions,
+                        callbacks = workspaceCallbacks,
+                        expandedId = expandedId,
+                        liveWeb = liveWeb && pager.currentPage == WORKSPACE_PAGE,
+                        sharedScope = this@SharedTransitionLayout,
+                    )
+                    HOME_PAGE -> HomeContent(
                         header = header,
                         favourites = favourites,
                         showFavourites = showFavourites == true,
@@ -352,7 +681,7 @@ fun HomeScreen(
             }
         }
 
-        AnimatedVisibility(searchOpen, enter = fadeIn(), exit = fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(searchOpen, enter = fadeIn(), exit = fadeOut()) {
             SearchScreen(
                 query = query,
                 results = results,
@@ -365,7 +694,7 @@ fun HomeScreen(
                     onPlayStore = searchViewModel::openPlayStore,
                     onAskClaude = { q ->
                         closeSearch()
-                        openClaude(null, CLAUDE_HOME, q)
+                        if (!askClaudeApi(null, q.trim())) openClaude(null, CLAUDE_HOME, q)
                     },
                     onVideo = searchViewModel::searchVideo,
                     onWeb = searchViewModel::searchWeb,
@@ -373,7 +702,34 @@ fun HomeScreen(
             )
         }
 
-        AnimatedVisibility(
+        if (shade.visible) {
+            val shadeDrag = remember { SurfaceDragState() }
+            ShadeHost(shade, shadeEditing) { nested, handle ->
+                ShadeContent(
+                    header = header,
+                    items = shadeItems,
+                    data = tileData,
+                    actions = shadeActions,
+                    callbacks = ShadeCallbacks(
+                        close = { shade.close(scope) },
+                        startEditing = { shadeEditing = true },
+                        stopEditing = { shadeEditing = false },
+                        addTile = { addSheetFor = SurfaceId.SHADE },
+                        openOptions = { optionsOpen = true },
+                        openTileSettings = { settingsTileId = it.id },
+                        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.SHADE, id, rect) },
+                    ),
+                    editing = shadeEditing,
+                    edit = shadeEditActions,
+                    nestedScrollModifier = nested,
+                    handleModifier = handle,
+                    dragState = shadeDrag,
+                    edgeDrop = EdgeDrop(SurfaceEdge.Bottom, "Drop to move to Home") { surfaceViewModel.moveToSurface(SurfaceId.SHADE, SurfaceId.HOME, it) },
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
             optionsOpen,
             enter = fadeIn(tween(250)) + slideInVertically(tween(350, easing = ExpandEasing)) { it / 8 },
             exit = fadeOut(tween(200)) + slideOutVertically(tween(250)) { it / 8 },
@@ -382,13 +738,22 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, tileData.notificationAccess, resumes) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
+                        haptics = hapticsOn,
+                        shellBar = barEnabled,
+                        usageAccess = shell.hasUsageAccess,
+                        overlayAccess = ShellAccessibilityService.isEnabled(context),
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+                        microsoftAccount = homeViewModel.microsoft.accountName,
+                        microsoftConfigured = homeViewModel.microsoft.setupInfo.clientIdPresent,
+                        googleConfigured = tileData.google.status != GoogleStatus.NotConfigured,
+                        googleEmail = tileData.google.account?.email,
+                        claudeSummary = if (claudeKey == true) "Key saved · ${claudeModel.label} ${claudeEffort.label}" else "Add a key to chat in the launcher",
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                     )
                 },
@@ -396,12 +761,16 @@ fun HomeScreen(
                     close = { optionsOpen = false },
                     setTheme = homeViewModel::setTheme,
                     setShowFavourites = homeViewModel::setShowFavourites,
+                    setHaptics = homeViewModel::setHaptics,
+                    googleAccount = { if (tileData.google.account == null) google.connect() else google.disconnect() },
+                    authenticator = { authenticatorOpen = true },
+                    claudeSettings = ::openClaudeSettings,
                     editTiles = {
                         optionsOpen = false
                         editing = true
-                        scope.launch { pager.scrollToPage(0) }
+                        scope.launch { pager.scrollToPage(HOME_PAGE) }
                     },
-                    addTile = { addSheetOpen = true },
+                    addTile = { addSheetFor = SurfaceId.HOME },
                     resetTiles = {
                         homeViewModel.resetTiles()
                         toast("Home layout reset")
@@ -409,33 +778,128 @@ fun HomeScreen(
                     notificationAccess = ::requestNotificationAccess,
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                    microsoftAccount = ::microsoftOption,
                     defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
+                    toggleShellBar = { shell.setBarEnabled(!barEnabled) },
+                    usageAccess = {
+                        shell.markUsagePrompted()
+                        opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    },
+                    overlayAccess = { overlayInfoOpen = true },
+                    safeMode = {
+                        shell.setBarEnabled(false)
+                        opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
+                        toast("Custom bar is off. Choose Pixel Launcher as your home app.")
+                    },
+                    browserSettings = { browserViewModel.controller.openSettings() },
+                    passwords = { context.startActivity(PasswordsActivity.passwordsIntent(context)) },
+                    importCookies = { context.startActivity(PasswordsActivity.cookiesIntent(context)) },
                     appInfo = {
                         opener.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
                 ),
             )
         }
+
+        // In-launcher tabs from other sources (browser…) draw their page above home.
+        if (inLauncherTabId != null && inLauncherRenderer != null) {
+            Box(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+                inLauncherRenderer.Render(inLauncherTabId, Modifier.fillMaxSize())
+            }
+            BackHandler { shell.showHome() }
+        }
+        }
+
+        AnimatedVisibility(barVisible, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            ShellTabBar(
+                tabs = shellTabs,
+                activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
+                homeActive = surface is ShellSurface.Home,
+                onHome = {
+                    shell.showHome()
+                    homeViewModel.onHomePressed()
+                },
+                onOpen = shell::open,
+                onClose = shell::close,
+                onReorder = shell::commitOrder,
+                usagePrompt = usagePrompt,
+                onUsageAllow = {
+                    shell.markUsagePrompted()
+                    opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                },
+                onUsageDismiss = shell::markUsagePrompted,
+            )
+        }
+      }
     }
 
-    if (addSheetOpen) {
-        AddTileSheet(
-            onAdd = { type ->
-                homeViewModel.addTile(type)
-                addSheetOpen = false
-                optionsOpen = false
-                editing = true
-                scope.launch { pager.scrollToPage(0) }
+    // Full-screen overlay above the shell bar; closes on Back and Home.
+    AnimatedVisibility(authenticatorOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+        AuthenticatorScreen(onClose = { authenticatorOpen = false })
+    }
+
+    if (overlayInfoOpen) {
+        AlertDialog(
+            onDismissRequest = { overlayInfoOpen = false },
+            title = { Text("Show the tab bar over other apps?") },
+            text = {
+                Text(
+                    "This uses an Android accessibility service. It only learns which app is in front and draws " +
+                        "the bar on top of it; it does not read your screen. Android still shows its own navigation " +
+                        "in other apps, and the bar covers a strip at the bottom of them. It stays off until you " +
+                        "turn \"UltiLauncher tab bar\" on in Accessibility settings.",
+                )
             },
-            onDismiss = { addSheetOpen = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    overlayInfoOpen = false
+                    opener.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text("Open Accessibility settings") }
+            },
+            dismissButton = { TextButton(onClick = { overlayInfoOpen = false }) { Text("Not now") } },
         )
     }
-    tiles?.firstOrNull { it.id == settingsTileId }?.let { tile ->
+
+    addSheetFor?.let { target ->
+        AddTileSheet(
+            onAdd = { type ->
+                addSheetFor = null
+                if (target != SurfaceId.HOME) {
+                    surfaceViewModel.addTile(target, type)
+                } else {
+                    homeViewModel.addTile(type)
+                    optionsOpen = false
+                    editing = true
+                    scope.launch { pager.scrollToPage(HOME_PAGE) }
+                }
+            },
+            onDismiss = { addSheetFor = null },
+            title = if (target == SurfaceId.WORKSPACE) "Add to workspace" else "Add a tile",
+        )
+    }
+    alsoOpenTileId?.let { id ->
+        AlsoOpenSheet(
+            tileId = id,
+            items = workspaceItems.orEmpty(),
+            onSave = { related ->
+                surfaceViewModel.setRelated(id, related)
+                alsoOpenTileId = null
+            },
+            onDismiss = { alsoOpenTileId = null },
+        )
+    }
+    val settingsSurface = when {
+        tiles?.any { it.id == settingsTileId } == true -> SurfaceId.HOME
+        shadeItems?.any { it.id == settingsTileId } == true -> SurfaceId.SHADE
+        else -> SurfaceId.WORKSPACE
+    }
+    (tiles?.firstOrNull { it.id == settingsTileId } ?: shadeItems?.firstOrNull { it.id == settingsTileId }?.tileForDrawing()
+        ?: workspaceItems?.firstOrNull { it.id == settingsTileId }?.tileForDrawing())?.let { tile ->
         TileSettingsSheet(
             tile = tile,
             apps = allApps.orEmpty(),
             onSave = { values ->
-                homeViewModel.setTileSettings(tile, values)
+                if (settingsSurface != SurfaceId.HOME) surfaceViewModel.setSettings(settingsSurface, tile.id, values) else homeViewModel.setTileSettings(tile, values)
                 values[io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults.URL]?.takeIf { it.isNotBlank() }?.let { url ->
                     webTabs.peek(tile.id)?.load(url)
                 }
@@ -454,4 +918,10 @@ fun HomeScreen(
             onDismiss = { categoryApp = null },
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

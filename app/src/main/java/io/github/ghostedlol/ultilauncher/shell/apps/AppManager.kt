@@ -1,0 +1,210 @@
+package io.github.ghostedlol.ultilauncher.shell.apps
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.os.Process
+import android.os.UserManager
+import android.provider.Settings
+import androidx.core.net.toUri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.ghostedlol.ultilauncher.di.ApplicationScope
+import io.github.ghostedlol.ultilauncher.notifications.NotificationRepository
+import io.github.ghostedlol.ultilauncher.shell.ShellStore
+import io.github.ghostedlol.ultilauncher.shell.ShellTab
+import io.github.ghostedlol.ultilauncher.shell.ShellTabSource
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The launcher's own record of open apps (it does not read Android's recents).
+ *
+ * What stock Android allows, and what this does about it:
+ * - Launches the launcher makes itself are recorded exactly ([recordLaunch], called from
+ *   `AppRepository.launch` and `Opener.openApp`).
+ * - Apps opened elsewhere (notification, another app, a shortcut) are only seen through
+ *   usage access (`PACKAGE_USAGE_STATS`, granted by the user in Settings) or, optionally, the
+ *   accessibility service ([onForeground]). Both tell us which package came to the front.
+ * - Switching relaunches the app's launcher activity with `LauncherApps.startMainActivity`
+ *   (or the launch intent plus `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`).
+ *   Android then brings that app's existing task to the front. A normal app cannot name or
+ *   pull another app's task id, so [OpenApp.taskId] stays null; `ActivityManager.AppTask`
+ *   only covers the launcher's own tasks.
+ * - Closing only removes the entry. A normal app cannot end another app's task, and
+ *   `killBackgroundProcesses` would need an extra permission and only affects cached
+ *   processes, so we don't pretend: the app keeps running until Android stops it, and it
+ *   reappears in the bar the next time it comes to the front.
+ * - No thumbnails: screenshots of other apps need MediaProjection. Tabs show the app icon
+ *   and name.
+ */
+@Singleton
+class AppManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val store: ShellStore,
+    private val notifications: NotificationRepository,
+    @ApplicationScope private val scope: CoroutineScope,
+) : ShellTabSource {
+
+    override val id = SOURCE_ID
+
+    private val pm = context.packageManager
+    private val ready = CompletableDeferred<Unit>()
+    private val apps = MutableStateFlow<List<OpenApp>>(emptyList())
+
+    /** Where the next usage-events query starts. */
+    private var lastSync = System.currentTimeMillis() - FIRST_LOOKBACK_MS
+
+    init {
+        scope.launch {
+            val saved = store.openApps().filter { isInstalled(it.packageName) }
+            apps.update { current -> (saved + current).distinctBy { it.id } }
+            ready.complete(Unit)
+            apps.drop(1).collect { store.setOpenApps(it) }
+        }
+    }
+
+    val open: Flow<List<OpenApp>> get() = apps
+
+    override val tabs: Flow<List<ShellTab>> = combine(apps, notifications.unreadByPackage) { list, unread ->
+        list.map { app ->
+            ShellTab(
+                id = "$SOURCE_ID:${app.id}",
+                sourceId = SOURCE_ID,
+                title = app.label,
+                packageName = app.packageName,
+                lastUsed = app.lastUsed,
+                badge = unread[app.packageName] ?: 0,
+            )
+        }
+    }
+
+    /** A launch the launcher made itself. Pass what is known; [label] defaults to the app's name. */
+    fun recordLaunch(packageName: String, className: String? = null, userSerial: Long = 0L, label: String? = null) {
+        if (!trackable(packageName)) return
+        val app = OpenApp(
+            packageName = packageName,
+            className = className,
+            userSerial = userSerial,
+            label = label ?: labelOf(packageName),
+            lastUsed = System.currentTimeMillis(),
+        )
+        update { it.recordOpen(app) }
+    }
+
+    /** The accessibility service saw [packageName] come to the front. */
+    fun onForeground(packageName: String) {
+        if (!trackable(packageName)) return
+        val now = System.currentTimeMillis()
+        update { it.applyUsage(listOf(UsageEvt(packageName, UsageEvt.Type.Resumed, now)), ::trackable, ::labelOf) }
+    }
+
+    /** Whether the user has granted usage access in system settings. */
+    fun hasUsageAccess(): Boolean {
+        val ops = context.getSystemService(AppOpsManager::class.java)
+        return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
+            AppOpsManager.MODE_ALLOWED
+    }
+
+    /** Settings page where the user turns usage access on for this app. */
+    fun usageAccessIntent(): Intent =
+        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, "package:${context.packageName}".toUri())
+
+    /** Reads foreground events since the last call. Cheap; call when the launcher comes to the front. */
+    fun syncUsage() {
+        if (!hasUsageAccess()) return
+        val from = lastSync
+        val to = System.currentTimeMillis()
+        lastSync = to
+        scope.launch {
+            val events = runCatching { queryEvents(from, to) }.getOrDefault(emptyList())
+            if (events.isNotEmpty()) {
+                ready.await()
+                apps.update { it.applyUsage(events, ::trackable, ::labelOf) }
+            }
+        }
+    }
+
+    private fun queryEvents(from: Long, to: Long): List<UsageEvt> {
+        val stats = context.getSystemService(UsageStatsManager::class.java)
+        val events = stats.queryEvents(from, to)
+        val event = UsageEvents.Event()
+        val found = mutableListOf<UsageEvt>()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val type = when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> UsageEvt.Type.Resumed
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageEvt.Type.Paused
+                UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvt.Type.Stopped
+                else -> continue
+            }
+            found += UsageEvt(event.packageName, type, event.timeStamp)
+        }
+        return found
+    }
+
+    override fun activate(tabId: String) {
+        val app = apps.value.firstOrNull { "$SOURCE_ID:${it.id}" == tabId } ?: return
+        if (!bringToFront(app)) {
+            // Gone or not launchable any more.
+            update { it.closed(app.id) }
+            return
+        }
+        update { list -> list.map { if (it.id == app.id) it.copy(lastUsed = System.currentTimeMillis()) else it } }
+    }
+
+    override fun close(tabId: String) {
+        update { list -> list.filterNot { "$SOURCE_ID:${it.id}" == tabId } }
+    }
+
+    private fun bringToFront(app: OpenApp): Boolean {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val user = context.getSystemService(UserManager::class.java).getUserForSerialNumber(app.userSerial)
+        if (app.className != null && user != null) {
+            val started = runCatching {
+                launcherApps.startMainActivity(ComponentName(app.packageName, app.className), user, null, null)
+            }.isSuccess
+            if (started) return true
+        }
+        val intent = pm.getLaunchIntentForPackage(app.packageName) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    /** Real apps with a launcher icon; not us, system UI, keyboards or dialogs. */
+    fun trackable(packageName: String): Boolean =
+        packageName != context.packageName &&
+            packageName !in IGNORED &&
+            pm.getLaunchIntentForPackage(packageName) != null
+
+    private fun isInstalled(packageName: String) = runCatching { pm.getApplicationInfo(packageName, 0) }.isSuccess
+
+    private fun labelOf(packageName: String): String = runCatching {
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    }.getOrDefault(packageName)
+
+    private fun update(change: (List<OpenApp>) -> List<OpenApp>) {
+        scope.launch {
+            ready.await()
+            apps.update(change)
+        }
+    }
+
+    companion object {
+        const val SOURCE_ID = "apps"
+        private const val FIRST_LOOKBACK_MS = 30 * 60_000L
+        private val IGNORED = setOf("com.android.systemui", "android")
+    }
+}

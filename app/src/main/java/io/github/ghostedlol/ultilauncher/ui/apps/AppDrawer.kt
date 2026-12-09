@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.apps
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
@@ -96,7 +97,7 @@ fun AppDrawer(
             }
             Spacer(Modifier.weight(1f))
             Box(
-                Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Launcher options", role = Role.Button, onClick = onOptions),
+                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).clickable(onClickLabel = "Launcher options", role = Role.Button, onClick = onOptions),
                 contentAlignment = Alignment.Center,
             ) {
                 LineIcon(LineIcons.SETTINGS, LauncherColors.IconMuted, size = 18.dp, strokeWidth = 1.6f, contentDescription = "Launcher options")

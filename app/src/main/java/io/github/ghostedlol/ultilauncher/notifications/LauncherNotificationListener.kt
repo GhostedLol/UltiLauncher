@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Reads notifications (only after you grant access in system settings) for the messages,
- * notifications, Gmail and now-playing tiles. Nothing leaves the phone and nothing is logged.
+ * notifications, Gmail and now-playing tiles. Nothing leaves the phone and nothing is logged, except notifications you chose to mirror to your own PC.
  */
 class LauncherNotificationListener : NotificationListenerService() {
 
@@ -31,7 +31,18 @@ class LauncherNotificationListener : NotificationListenerService() {
         NotificationStore.setConnected(false)
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
+    private val mirror by lazy { io.github.ghostedlol.ultilauncher.pc.NotificationMirror(applicationContext) }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        runCatching { mirror.close() }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        refresh()
+        // Phase 7: forwarded to the paired PC only when the user turned mirroring on.
+        if (sbn != null) runCatching { mirror.onPosted(this, sbn) }
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
@@ -61,6 +72,7 @@ class LauncherNotificationListener : NotificationListenerService() {
             isMessage = MessagingApps.isMessage(packageName, n.category, messagingStyle),
             contentIntent = n.contentIntent,
             autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
+            category = n.category,
         )
     }
 

@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.home.expanded
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,10 +58,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ghostedlol.ultilauncher.data.google.GoogleStatus
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.pc.PcLinkContent
 import io.github.ghostedlol.ultilauncher.system.Packages
+import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeFull
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
@@ -77,6 +81,8 @@ import io.github.ghostedlol.ultilauncher.ui.home.tiles.StockRow
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.authenticatorRow
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.driveFileRow
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.driveRow
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.eventTime
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.gmail
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.googleCreateItems
@@ -120,7 +126,7 @@ fun ExpandedTile(
 ) {
     Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
         when (config.type) {
-            TileType.Claude -> MiniClaude(actions, callbacks, attachWeb)
+            TileType.Claude -> ClaudeFull(config, data, actions, callbacks, web = { MiniClaude(actions, callbacks, attachWeb) })
             TileType.Google -> GoogleFull(data, actions, callbacks)
             TileType.PcLink -> PcLinkFull(callbacks)
             TileType.Web -> WebFull(config, callbacks, attachWeb)
@@ -164,6 +170,7 @@ private fun Frame(
 private fun HomePill(onClick: () -> Unit) {
     Row(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(36.dp)
             .clip(LauncherShapes.Pill)
             .background(LauncherColors.SearchPill)
@@ -180,7 +187,7 @@ private fun HomePill(onClick: () -> Unit) {
 @Composable
 private fun BarButton(icon: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape)
+        Modifier.minimumInteractiveComponentSize().size(36.dp).clip(CircleShape)
             .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -335,8 +342,16 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
                 }
             }
 
+            val google = data.google
+            val summary = google.mail.takeIf { google.status == GoogleStatus.Ready }
             val mail = data.gmail()
-            SectionTitle(if (data.notificationAccess) "Inbox · ${mail.size} new" else "Inbox") {
+            SectionTitle(
+                when {
+                    summary != null -> "Inbox · ${summary.unread} unread"
+                    data.notificationAccess -> "Inbox · ${mail.size} new"
+                    else -> "Inbox"
+                },
+            ) {
                 Text(
                     "Open Gmail",
                     style = type.ui(12.sp, LauncherColors.Accent),
@@ -345,10 +360,38 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
             }
             Card {
                 when {
+                    summary != null -> GoogleRow(
+                        GoogleRowModel(
+                            LineIcons.MAIL, LauncherColors.IconRed,
+                            if (summary.unread == 0) "Inbox zero" else listOfNotNull(summary.sender, summary.subject).joinToString(" — ").ifEmpty { "Unread mail" },
+                            if (summary.unread == 0) "" else "${summary.unread} unread",
+                        ) { actions.openApp(Packages.GMAIL) },
+                    )
                     !data.notificationAccess -> Box(Modifier.padding(vertical = 8.dp)) { AccessPrompt("See new mail", actions) }
                     mail.isEmpty() -> Box(Modifier.padding(vertical = 10.dp)) { EmptyLine("No new mail") }
                     else -> mail.take(5).forEach { NotificationRow(it, data, actions, Modifier.padding(vertical = 8.dp)) }
                 }
+            }
+
+            SectionTitle("Recent files") {
+                Text(
+                    "Open Drive",
+                    style = type.ui(12.sp, LauncherColors.Accent),
+                    modifier = Modifier.clickable(role = Role.Button) { actions.openApp(Packages.DRIVE) },
+                )
+            }
+            Card {
+                if (google.status == GoogleStatus.Ready && google.files.isNotEmpty()) {
+                    google.files.forEachIndexed { i, file ->
+                        if (i > 0) HorizontalDivider(thickness = 1.dp, color = LauncherColors.Divider)
+                        GoogleRow(driveFileRow(file, actions))
+                    }
+                } else {
+                    GoogleRow(driveRow(data, actions))
+                }
+            }
+            if (google.status == GoogleStatus.Error && google.error != null) {
+                Text(google.error, style = type.ui(12.sp, LauncherColors.Placeholder), modifier = Modifier.padding(top = 6.dp))
             }
 
             SectionTitle("Create")
@@ -397,7 +440,11 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
                 }
             }
             Text(
-                "Drive files and Gmail beyond notifications need Google sign-in, which arrives in phase 4.",
+                when (google.status) {
+                    GoogleStatus.NotConfigured -> "Google sign-in isn't configured in this build. See docs/setup.md to add your own Google Cloud client ID."
+                    GoogleStatus.SignedOut -> "Connect Google in Launcher options to see unread mail and recent Drive files here."
+                    else -> google.account?.let { "Connected as ${it.email}" }.orEmpty()
+                },
                 style = type.ui(12.sp, LauncherColors.Placeholder),
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -407,57 +454,9 @@ private fun GoogleFull(data: TileData, actions: TileActions, callbacks: Expanded
 
 // PC link
 
-private val pcActions = listOf(
-    Triple("Mirror phone", "Phone on PC", LineIcons.PHONE),
-    Triple("Control PC", "Stream to phone", LineIcons.MONITOR),
-    Triple("Send files", "Phone ⇄ PC", LineIcons.SEND),
-    Triple("Clipboard", "Sync", LineIcons.CLIPBOARD),
-    Triple("Media", "Play · volume", LineIcons.MUSIC),
-    Triple("Open on PC", "Send this tab", LineIcons.OPEN_EXTERNAL),
-)
-
 @Composable
 private fun PcLinkFull(callbacks: ExpandedCallbacks) {
-    val type = LauncherTheme.type
-    Frame("PC link", callbacks) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Card(Modifier.padding(top = 8.dp)) {
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconChip(LineIcons.MONITOR, LauncherColors.Accent, size = 44.dp, iconSize = 22.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("No PC paired", style = type.serif(20.sp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(LauncherColors.Offline))
-                            Text("Offline", style = type.ui(12.sp, LauncherColors.TextMuted))
-                        }
-                    }
-                }
-                Text(
-                    "Pairing with the UltiLauncher companion for Windows arrives in phase 6. It stays on your network: no cloud relay.",
-                    style = type.ui(13.sp, LauncherColors.TextMuted),
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
-            }
-            SectionTitle("Quick actions")
-            pcActions.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).alpha(0.45f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (name, sub, icon) ->
-                        Row(
-                            Modifier.weight(1f).clip(LauncherShapes.Input).background(LauncherColors.Tile).padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            LineIcon(icon, LauncherColors.IconLight, size = 20.dp)
-                            Column {
-                                Text(name, style = type.ui(13.sp, weight = FontWeight.Medium))
-                                Text(sub, style = type.ui(11.sp, LauncherColors.TextMuted))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    Frame("PC link", callbacks) { PcLinkContent() }
 }
 
 // Messages and notifications
@@ -485,10 +484,14 @@ private fun NotificationsFull(data: TileData, actions: TileActions, callbacks: E
             Text(
                 "Clear all",
                 style = LauncherTheme.type.ui(13.sp, LauncherColors.Accent),
-                modifier = Modifier.clickable(role = Role.Button, onClick = actions.dismissAllNotifications).padding(8.dp),
+                modifier = Modifier.clickable(role = Role.Button, onClick = actions.dismissAllNotifications).padding(8.dp).minimumInteractiveComponentSize(),
             )
         }
     }) {
+        io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost(
+            onGrantAccess = actions.requestNotificationAccess,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
         NotificationList(data.notifications, data, actions, empty = "You're all caught up")
     }
 }

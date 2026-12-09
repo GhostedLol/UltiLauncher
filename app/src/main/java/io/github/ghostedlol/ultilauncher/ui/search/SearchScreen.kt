@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.ui.search
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,7 +133,7 @@ fun SearchScreen(
             Text(
                 "Cancel",
                 style = type.ui(14.sp, LauncherColors.IconLight),
-                modifier = Modifier.clickable(role = Role.Button, onClick = callbacks.onClose).padding(vertical = 12.dp),
+                modifier = Modifier.clickable(role = Role.Button, onClick = callbacks.onClose).padding(vertical = 12.dp).minimumInteractiveComponentSize(),
             )
         }
 

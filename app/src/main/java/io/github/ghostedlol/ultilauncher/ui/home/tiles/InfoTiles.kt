@@ -1,5 +1,7 @@
 package io.github.ghostedlol.ultilauncher.ui.home.tiles
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ghostedlol.ultilauncher.data.apps.AppEntry
+import io.github.ghostedlol.ultilauncher.data.device.DeviceStatus
+import io.github.ghostedlol.ultilauncher.data.device.PowerMath
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.stocks.StocksRepository
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
@@ -86,14 +90,23 @@ fun SettingsButton(onClick: () -> Unit) {
         Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Tile settings", role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        LineIcon(LineIcons.SETTINGS, LauncherColors.TextMuted, size = 15.dp, strokeWidth = 1.6f)
+        LineIcon(LineIcons.SETTINGS, LauncherColors.TextMuted, size = 15.dp, strokeWidth = 1.6f, contentDescription = "Tile settings")
     }
 }
 
 @Composable
 fun StockRow(symbol: String, quote: Quote?, loaded: Boolean, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    Row(modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val summary = when {
+        !loaded -> "${quote?.name ?: symbol}, loading"
+        quote == null -> "$symbol, unavailable"
+        else -> "${quote.name}, ${price(quote.price)}, ${if (quote.change >= 0) "up" else "down"} ${percent(quote.changePercent).trimStart('+', '-')}"
+    }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 30.dp).semantics(mergeDescendants = true) { contentDescription = summary },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Column(Modifier.weight(1f)) {
             Text(quote?.name ?: symbol, style = type.ui(13.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -134,7 +147,15 @@ private fun StockBig(symbol: String, quote: Quote?, loaded: Boolean, modifier: M
 @Composable
 fun WeatherTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    Tile(modifier.clickable(onClickLabel = "Weather forecast", role = Role.Button) { actions.openUrl("https://www.google.com/search?q=weather") }) {
+    val summary = (data.weather as? WeatherState.Ready)?.weather?.let { w ->
+        val range = if (w.high != null && w.low != null) ", high ${w.high.toInt()}, low ${w.low.toInt()}" else ""
+        "Weather, ${w.temperature.toInt()} degrees, ${w.description}$range"
+    }
+    Tile(
+        modifier
+            .clickable(onClickLabel = "Weather forecast", role = Role.Button) { actions.openUrl("https://www.google.com/search?q=weather") }
+            .semantics { if (summary != null) contentDescription = summary },
+    ) {
         Column(Modifier.fillMaxSize().padding(14.dp)) {
             TileHeader("Weather", LineIcons.SUN, LauncherColors.IconYellow)
             Spacer(Modifier.weight(1f))
@@ -219,25 +240,90 @@ fun AppFolderTile(config: TileConfig, data: TileData, actions: TileActions, modi
     }
 }
 
-/** Battery and storage. */
+/** What the Device tile's lines say, derived from the status (pure, so it is unit-tested). */
+data class DeviceTileText(
+    /** "18 W" while charging, "3.2 W" while on battery, null when the phone reports no power. */
+    val power: String?,
+    val powerProminent: Boolean,
+    /** "Charging", "Charged" or "Battery". */
+    val state: String,
+    /** "AC · Fast · 42m to full"; null when there is nothing honest to say. */
+    val detail: String?,
+    val storage: String?,
+)
+
+fun deviceTileText(device: DeviceStatus, thresholdWatts: Double): DeviceTileText {
+    val watts = device.powerWatts
+    val charging = device.charging && !device.full
+    val detail = when {
+        device.full -> device.chargerType?.label
+        device.charging -> listOfNotNull(
+            device.chargerType?.label,
+            PowerMath.speedLabel(watts),
+            PowerMath.formatDuration(device.timeToFullMs)?.let { "$it to full" },
+        ).joinToString(" · ").ifEmpty { null }
+        else -> null
+    }
+    return DeviceTileText(
+        power = watts?.let { PowerMath.formatWatts(it) },
+        powerProminent = charging && PowerMath.isProminent(watts, thresholdWatts),
+        state = if (device.full) "Charged" else if (device.charging) "Charging" else "Battery",
+        detail = detail,
+        storage = if (device.storageTotalBytes > 0) "${bytes(device.storageFreeBytes)} free of ${bytes(device.storageTotalBytes)}" else null,
+    )
+}
+
+/**
+ * Battery, power draw / charge rate and storage. Same 14dp padding as the other tiles; the 4dp bar sits at a
+ * fixed distance from the bottom edge (a reserved line below it), so it never moves with the text.
+ */
 @Composable
-fun DeviceTile(config: TileConfig, data: TileData, modifier: Modifier = Modifier) {
+fun DeviceTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
     val device = data.device
-    Tile(modifier) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TileHeader("Device", LineIcons.BATTERY, LauncherColors.Online)
+    val wide = config.size == TileSize.Wide
+    val threshold = PowerMath.parseThreshold(config.setting(TileDefaults.CHARGE_THRESHOLD))
+    val text = device?.let { deviceTileText(it, threshold) }
+    val summary = if (device == null || text == null) "Device, loading" else {
+        listOfNotNull("Device, battery ${device.batteryPercent} percent", text.state, text.power, text.detail, text.storage).joinToString(", ")
+    }
+    Tile(modifier.semantics(mergeDescendants = true) { contentDescription = summary }) {
+        Column(Modifier.fillMaxSize().padding(14.dp)) {
+            TileHeader("Device", LineIcons.BATTERY, LauncherColors.Online) {
+                if (wide && text?.storage != null) {
+                    Text(text.storage, style = type.ui(11.sp, LauncherColors.TextMuted), maxLines = 1)
+                }
+                SettingsButton { actions.openTileSettings(config) }
+            }
             Spacer(Modifier.weight(1f))
-            if (device == null) {
+            if (device == null || text == null) {
                 Text("Loading…", style = type.ui(13.sp, LauncherColors.Placeholder))
             } else {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${device.batteryPercent}%", style = type.serif(30.sp, lineHeight = 32.sp))
-                    Text(if (device.charging) "Charging" else "Battery", style = type.ui(12.sp, LauncherColors.TextMuted), modifier = Modifier.padding(bottom = 4.dp))
+                    val showsRate = text.power != null && device.charging && !device.full
+                    // Small tiles have no room for both the label and the rate.
+                    if (wide || !showsRate) {
+                        Text(text.state, style = type.ui(12.sp, LauncherColors.TextMuted), modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+                    }
+                    if (showsRate && text.power != null) {
+                        Spacer(Modifier.weight(1f))
+                        if (text.powerProminent) {
+                            Text(text.power, style = type.ui(22.sp, LauncherColors.Accent, FontWeight.SemiBold), modifier = Modifier.padding(bottom = 2.dp), maxLines = 1)
+                        } else {
+                            Text(text.power, style = type.ui(13.sp, LauncherColors.TextMuted), modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+                        }
+                    }
                 }
-                Bar(device.batteryPercent / 100f, if (device.batteryPercent <= 15) LauncherColors.Down else LauncherColors.Online)
-                if (config.size == TileSize.Wide || device.storageTotalBytes > 0) {
-                    Text("${bytes(device.storageFreeBytes)} free of ${bytes(device.storageTotalBytes)}", style = type.ui(11.sp, LauncherColors.TextMuted), maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                Bar(device.batteryPercent / 100f, if (device.batteryPercent <= 15 && !device.charging) LauncherColors.Down else LauncherColors.Online)
+                Spacer(Modifier.height(6.dp))
+                // Fixed slot so the bar stays put whether or not this line has anything to say.
+                Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.CenterStart) {
+                    val line = text.detail
+                        ?: text.power?.takeIf { !device.charging }?.let { "Using $it" }
+                        ?: text.storage?.takeIf { !wide }
+                    if (line != null) Text(line, style = type.ui(11.sp, LauncherColors.TextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -250,4 +336,3 @@ private fun Bar(fraction: Float, color: androidx.compose.ui.graphics.Color) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(color))
     }
 }
-

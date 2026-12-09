@@ -13,7 +13,9 @@ import io.github.ghostedlol.ultilauncher.data.calendar.CalendarEvent
 import io.github.ghostedlol.ultilauncher.data.calendar.CalendarRepository
 import io.github.ghostedlol.ultilauncher.data.device.DeviceRepository
 import io.github.ghostedlol.ultilauncher.data.favourites.FavouritesRepository
+import io.github.ghostedlol.ultilauncher.data.google.GoogleRepository
 import io.github.ghostedlol.ultilauncher.data.media.MediaRepository
+import io.github.ghostedlol.ultilauncher.data.microsoft.MicrosoftRepository
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
 import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.stocks.StocksRepository
@@ -23,6 +25,8 @@ import io.github.ghostedlol.ultilauncher.data.weather.WeatherRepository
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
 import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
 import io.github.ghostedlol.ultilauncher.notifications.NotificationStore
+import io.github.ghostedlol.ultilauncher.pc.PcRepository
+import io.github.ghostedlol.ultilauncher.pc.PcTransfers
 import io.github.ghostedlol.ultilauncher.system.Opener
 import io.github.ghostedlol.ultilauncher.time.TimeTicks
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.CalendarState
@@ -39,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -66,6 +71,11 @@ class HomeViewModel @Inject constructor(
     private val weatherRepository: WeatherRepository,
     private val mediaRepository: MediaRepository,
     deviceRepository: DeviceRepository,
+    val microsoft: MicrosoftRepository,
+    private val pcRepository: PcRepository,
+    private val pcTransfers: PcTransfers,
+    private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
+    private val googleRepository: GoogleRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -100,6 +110,14 @@ class HomeViewModel @Inject constructor(
 
     fun setShowFavourites(show: Boolean) {
         viewModelScope.launch { settings.setShowFavourites(show) }
+    }
+
+    /** Haptics option; on until the setting loads. */
+    val haptics: StateFlow<Boolean> = settings.haptics
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setHaptics(on: Boolean) {
+        viewModelScope.launch { settings.setHaptics(on) }
     }
 
     /** Null while the layout loads. */
@@ -167,11 +185,23 @@ class HomeViewModel @Inject constructor(
         calendar,
     ) { apps, access, notifications, playing, cal -> Live(apps, access, notifications, playing, cal) }
 
-    val tileData: StateFlow<TileData> = combine(
+    /** Polls the battery only while a Device tile is on home (and home is being collected). */
+    private val deviceStatus = tiles
+        .map { list -> list.orEmpty().any { it.type == TileType.Device } }
+        .distinctUntilChanged()
+        .flatMapLatest { wanted ->
+            if (wanted) {
+                deviceRepository.status.map { it as io.github.ghostedlol.ultilauncher.data.device.DeviceStatus? }.onStart { emit(null) }
+            } else {
+                flowOf(null)
+            }
+        }
+
+    private val tileDataBase: Flow<TileData> = combine(
         live,
         quotes,
         weather,
-        deviceRepository.status.map { it as io.github.ghostedlol.ultilauncher.data.device.DeviceStatus? }.onStart { emit(null) },
+        deviceStatus,
         header,
     ) { l, q, w, device, h ->
         TileData(
@@ -186,7 +216,28 @@ class HomeViewModel @Inject constructor(
             device = device,
             notificationsReady = true,
         )
-    }.stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
+    }
+
+    /** Google's state, re-fetched every [GOOGLE_REFRESH_MS] only while home is being collected (not while stopped). */
+    private val googleWhileShown: Flow<io.github.ghostedlol.ultilauncher.data.google.GoogleState> = channelFlow {
+        val ticker = launch {
+            while (true) {
+                delay(GOOGLE_REFRESH_MS)
+                googleRepository.refresh()
+            }
+        }
+        try {
+            googleRepository.state.collect { send(it) }
+        } finally {
+            ticker.cancel()
+        }
+    }
+
+    val tileData: StateFlow<TileData> = combine(tileDataBase, googleWhileShown) { data, google -> data.copy(google = google) }
+        .combine(microsoft.state) { data, ms -> data.copy(microsoft = ms) }
+        .combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
+        .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
+        .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -216,6 +267,24 @@ class HomeViewModel @Inject constructor(
 
     fun recheckPermissions() {
         permissionChecks.value++
+        googleRepository.refresh()
+        // Runs on every resume; the repository skips the network when it refreshed a minute ago.
+        if (tiles.value.orEmpty().any { it.type == TileType.Microsoft }) {
+            viewModelScope.launch { microsoft.refresh() }
+        }
+    }
+
+    /** Interactive Microsoft sign-in; only ever called from a tap. */
+    fun connectMicrosoft(activity: android.app.Activity?) {
+        if (activity == null) return
+        viewModelScope.launch { microsoft.connect(activity)?.let { _messages.tryEmit(it) } }
+    }
+
+    fun disconnectMicrosoft() {
+        viewModelScope.launch {
+            microsoft.disconnect()
+            _messages.tryEmit("Microsoft account disconnected")
+        }
     }
 
     fun refreshWeather() {
@@ -314,6 +383,41 @@ class HomeViewModel @Inject constructor(
 
     // Media
 
+    // PC link (the full view has its own ViewModel in the pc package)
+
+    /** Poll the PC's status only while the home screen is on screen. */
+    fun setPcPolling(on: Boolean) = pcRepository.setPolling(on)
+
+    fun codeStart(folder: String, task: String, model: io.github.ghostedlol.ultilauncher.pc.CodeModel) {
+        viewModelScope.launch {
+            codeRepository.start(task, folder, model.model)
+                .onSuccess { _messages.tryEmit("Claude Code started on the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't start the session") }
+        }
+    }
+
+    fun pcPushClipboard(text: String?) {
+        if (text.isNullOrEmpty()) {
+            _messages.tryEmit("Your clipboard is empty")
+            return
+        }
+        viewModelScope.launch {
+            pcTransfers.sendText(text)
+                .onSuccess { _messages.tryEmit("Clipboard sent to the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't reach the PC") }
+        }
+    }
+
+    fun pcUpload(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        _messages.tryEmit("Sending to the PC...")
+        viewModelScope.launch {
+            pcTransfers.upload(uris) { }
+                .onSuccess { _messages.tryEmit(if (it == 1) "Sent 1 file to the PC" else "Sent $it files to the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't reach the PC") }
+        }
+    }
+
     fun mediaPlayPause() = mediaRepository.playPause()
     fun mediaNext() { mediaRepository.next() }
     fun mediaPrevious() { mediaRepository.previous() }
@@ -324,6 +428,7 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val WEATHER_REFRESH_MS = 30 * 60_000L
+        const val GOOGLE_REFRESH_MS = 10 * 60_000L
         const val STOCKS_REFRESH_MS = 5 * 60_000L
     }
 }

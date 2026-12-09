@@ -4,9 +4,9 @@ A custom Android home-screen launcher for the Pixel 8 Pro, with Claude, Google, 
 
 - `app/`: Android launcher (Kotlin, Jetpack Compose, Material 3, Hilt)
 - `companion/`: Windows PC companion (Python 3.12, FastAPI, PyInstaller)
-- `docs/`: [design spec](docs/design-spec.md), [setup guide](docs/setup.md), [mockups](docs/mockups/), [build plan](docs/build-prompt.md)
+- `docs/`: [design spec](docs/design-spec.md), [setup guide](docs/setup.md), [mockups](docs/mockups/), [build plan](docs/build-prompt.md), [phase plan](docs/phase-plan.md)
 
-Status: phase 3 of 10 (customisable tiles, expand transformations, mini Claude, messages hub, themes, categorised app drawer).
+Status: **v1.0.0** (all ten phases). Customisable tiles, shade and workspace, own tab bar and browser (ad blocker, password vault), Claude chat, Google and Microsoft tiles, Authenticator, and the Windows PC link with Claude Code runner. Most of it is built and unit-tested in CI but not yet proven on a device; see [CHANGELOG.md](CHANGELOG.md) for details and limits, [docs/battery.md](docs/battery.md) for the battery audit and [docs/release.md](docs/release.md) for cutting a release.
 
 ## Install the APK
 
@@ -23,9 +23,9 @@ To go back, pick **Pixel Launcher** in the same place.
 
 ## PC companion
 
-Phase 1 ships only a health-check server. Full pairing, status, clipboard, files and power control arrive in phase 6.
+Pairing (QR, pinned TLS), status, clipboard, files, power control, Claude Code runner, notification mirroring and media control. Setup is in [docs/setup.md](docs/setup.md).
 
-- Download `UltiLauncherCompanion.exe` from **Releases**, or run from source:
+- Download `UltiLauncherCompanion-vX.Y.Z.exe` from **Releases**, or run from source:
 
   ```powershell
   cd companion
@@ -33,7 +33,7 @@ Phase 1 ships only a health-check server. Full pairing, status, clipboard, files
   py -3.12 -m ultilauncher_companion
   ```
 
-- It listens on `127.0.0.1:8765` for now: http://127.0.0.1:8765/api/health
+- It runs in the system tray and serves HTTPS on port 8765 (home network only); pair from the phone with the tray's QR code.
 
 ## Build locally (optional)
 

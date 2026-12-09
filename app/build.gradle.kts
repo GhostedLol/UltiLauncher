@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,10 +8,28 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// CI passes the tag (v1.2.3) and run number; local builds get dev values.
-val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { it.startsWith("v") }
-val appVersionName: String = tagName?.removePrefix("v") ?: "0.1.0-dev"
-val appVersionCode: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Tagged CI builds (v1.2.3) take the version from the tag and derive versionCode = major*10000 + minor*100 + patch
+// (v1.0.0 -> 10000), so codes rise with the version. Untagged CI builds use the run number; local builds use 1.
+val tagName: String? = System.getenv("GITHUB_REF_NAME")?.takeIf { Regex("v\\d+\\.\\d+\\.\\d+.*").matches(it) }
+val appVersionName: String = tagName?.removePrefix("v") ?: "1.0.0"
+val appVersionCode: Int = tagName
+    ?.removePrefix("v")?.substringBefore('-')?.split('.')?.map { it.toInt() }
+    ?.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+    ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+    ?: 1
+
+val msClientId: String = (providers.gradleProperty("MS_CLIENT_ID").orNull ?: System.getenv("MS_CLIENT_ID") ?: "")
+    .trim().filter { it.isLetterOrDigit() || it == '-' }
+// Web OAuth client ID for "Sign in with Google" (see docs/setup.md). Never committed:
+// taken from the environment, a Gradle property, or local.properties. Empty = sign-in shows "not configured".
+val googleWebClientId: String = (
+    System.getenv("GOOGLE_WEB_CLIENT_ID")
+        ?: providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orNull
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
+            Properties().apply { f.inputStream().use { load(it) } }.getProperty("GOOGLE_WEB_CLIENT_ID")
+        }
+        ?: ""
+    ).trim().replace("\\", "").replace("\"", "")
 
 // Release signing comes only from environment variables (GitHub Actions secrets).
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_PATH")
@@ -22,10 +42,14 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ghostedlol.ultilauncher"
+        // Azure app (client) ID for Microsoft sign-in. Empty = the feature shows "not configured".
+        // Set with -PMS_CLIENT_ID=... (gradle.properties) or the MS_CLIENT_ID environment variable.
+        buildConfigField("String", "MS_CLIENT_ID", "\"${msClientId}\"")
         minSdk = 31
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     signingConfigs {
@@ -69,6 +93,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -97,6 +122,10 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.webkit)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
+    implementation(libs.play.services.code.scanner)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -105,6 +134,13 @@ dependencies {
     implementation(libs.compose.ui.text.google.fonts)
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
+
+    // MSAL's Surface Duo helper only exists on a Microsoft-hosted feed and isn't needed on phones.
+    implementation(libs.msal) { exclude(group = "com.microsoft.device.display") }
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.play.services.auth)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

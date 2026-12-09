@@ -12,6 +12,8 @@ data class NotificationItem(
     val isMessage: Boolean,
     val contentIntent: PendingIntent?,
     val autoCancel: Boolean,
+    /** [android.app.Notification.category], when the app set one. */
+    val category: String? = null,
 )
 
 object MessagingApps {

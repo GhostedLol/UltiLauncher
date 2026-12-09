@@ -5,4 +5,7 @@
     <string name="cd_quick_settings">Quick settings</string>
     <string name="cd_all_apps">All apps</string>
     <string name="cd_voice_search">Voice search</string>
+    <string name="shell_a11y_label">UltiLauncher tab bar</string>
+    <string name="shell_a11y_description">Shows the UltiLauncher tab bar over other apps and tells the launcher which app is in front. It does not read what is on your screen.</string>
+    <string name="share_to_pc">Send to PC</string>
 </resources>
