@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -391,7 +392,10 @@ private fun FavouritesRow(favourites: List<AppEntry>?, editing: Boolean, callbac
         repeat(FavouritesRepository.MAX) { index ->
             val app = favourites?.getOrNull(index)
             when {
-                app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) { AppIcon(app) }
+                app != null -> AppPressable(app, callbacks.appActions, isFavourite = true) {
+                    // Each favourite gets its own curved outline (same radius as the icon).
+                    AppIcon(app, Modifier.border(1.5.dp, LauncherColors.Accent, RoundedCornerShape(15.dp)))
+                }
                 favourites == null -> Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(LauncherColors.IconTile))
                 !editing -> Spacer(Modifier.size(52.dp))
                 else -> Box(

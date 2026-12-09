@@ -62,6 +62,10 @@ data class OptionsState(
     val shellBar: Boolean = true,
     val usageAccess: Boolean = false,
     val overlayAccess: Boolean = false,
+    /** Hide Android's own shade, recents and navigation bar via Shizuku. */
+    val hideSystemUi: Boolean = false,
+    /** One line saying what Shizuku needs next ("Start Shizuku", "Allow access", "Active"). */
+    val hideSystemUiStatus: String = "",
     val googleConfigured: Boolean = false,
     val googleEmail: String? = null,
     val version: String = "",
@@ -89,6 +93,7 @@ data class OptionsCallbacks(
     val toggleShellBar: () -> Unit = {},
     val usageAccess: () -> Unit = {},
     val overlayAccess: () -> Unit = {},
+    val toggleHideSystemUi: () -> Unit = {},
     val safeMode: () -> Unit = {},
     val browserSettings: () -> Unit = {},
     val appInfo: () -> Unit = {},
@@ -214,13 +219,19 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             )
             Divider()
             OptionRow(
+                LineIcons.SETTINGS, LauncherColors.IconPurple, "Hide Android's shade, recents and nav bar",
+                state.hideSystemUiStatus.ifEmpty { "Needs Shizuku running. Clears itself if Shizuku stops" },
+                status = state.hideSystemUi, onClick = callbacks.toggleHideSystemUi,
+            )
+            Divider()
+            OptionRow(
                 LineIcons.REFRESH, LauncherColors.IconRed, "Safe mode: use Pixel Launcher",
                 "Turns the custom bar off and opens Default home app settings",
                 onClick = callbacks.safeMode,
             )
         }
         Text(
-            "Android doesn't let a launcher remove gesture navigation or the system bar inside other apps without root.",
+            "Without Shizuku, Android doesn't let a launcher remove gesture navigation or the system bar inside other apps.",
             style = type.ui(12.sp, LauncherColors.Placeholder),
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )

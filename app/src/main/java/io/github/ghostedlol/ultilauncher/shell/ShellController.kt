@@ -3,6 +3,9 @@ package io.github.ghostedlol.ultilauncher.shell
 import io.github.ghostedlol.ultilauncher.di.ApplicationScope
 import io.github.ghostedlol.ultilauncher.shell.apps.AppManager
 import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
+import io.github.ghostedlol.ultilauncher.shell.system.GuardState
+import io.github.ghostedlol.ultilauncher.shell.system.SystemUiGuard
+import io.github.ghostedlol.ultilauncher.shell.system.SystemUiHides
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +31,7 @@ class ShellController @Inject constructor(
     private val store: ShellStore,
     val apps: AppManager,
     val claude: ClaudeTabSource,
+    private val systemUi: SystemUiGuard,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
 
@@ -46,6 +50,30 @@ class ShellController @Inject constructor(
 
     /** False in safe mode: the system bar is left alone and no bar is drawn. */
     val barEnabled: StateFlow<Boolean> = store.barEnabled.stateIn(scope, SharingStarted.Eagerly, true)
+
+    /** The user's "hide Android's own navigation" choice. Always off in safe mode. */
+    val hideSystemUi: StateFlow<Boolean> = store.hideSystemUi.stateIn(scope, SharingStarted.Eagerly, false)
+
+    val systemUiState: StateFlow<GuardState> = systemUi.state
+
+    init {
+        // Apply or clear the Shizuku restrictions whenever the choice or safe mode changes.
+        scope.launch {
+            combine(hideSystemUi, barEnabled) { hide, enabled -> hide && enabled }.collect { on ->
+                systemUi.apply(if (on) SystemUiHides() else SystemUiHides(shade = false, recents = false, navigationBar = false))
+            }
+        }
+    }
+
+    fun setHideSystemUi(hide: Boolean) {
+        scope.launch { store.setHideSystemUi(hide) }
+        if (hide) {
+            systemUi.refresh()
+            if (systemUi.state.value == GuardState.NeedsPermission) systemUi.requestPermission()
+        }
+    }
+
+    fun refreshSystemUi() = systemUi.refresh()
 
     private val usagePrompted: StateFlow<Boolean> = store.usagePrompted.stateIn(scope, SharingStarted.Eagerly, true)
     private val accessChecks = MutableStateFlow(0)

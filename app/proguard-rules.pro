@@ -32,3 +32,7 @@
 # Readable crash traces from release builds.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Shizuku user service: instantiated by class name inside the Shizuku process.
+-keep class io.github.ghostedlol.ultilauncher.shell.system.SystemUiService { *; }
+-keep class rikka.shizuku.** { *; }

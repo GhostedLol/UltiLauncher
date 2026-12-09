@@ -35,6 +35,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -77,6 +83,7 @@ import io.github.ghostedlol.ultilauncher.shell.ShellSurface
 import io.github.ghostedlol.ultilauncher.shell.ShellViewModel
 import io.github.ghostedlol.ultilauncher.shell.claude.ClaudeTabSource
 import io.github.ghostedlol.ultilauncher.shell.overlay.ShellAccessibilityService
+import io.github.ghostedlol.ultilauncher.shell.system.GuardState
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellTabBar
 import io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
@@ -149,6 +156,11 @@ fun HomeScreen(
     val shellTabs by shell.tabs.collectAsStateWithLifecycle()
     val surface by shell.surface.collectAsStateWithLifecycle()
     val barEnabled by shell.barEnabled.collectAsStateWithLifecycle()
+    var barRevealed by remember { mutableStateOf(false) }
+    var topPull by remember { mutableFloatStateOf(0f) }
+    val tabRevealPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val hideSystemUi by shell.hideSystemUi.collectAsStateWithLifecycle()
+    val systemUiState by shell.systemUiState.collectAsStateWithLifecycle()
     val usagePrompt by shell.usagePrompt.collectAsStateWithLifecycle()
     val claudeOpen by shell.claude.open.collectAsStateWithLifecycle()
     val header by homeViewModel.header.collectAsStateWithLifecycle()
@@ -588,23 +600,37 @@ fun HomeScreen(
         openTileSettings = { settingsTileId = it.id },
         appActions = appActions,
         openShade = { shade.open(scope) },
-        shadeDrag = shade::dragBy,
-        shadeSettle = { shade.settle(scope, it) },
+        shadeDrag = { dy -> topPull += dy; shade.dragBy(dy) },
+        shadeSettle = { velocity ->
+            // A tiny pull from the top edge reveals the tab bar; a real pull opens the shade.
+            val tiny = topPull in 1f..tabRevealPx * 2.5f && shade.progress < 0.1f
+            topPull = 0f
+            shade.settle(scope, velocity)
+            if (tiny) barRevealed = true
+        },
         moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
         edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
     )
 
     val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
     val inLauncherRenderer = shellTabs.firstOrNull { it.id == inLauncherTabId }?.let { shell.renderers[it.sourceId] }
-    val barVisible = barEnabled && shellTabs.isNotEmpty() && !searchOpen && !optionsOpen && !editing
+    val barVisible = barEnabled && shellTabs.isNotEmpty() && barRevealed && !searchOpen && !optionsOpen && !editing
+    // The bar only appears after a short swipe from the top or bottom edge, then tucks away again.
+    LaunchedEffect(barRevealed, surface, shellTabs.size) {
+        if (barRevealed) {
+            kotlinx.coroutines.delay(5_000)
+            barRevealed = false
+        }
+    }
+    LaunchedEffect(surface) { barRevealed = false }
 
     CompositionLocalProvider(
         LocalWebTabs provides webTabs,
         LocalClaudeTile provides claudeInfo,
         LocalNotificationSummary provides summaryCard,
     ) {
-      Column(Modifier.fillMaxSize().background(LauncherColors.Background)) {
-        Box(Modifier.weight(1f)) {
+      Box(Modifier.fillMaxSize().background(LauncherColors.Background)) {
+        Box(Modifier.fillMaxSize()) {
         SharedTransitionLayout(Modifier.fillMaxSize().background(LauncherColors.Background)) {
             val expanded = expandedTile != null
             val homeScale by animateFloatAsState(if (expanded) 0.94f else 1f, tween(EXPAND_MS, easing = ExpandEasing), label = "home-scale")
@@ -738,7 +764,7 @@ fun HomeScreen(
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             }
             OptionsScreen(
-                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, claudeKey, claudeModel, claudeEffort) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, hideSystemUi, systemUiState, claudeKey, claudeModel, claudeEffort) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -746,6 +772,14 @@ fun HomeScreen(
                         shellBar = barEnabled,
                         usageAccess = shell.hasUsageAccess,
                         overlayAccess = ShellAccessibilityService.isEnabled(context),
+                        hideSystemUi = hideSystemUi,
+                        hideSystemUiStatus = when (systemUiState) {
+                            GuardState.NotInstalled -> "Install Shizuku, start it, then turn this on"
+                            GuardState.NotRunning -> "Start Shizuku (Wireless debugging), then turn this on"
+                            GuardState.NeedsPermission -> "Tap to allow UltiLauncher in Shizuku"
+                            GuardState.Ready -> if (hideSystemUi) "On. Shizuku is ready" else "Shizuku is ready"
+                            GuardState.Active -> "Active: shade, recents and nav bar are off"
+                        },
                         notificationAccess = tileData.notificationAccess,
                         calendarAccess = granted(Manifest.permission.READ_CALENDAR),
                         locationAccess = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -786,6 +820,7 @@ fun HomeScreen(
                         opener.start(shell.apps.usageAccessIntent()) || opener.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     },
                     overlayAccess = { overlayInfoOpen = true },
+                    toggleHideSystemUi = { shell.setHideSystemUi(!hideSystemUi) },
                     safeMode = {
                         shell.setBarEnabled(false)
                         opener.start(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -810,7 +845,34 @@ fun HomeScreen(
         }
         }
 
-        AnimatedVisibility(barVisible, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+        // Thin strip along the bottom edge: a short swipe up reveals the tab bar.
+        if (barEnabled && shellTabs.isNotEmpty() && !barVisible) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .pointerInput(Unit) {
+                        var total = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { total = 0f },
+                            onVerticalDrag = { change, dy ->
+                                total += dy
+                                if (total < -tabRevealPx) {
+                                    barRevealed = true
+                                    change.consume()
+                                }
+                            },
+                        )
+                    },
+            )
+        }
+        AnimatedVisibility(
+            barVisible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+        ) {
             ShellTabBar(
                 tabs = shellTabs,
                 activeTabId = (surface as? ShellSurface.InLauncher)?.tabId,
