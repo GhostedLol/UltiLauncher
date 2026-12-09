@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -173,13 +174,28 @@ class ShadeState {
     }
 }
 
-/** Shows only the top `progress` of the content: a curtain that lowers, so what's inside never moves while it grows. */
-fun Modifier.revealDownTo(progress: () -> Float): Modifier = graphicsLayer {
+/**
+ * Shows only the top `progress` of the content: a curtain that lowers, so what's inside never moves while it grows.
+ * [bottomRadius] rounds the curtain's lower corners (the overlay shade over other apps).
+ */
+fun Modifier.revealDownTo(bottomRadius: androidx.compose.ui.unit.Dp = 0.dp, progress: () -> Float): Modifier = graphicsLayer {
     clip = true
     val fraction = progress().coerceIn(0f, 1f)
+    val radius = bottomRadius.toPx()
     shape = object : Shape {
-        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-            Outline.Rectangle(Rect(0f, 0f, size.width, size.height * fraction))
+        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+            val bottom = size.height * fraction
+            return if (radius <= 0f) Outline.Rectangle(Rect(0f, 0f, size.width, bottom))
+            else Outline.Rounded(
+                androidx.compose.ui.geometry.RoundRect(
+                    0f, 0f, size.width, bottom,
+                    topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius.Zero,
+                    topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius.Zero,
+                    bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                    bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                ),
+            )
+        }
     }
 }
 

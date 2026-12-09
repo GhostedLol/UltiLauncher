@@ -13,9 +13,6 @@ sealed interface LauncherCommand {
     /** Open the Claude chat composer. */
     data object AskClaude : LauncherCommand
 
-    /** Open the notifications view (its summary card has the button). Never summarises by itself. */
-    data object SummariseNotifications : LauncherCommand
-
     /** Open Claude Code (claude.ai/code in the launcher). */
     data object CodeTask : LauncherCommand
 
@@ -23,9 +20,8 @@ sealed interface LauncherCommand {
 
     /** Open the quick panel (a swipe down from the top edge over another app). */
     data object OpenShade : LauncherCommand
-    data object OpenClaudeSettings : LauncherCommand
 
-    /** A captured screen is ready at [uri]; attach it to a new Claude chat. Posted in-process (a file Uri can't ride an intent). */
+    /** A captured screen is ready at [uri]; send it to the Claude app. Posted in-process (a file Uri can't ride an intent). */
     data class AskAboutScreen(val uri: Uri) : LauncherCommand
 }
 
@@ -60,10 +56,8 @@ object LauncherCommands {
         if (intent?.action != ACTION) return null
         return when (intent.getStringExtra(EXTRA_KIND)) {
             "ask" -> LauncherCommand.AskClaude
-            "notifications" -> LauncherCommand.SummariseNotifications
             "code" -> LauncherCommand.CodeTask
             "options" -> LauncherCommand.OpenOptions
-            "claude_settings" -> LauncherCommand.OpenClaudeSettings
             "shade" -> LauncherCommand.OpenShade
             else -> null
         }
@@ -71,10 +65,8 @@ object LauncherCommands {
 
     private fun kindOf(c: LauncherCommand) = when (c) {
         LauncherCommand.AskClaude -> "ask"
-        LauncherCommand.SummariseNotifications -> "notifications"
         LauncherCommand.CodeTask -> "code"
         LauncherCommand.OpenOptions -> "options"
-        LauncherCommand.OpenClaudeSettings -> "claude_settings"
         LauncherCommand.OpenShade -> "shade"
         is LauncherCommand.AskAboutScreen -> "screen"
     }

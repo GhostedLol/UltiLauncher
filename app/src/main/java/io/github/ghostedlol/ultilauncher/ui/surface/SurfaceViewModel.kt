@@ -7,8 +7,6 @@ import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
 import io.github.ghostedlol.ultilauncher.data.quick.QuickOutcome
 import io.github.ghostedlol.ultilauncher.data.quick.QuickSettings
 import io.github.ghostedlol.ultilauncher.data.quick.QuickState
-import io.github.ghostedlol.ultilauncher.data.secrets.SecretKeys
-import io.github.ghostedlol.ultilauncher.data.secrets.SecretStore
 import io.github.ghostedlol.ultilauncher.data.surface.GridRect
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
@@ -23,7 +21,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -37,8 +34,11 @@ import javax.inject.Inject
 class SurfaceViewModel @Inject constructor(
     private val surfaces: SurfaceRepository,
     private val quickSettings: QuickSettings,
-    secrets: SecretStore,
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { surfaces.migrate() }
+    }
 
     /** Null while the layout loads. */
     val shade: StateFlow<List<SurfaceItem>?> = surfaces.layout(SurfaceId.SHADE).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -47,9 +47,6 @@ class SurfaceViewModel @Inject constructor(
     val workspace: StateFlow<List<SurfaceItem>?> = surfaces.layout(SurfaceId.WORKSPACE).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val quick: StateFlow<QuickState> = quickSettings.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickState())
-
-    val hasClaudeKey: StateFlow<Boolean> = secrets.keys.map { SecretKeys.ANTHROPIC_API_KEY in it }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages

@@ -52,7 +52,7 @@ class SurfaceEngineTest {
         TileSize.entries.forEach { assertEquals(it, TileSize.fromFootprint(it.cols, it.rows)) }
         // A footprint nobody defined picks the closest size.
         assertEquals(TileSize.Large, TileSize.fromFootprint(4, 5))
-        assertEquals(TileSize.Toggle, TileSize.fromFootprint(1, 1))
+        assertEquals(TileSize.Mini, TileSize.fromFootprint(1, 1))
     }
 
     // Flow

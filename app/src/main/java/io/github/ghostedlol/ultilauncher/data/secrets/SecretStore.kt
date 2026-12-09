@@ -121,7 +121,6 @@ object SecretKeys {
     const val GOOGLE_ACCOUNT = "google.account"
 
     // Phase 5: Claude
-    const val ANTHROPIC_API_KEY = "anthropic.api_key"
 
     // Phase 6: PC companion (one paired PC)
     const val PC_PAIRING = "pc.pairing" // JSON: host, port, token, cert fingerprint, name, mac

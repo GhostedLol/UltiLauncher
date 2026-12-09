@@ -6,6 +6,15 @@ All notable changes to UltiLauncher. Versions follow [semantic versioning](https
 
 Polish pass to make the launcher feel like a whole OS, in the Claude apps' look.
 
+### Round 4: Claude without an API key, compact shade, sturdier bar
+- **No Anthropic API features.** Removed in-launcher chat, projects, model picker, notification summaries, the API key screens and the welcome step. The Claude tile, Ask Claude and search hand-offs use claude.ai in the launcher; "Screenshot to Claude" hands the picture to the Claude app.
+- **Shade is compact.** The Claude bar and Launcher options are now one slim row each. Toggles are icon-only (four across) and the shade resets once to the new default: Wi-Fi, Bluetooth, torch, hotspot, Do Not Disturb, rotate, location, airplane, sound, battery saver, dark theme and battery temperature. Add or swap any toggle from the tile's settings.
+- The shade no longer repeats the time (status row and home already show it). The status row is hidden on the home screen.
+- **Editing tiles is by touch.** Hold a tile and drag it (others move aside, it snaps); drag an edge to resize. Edit mode now shows just a settings, move and remove pill instead of seven buttons. Same on home, For you and the shade.
+- **Shade over other apps** uses your theme and fonts (it showed the default terracotta before), the same toggles and brightness slider as the launcher's shade, rounded corners and a grab handle on the bar.
+- **Bar over other apps stays put:** a status bar that Android reports as hidden no longer hides the bar while the launcher is itself hiding Android's bar (this made the bar and shade stop working when Android's own were switched off). A short hide is ignored, a dropped overlay window is put back, and Home no longer depends on Android's Home key. Launcher options shows why the bar is hidden.
+- Not possible without system rights: making other apps shrink to make room for the bar. Android only lets the system reserve screen space, so the bar still sits over the top of apps.
+
 ### Look and feel
 - New default **Claude** theme: warm charcoal and terracotta, serif headings, matching the Claude desktop and phone apps. The other themes stay in Launcher options.
 - **Wallpaper** behind home, apps and workspace (opt-in), with a dim slider and a shortcut to Android's wallpaper picker.

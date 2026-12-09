@@ -77,7 +77,7 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Toggle -> ToggleTile(config, data, actions, modifier)
         TileType.Brightness -> BrightnessTile(data, actions, modifier)
         TileType.ClaudeBar -> ClaudeBarTile(config, data, actions, modifier)
-        TileType.LauncherOptions -> LauncherOptionsTile(data, actions, modifier)
+        TileType.LauncherOptions -> LauncherOptionsTile(config, data, actions, modifier)
         TileType.NotificationList -> NotificationListTile(config, data, actions, modifier)
         TileType.Clock -> ClockTile(config, actions, modifier)
         TileType.Timer -> TimerTile(config, actions, modifier)
@@ -91,8 +91,11 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
     }
 }
 
-/** Edit-mode overlay: dims the tile, blocks its controls and shows move/size/settings/remove. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Edit-mode overlay: a light dim that blocks the tile's own controls and one small pill with
+ * settings, move to the other surface and remove. Moving and resizing are done by touch: hold
+ * the tile and drag it (the others make room and it snaps into place), drag an edge to resize.
+ */
 @Composable
 fun TileEditOverlay(
     config: TileConfig,
@@ -102,33 +105,14 @@ fun TileEditOverlay(
     onSettings: (TileConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val type = LauncherTheme.type
     Box(
         modifier
             .fillMaxSize()
             .clip(LauncherShapes.Tile)
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(Color.Black.copy(alpha = 0.32f))
             .pointerInput(Unit) {}, // swallow touches without exposing a button to screen readers
-        contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "${config.type.label} · ${config.size.label}",
-                style = type.ui(12.sp, Color.White, FontWeight.Medium),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                EditButton(LineIcons.CHEVRON_UP, "Move up", enabled = !isFirst) { edit.moveUp(config) }
-                EditButton(LineIcons.CHEVRON_DOWN, "Move down", enabled = !isLast) { edit.moveDown(config) }
-                EditButton(LineIcons.RESIZE, "Change size", enabled = config.type.sizes.size > 1) { edit.resize(config) }
-                EditButton(LineIcons.SETTINGS, "Tile settings") { onSettings(config) }
-                edit.moveToSurface?.let { move -> EditButton(LineIcons.ARROW_UP_RIGHT, edit.moveToSurfaceLabel) { move(config) } }
-                edit.moveToWorkspace?.let { move -> EditButton(LineIcons.MONITOR, "Move to For you") { move(config) } }
-                EditButton(LineIcons.TRASH, "Remove tile", tint = LauncherColors.Down) { edit.remove(config) }
-            }
-        }
+        SelectedTileActions(config, edit, onSettings, Modifier.align(Alignment.TopEnd))
     }
 }
 

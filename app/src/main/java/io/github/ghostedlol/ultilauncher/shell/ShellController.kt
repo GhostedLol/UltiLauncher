@@ -95,6 +95,16 @@ class ShellController @Inject constructor(
 
     fun setOverlayRunning(running: Boolean) {
         overlayRunning.value = running
+        if (!running) _overlayStatus.value = "Off: the accessibility service isn't running"
+    }
+
+    private val _overlayStatus = MutableStateFlow("Off: the accessibility service isn't running")
+
+    /** One line saying whether the bar is drawn over other apps right now, and if not, why. */
+    val overlayStatus: StateFlow<String> = _overlayStatus
+
+    fun setOverlayStatus(status: String) {
+        _overlayStatus.value = status
     }
 
     fun setHideSystemUi(hide: Boolean) {

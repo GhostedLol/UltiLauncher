@@ -69,7 +69,6 @@ data class WelcomeState(
     val notificationAccess: Boolean = false,
     val calendarAccess: Boolean = false,
     val locationAccess: Boolean = false,
-    val claudeKey: Boolean = false,
 )
 
 data class WelcomeCallbacks(
@@ -79,11 +78,10 @@ data class WelcomeCallbacks(
     val notificationAccess: () -> Unit = {},
     val calendarAccess: () -> Unit = {},
     val locationAccess: () -> Unit = {},
-    val claudeKey: () -> Unit = {},
     val finish: () -> Unit = {},
 )
 
-private const val STEPS = 6
+private const val STEPS = 5
 
 /**
  * First-run setup in the Claude apps' voice: serif greeting, terracotta spark, one decision per
@@ -150,9 +148,6 @@ fun WelcomeScreen(state: WelcomeState, callbacks: WelcomeCallbacks) {
                         ActionRow("Notifications", "Messages, dots on icons, now playing", state.notificationAccess, callbacks.notificationAccess)
                         ActionRow("Calendar", "Your next events on the Google tile", state.calendarAccess, callbacks.calendarAccess)
                         ActionRow("Approximate location", "Local weather", state.locationAccess, callbacks.locationAccess)
-                    }
-                    4 -> Page(LineIcons.SPARK, "Claude, built in", "Chat, summaries of your notifications and “ask about my screen” use your own Anthropic API key, stored encrypted on this phone. Without one, the Claude tile opens claude.ai.") {
-                        ActionRow("Add an API key", if (state.claudeKey) "Key saved" else "Optional · you can do this later", state.claudeKey, callbacks.claudeKey)
                     }
                     else -> Done()
                 }

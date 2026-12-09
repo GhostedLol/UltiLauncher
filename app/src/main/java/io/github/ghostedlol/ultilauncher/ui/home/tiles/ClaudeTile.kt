@@ -60,8 +60,6 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.pc.CodeModel
 import io.github.ghostedlol.ultilauncher.pc.PcLinkState
-import io.github.ghostedlol.ultilauncher.ui.claude.LocalClaudeTile
-import io.github.ghostedlol.ultilauncher.ui.claude.ModelEffortSheet
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
@@ -72,7 +70,7 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 import kotlinx.coroutines.launch
 
-enum class ClaudeTab(val label: String) { Projects("Projects"), Chat("Chat"), Code("Code") }
+enum class ClaudeTab(val label: String) { Chat("Chat"), Code("Code") }
 
 /** Things to start, as on the Claude app's home. Each pre-fills the composer. */
 private data class Starter(val label: String, val color: Color, val icon: String, val prompt: String)
@@ -87,7 +85,7 @@ private val starters = listOf(
 )
 
 /**
- * Claude tile: Projects · Chat · Code in a pager (swipe or tap a tab). Chat is a real
+ * Claude tile: Chat · Code in a pager (swipe or tap a tab). Chat is a real
  * composer; sending opens mini Claude (claude.ai) inside the launcher with your message.
  */
 @Composable
@@ -115,7 +113,6 @@ fun ClaudeTile(config: TileConfig, data: TileData, actions: TileActions, modifie
             HorizontalPager(pager, Modifier.padding(top = 12.dp).weight(1f), pageSpacing = 16.dp) { page ->
                 when (ClaudeTab.entries[page]) {
                     ClaudeTab.Chat -> ChatPage(config, data, actions)
-                    ClaudeTab.Projects -> ProjectsPage(config, actions)
                     ClaudeTab.Code -> CodePage(config, data, actions)
                 }
             }
@@ -216,25 +213,15 @@ private fun ChatPage(config: TileConfig, data: TileData, actions: TileActions) {
     }
 }
 
-/** "Opus 5.5 High" (opens the model picker) when API chat is on; "claude.ai" (opens Claude settings) otherwise. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Where the message goes: claude.ai in the launcher. */
 @Composable
 private fun ModelChip() {
-    val claude = LocalClaudeTile.current
-    var picker by remember { mutableStateOf(false) }
-    val api = claude.hasKey == true
     Text(
-        if (api) claude.chip else "claude.ai",
+        "claude.ai",
         style = LauncherTheme.type.ui(12.sp, LauncherColors.TextMuted),
         maxLines = 1,
-        modifier = Modifier
-            .clip(LauncherShapes.Pill)
-            .clickable(onClickLabel = if (api) "Choose model and effort" else "Add an API key to chat here", role = Role.Button) {
-                if (api) picker = true else claude.openSettings()
-            }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
     )
-    if (picker) ModelEffortSheet(claude.model, claude.effort, onPick = claude.setModelEffort, onDismiss = { picker = false })
 }
 
 @Composable
@@ -284,35 +271,6 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(LineIcons.ARROW_UP, LauncherColors.OnAccent, size = 15.dp, strokeWidth = 2.4f, contentDescription = "Send to Claude")
-    }
-}
-
-@Composable
-private fun ProjectsPage(config: TileConfig, actions: TileActions) {
-    val type = LauncherTheme.type
-    val claude = LocalClaudeTile.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (claude.projects.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LineIcon(LineIcons.FOLDER, LauncherColors.Accent, size = 16.dp)
-                Text("No projects yet", style = type.ui(14.sp, LauncherColors.TextMuted))
-            }
-        } else {
-            claude.projects.take(3).forEach { p ->
-                Row(
-                    Modifier.fillMaxWidth().height(28.dp).clickable(role = Role.Button) { claude.openProject(p.id) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    LineIcon(LineIcons.FOLDER, LauncherColors.Accent, size = 16.dp)
-                    Text(p.name, style = type.ui(14.sp), maxLines = 1, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccentPill("+ New project", onClick = claude.openProjects)
-            AccentPill("On claude.ai", onClick = { actions.openClaudePath(config, "projects") })
-        }
     }
 }
 

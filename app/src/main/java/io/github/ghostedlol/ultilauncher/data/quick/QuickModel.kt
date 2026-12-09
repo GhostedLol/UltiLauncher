@@ -3,13 +3,21 @@ package io.github.ghostedlol.ultilauncher.data.quick
 import androidx.compose.runtime.Immutable
 
 /** The quick toggles the shade offers. [key] is stored in the tile's settings. */
-enum class QuickKind(val key: String, val label: String) {
+enum class QuickKind(val key: String, val label: String, val shortLabel: String = label) {
     Internet("internet", "Internet"),
     Bluetooth("bluetooth", "Bluetooth"),
-    Flashlight("flashlight", "Flashlight"),
-    Dnd("dnd", "Do Not Disturb"),
-    Rotate("rotate", "Auto-rotate"),
-    Battery("battery", "Battery saver"),
+    Flashlight("flashlight", "Flashlight", "Torch"),
+    Dnd("dnd", "Do Not Disturb", "DND"),
+    Rotate("rotate", "Auto-rotate", "Rotate"),
+    Battery("battery", "Battery saver", "Saver"),
+    Hotspot("hotspot", "Hotspot"),
+    Location("location", "Location"),
+    Airplane("airplane", "Airplane mode", "Airplane"),
+    Sound("sound", "Sound"),
+    DarkTheme("dark", "Dark theme", "Dark"),
+
+    /** A thermometer: the battery's temperature (the only temperature Android lets apps read on most phones). */
+    Temperature("temperature", "Battery temp", "Temp"),
     ;
 
     companion object {

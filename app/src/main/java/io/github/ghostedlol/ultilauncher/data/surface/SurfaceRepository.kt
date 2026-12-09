@@ -14,6 +14,8 @@ import javax.inject.Singleton
 @Singleton
 class SurfaceRepository @Inject constructor(private val dataStore: DataStore<Preferences>) {
 
+    private val SHADE_LAYOUT_VERSION = stringPreferencesKey("shade_layout_version")
+
     private fun key(id: SurfaceId) = stringPreferencesKey(id.storageKey)
 
     private fun read(prefs: Preferences, id: SurfaceId): List<SurfaceItem> =
@@ -26,6 +28,19 @@ class SurfaceRepository @Inject constructor(private val dataStore: DataStore<Pre
         dataStore.edit { prefs ->
             val spec = SurfaceSpec.forId(id)
             prefs[key(id)] = SurfaceCodec.encode(SurfaceEngine.normalise(transform(read(prefs, id)), spec))
+        }
+    }
+
+    /**
+     * One-time clean-up. Shade layouts saved before the compact shade (icon-only toggles, slim Claude
+     * and launcher rows, hotspot, location and more toggles) are reset to the new default.
+     */
+    suspend fun migrate() {
+        dataStore.edit { prefs ->
+            if (prefs[SHADE_LAYOUT_VERSION] != "3") {
+                prefs.remove(key(SurfaceId.SHADE))
+                prefs[SHADE_LAYOUT_VERSION] = "3"
+            }
         }
     }
 
