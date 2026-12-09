@@ -11,6 +11,9 @@ import io.github.ghostedlol.ultilauncher.data.stocks.Quote
 import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.weather.Weather
 import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
+import io.github.ghostedlol.ultilauncher.pc.CodeModel
+import io.github.ghostedlol.ultilauncher.pc.CodeTileState
+import io.github.ghostedlol.ultilauncher.pc.PcLinkState
 
 sealed interface CalendarState {
     data object NeedsPermission : CalendarState
@@ -45,6 +48,9 @@ data class TileData(
     /** Whether a Claude API key is saved (the shade's notification summary needs one). */
     val claudeKey: Boolean = false,
     val themeName: String = "",
+    val pc: PcLinkState = PcLinkState.NotPaired,
+    /** Claude Code on the paired PC (Code tab of the Claude tile). */
+    val code: CodeTileState = CodeTileState(),
 ) {
     private val byPackage: Map<String, AppEntry> by lazy { apps.groupBy { it.packageName }.mapValues { it.value.first() } }
 
@@ -88,4 +94,10 @@ data class TileActions(
     /** Edit the layout of the surface the tile sits on. */
     val editLayout: () -> Unit = {},
     val toast: (String) -> Unit = {},
+    /** PC link tile: push the phone clipboard to the PC; open the file picker to send files. */
+    val pcClipboard: () -> Unit = {},
+    val pcSend: () -> Unit = {},
+    /** Code tab: start a Claude Code session (folder path, task, model) on the paired PC. */
+    val codeStart: (String, String, CodeModel) -> Unit = { _, _, _ -> },
+    val codeOpenSessions: () -> Unit = {},
 )

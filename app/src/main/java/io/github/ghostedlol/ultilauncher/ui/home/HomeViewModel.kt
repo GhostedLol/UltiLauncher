@@ -23,6 +23,8 @@ import io.github.ghostedlol.ultilauncher.data.weather.WeatherRepository
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
 import io.github.ghostedlol.ultilauncher.notifications.NotificationItem
 import io.github.ghostedlol.ultilauncher.notifications.NotificationStore
+import io.github.ghostedlol.ultilauncher.pc.PcRepository
+import io.github.ghostedlol.ultilauncher.pc.PcTransfers
 import io.github.ghostedlol.ultilauncher.system.Opener
 import io.github.ghostedlol.ultilauncher.time.TimeTicks
 import io.github.ghostedlol.ultilauncher.ui.home.tiles.CalendarState
@@ -66,6 +68,9 @@ class HomeViewModel @Inject constructor(
     private val weatherRepository: WeatherRepository,
     private val mediaRepository: MediaRepository,
     deviceRepository: DeviceRepository,
+    private val pcRepository: PcRepository,
+    private val pcTransfers: PcTransfers,
+    private val codeRepository: io.github.ghostedlol.ultilauncher.pc.CodeRepository,
     val opener: Opener,
 ) : ViewModel() {
 
@@ -198,7 +203,9 @@ class HomeViewModel @Inject constructor(
             device = device,
             notificationsReady = true,
         )
-    }.stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
+    }.combine(pcRepository.state) { data, pc -> data.copy(pc = pc) }
+        .combine(codeRepository.tile) { data, code -> data.copy(code = code) }
+        .stateIn(viewModelScope, whileShown, TileData(notificationsReady = false))
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -325,6 +332,41 @@ class HomeViewModel @Inject constructor(
     }
 
     // Media
+
+    // PC link (the full view has its own ViewModel in the pc package)
+
+    /** Poll the PC's status only while the home screen is on screen. */
+    fun setPcPolling(on: Boolean) = pcRepository.setPolling(on)
+
+    fun codeStart(folder: String, task: String, model: io.github.ghostedlol.ultilauncher.pc.CodeModel) {
+        viewModelScope.launch {
+            codeRepository.start(task, folder, model.model)
+                .onSuccess { _messages.tryEmit("Claude Code started on the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't start the session") }
+        }
+    }
+
+    fun pcPushClipboard(text: String?) {
+        if (text.isNullOrEmpty()) {
+            _messages.tryEmit("Your clipboard is empty")
+            return
+        }
+        viewModelScope.launch {
+            pcTransfers.sendText(text)
+                .onSuccess { _messages.tryEmit("Clipboard sent to the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't reach the PC") }
+        }
+    }
+
+    fun pcUpload(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        _messages.tryEmit("Sending to the PC...")
+        viewModelScope.launch {
+            pcTransfers.upload(uris) { }
+                .onSuccess { _messages.tryEmit(if (it == 1) "Sent 1 file to the PC" else "Sent $it files to the PC") }
+                .onFailure { _messages.tryEmit(it.message ?: "Couldn't reach the PC") }
+        }
+    }
 
     fun mediaPlayPause() = mediaRepository.playPause()
     fun mediaNext() { mediaRepository.next() }
