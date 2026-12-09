@@ -37,6 +37,7 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileConfig
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
+import io.github.ghostedlol.ultilauncher.system.Packages
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcon
 import io.github.ghostedlol.ultilauncher.ui.components.LineIcons
 import io.github.ghostedlol.ultilauncher.ui.components.Tile
@@ -47,14 +48,16 @@ import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
 /** Streaming apps, most common first; any other app sorted into Video follows. */
 val videoPackages = listOf(
-    "com.google.android.youtube", "com.netflix.mediaclient", "com.crunchyroll.crunchyroid",
+    Packages.YOUTUBE_REVANCED, Packages.YOUTUBE, "com.netflix.mediaclient", "com.crunchyroll.crunchyroid",
     "com.amazon.avod.thirdpartyclient", "com.disney.disneyplus", "com.wbd.stream", "com.hulu.plus",
     "tv.twitch.android.app", "com.plexapp.android", "com.cbs.app", "com.apple.atve.android.appletv",
     "com.google.android.apps.youtube.music", "com.spotify.music",
 )
 
 fun TileData.videoApps(): List<AppEntry> {
-    val known = videoPackages.mapNotNull { app(it) }
+    // Stock YouTube is hidden when ReVanced is installed (it usually can't be uninstalled).
+    val revanced = app(Packages.YOUTUBE_REVANCED) != null
+    val known = videoPackages.filterNot { revanced && it == Packages.YOUTUBE }.mapNotNull { app(it) }
     val others = apps.filter { it.category == AppCategory.Video && it.packageName !in videoPackages }
     return known + others
 }

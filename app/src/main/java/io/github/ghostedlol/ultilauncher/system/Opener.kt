@@ -57,10 +57,12 @@ class Opener @Inject constructor(
         val q = Uri.encode(query)
         when (provider) {
             VideoProvider.YouTube -> {
-                val search = Intent(Intent.ACTION_SEARCH)
-                    .setPackage(provider.packageName)
-                    .putExtra(SearchManager.QUERY, query)
-                start(search) || openUrl("https://www.youtube.com/results?search_query=$q")
+                // ReVanced first, then stock YouTube: in-app search, then the results link in that app, then the web.
+                val url = provider.searchUrl(q)
+                provider.packageNames.any { pkg ->
+                    start(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, query)) ||
+                        start(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(pkg))
+                } || openUrl(url)
             }
             else -> {
                 val url = provider.searchUrl(q)

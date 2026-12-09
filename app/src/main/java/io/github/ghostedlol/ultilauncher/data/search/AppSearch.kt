@@ -60,7 +60,7 @@ data class SearchResults(
             if (trimmed.isEmpty()) return Empty
             val apps = AppSearch.rank(installed, trimmed)
             val installedPackages = installed.mapTo(HashSet()) { it.packageName }
-            val video = VideoProvider.entries.filter { it.packageName in installedPackages }
+            val video = VideoProvider.entries.filter { it.installedPackage(installedPackages) != null }
                 .ifEmpty { listOf(VideoProvider.YouTube) }
             val web = (listOf(trimmed) + suggestions)
                 .distinctBy { it.lowercase(Locale.ROOT) }

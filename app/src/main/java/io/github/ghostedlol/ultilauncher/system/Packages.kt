@@ -15,6 +15,9 @@ object Packages {
     const val EXCEL = "com.microsoft.office.excel"
     const val ONEDRIVE = "com.microsoft.skydrive"
     const val YOUTUBE = "com.google.android.youtube"
+
+    /** YouTube patched with ReVanced Manager (non-root installs are renamed to this package). Preferred over [YOUTUBE]. */
+    const val YOUTUBE_REVANCED = "app.revanced.android.youtube"
     const val NETFLIX = "com.netflix.mediaclient"
     const val PRIME_VIDEO = "com.amazon.avod.thirdpartyclient"
     const val CRUNCHYROLL = "com.crunchyroll.crunchyroid"

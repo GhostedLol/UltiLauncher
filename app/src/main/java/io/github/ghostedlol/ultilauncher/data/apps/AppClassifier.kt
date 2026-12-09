@@ -47,7 +47,7 @@ object AppClassifier {
         Rule(
             AppCategory.Video,
             packages = listOf(
-                "com.google.android.youtube", "com.google.android.apps.youtube.kids", "com.netflix.", "com.amazon.avod.",
+                "app.revanced.android.youtube", "com.google.android.youtube", "com.google.android.apps.youtube.kids", "com.netflix.", "com.amazon.avod.",
                 "com.crunchyroll.", "com.disney.disneyplus", "tv.twitch.android.app", "com.plexapp.android", "com.wbd.stream",
                 "com.hbo.hbonow", "au.com.stan.and", "au.com.foxtel.binge", "au.com.kayosports", "com.cbs.app",
                 "com.paramount.android.pplus", "org.videolan.vlc", "com.mxtech.videoplayer.", "com.tubitv",
