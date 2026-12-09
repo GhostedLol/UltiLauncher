@@ -70,7 +70,7 @@ fun TileData.messages(config: TileConfig): List<NotificationItem> {
 
 
 private fun rowsFor(size: TileSize) = when (size) {
-    TileSize.Small, TileSize.Toggle, TileSize.Bar -> 0
+    TileSize.Small, TileSize.Toggle, TileSize.Bar, TileSize.Mini -> 0
     TileSize.Wide -> 1
     TileSize.Medium -> 2
     TileSize.Large -> 4

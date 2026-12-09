@@ -52,7 +52,7 @@ class SurfaceEngineTest {
         TileSize.entries.forEach { assertEquals(it, TileSize.fromFootprint(it.cols, it.rows)) }
         // A footprint nobody defined picks the closest size.
         assertEquals(TileSize.Large, TileSize.fromFootprint(4, 5))
-        assertEquals(TileSize.Toggle, TileSize.fromFootprint(1, 1))
+        assertEquals(TileSize.Mini, TileSize.fromFootprint(1, 1))
     }
 
     // Flow
@@ -269,7 +269,7 @@ class SurfaceEngineTest {
     @Test
     fun `allowed footprints come from the tile type`() {
         val toggle = SurfaceEngine.fromTiles(listOf(tile("t", TileSize.Toggle, TileType.Toggle)), home).first()
-        assertEquals(listOf(GridRect(0, 0, 2, 1), GridRect(0, 0, 2, 2)), SurfaceEngine.allowedFootprints(toggle, home))
+        assertEquals(listOf(GridRect(0, 0, 1, 1), GridRect(0, 0, 2, 1), GridRect(0, 0, 2, 2)), SurfaceEngine.allowedFootprints(toggle, home))
     }
 
     // Window behaviour
@@ -353,12 +353,12 @@ class SurfaceEngineTest {
         }
         val shade = SurfaceDefaults.items(SurfaceId.SHADE)
         assertEquals(GridRect(0, 0, 4, 1), shade.rect("shade-brightness"))
-        assertEquals(GridRect(0, 1, 2, 1), shade.rect("shade-toggle-internet"))
-        assertEquals(GridRect(2, 1, 2, 1), shade.rect("shade-toggle-bluetooth"))
-        assertEquals(GridRect(2, 3, 2, 1), shade.rect("shade-toggle-battery"))
-        assertEquals(GridRect(0, 4, 4, 2), shade.rect("shade-claude"))
-        assertEquals(GridRect(0, 6, 4, 3), shade.rect("shade-options"))
-        assertEquals(GridRect(0, 9, 4, 4), shade.rect("shade-notifications"))
+        assertEquals(GridRect(0, 1, 1, 1), shade.rect("shade-toggle-internet"))
+        assertEquals(GridRect(1, 1, 1, 1), shade.rect("shade-toggle-bluetooth"))
+        assertEquals(GridRect(1, 3, 1, 1), shade.rect("shade-toggle-battery"))
+        assertEquals(GridRect(0, 4, 4, 1), shade.rect("shade-claude"))
+        assertEquals(GridRect(0, 5, 4, 1), shade.rect("shade-options"))
+        assertEquals(GridRect(0, 6, 4, 4), shade.rect("shade-notifications"))
         assertNotNull(SurfaceDefaults.items(SurfaceId.WORKSPACE))
     }
 }

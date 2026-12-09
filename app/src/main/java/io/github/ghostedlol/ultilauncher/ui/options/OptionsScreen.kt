@@ -75,6 +75,9 @@ data class OptionsState(
     val shellBar: Boolean = true,
     val usageAccess: Boolean = false,
     val overlayAccess: Boolean = false,
+
+    /** Live line from the overlay: shown over which app, or why it is hidden. */
+    val overlayStatus: String = "",
     /** Hide Android's own shade, recents and navigation bar via Shizuku. */
     val hideSystemUi: Boolean = false,
     /** One line saying what Shizuku needs next ("Start Shizuku", "Allow access", "Active"). */
@@ -88,8 +91,6 @@ data class OptionsState(
     /** Microsoft: signed-in account name, null when signed out. */
     val microsoftAccount: String? = null,
     val microsoftConfigured: Boolean = true,
-    /** Subtitle for the Claude API row, e.g. "Key saved · Opus 5.5 High". */
-    val claudeSummary: String = "Add a key to chat in the launcher",
     val look: Look = Look(),
     val doubleTap: DoubleTapAction = DoubleTapAction.Lock,
     val hiddenCount: Int = 0,
@@ -123,7 +124,6 @@ data class OptionsCallbacks(
     val importCookies: () -> Unit = {},
     /** Connect when signed out, disconnect when signed in, copy setup values when not configured. */
     val microsoftAccount: () -> Unit = {},
-    val claudeSettings: () -> Unit = {},
     val setWallpaper: (Boolean) -> Unit = {},
     val setWallpaperDim: (Float) -> Unit = {},
     val setIconShape: (IconShape) -> Unit = {},
@@ -291,7 +291,8 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             Divider()
             OptionRow(
                 LineIcons.MONITOR, LauncherColors.IconTeal, "Tab bar over other apps",
-                "Optional accessibility service. Off by default; Android's own navigation stays",
+                if (state.overlayAccess && state.overlayStatus.isNotEmpty()) state.overlayStatus
+                else "Optional accessibility service. Off by default; Android's own navigation stays",
                 status = state.overlayAccess, onClick = callbacks.overlayAccess,
             )
             Divider()
@@ -318,11 +319,6 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             style = type.ui(12.sp, LauncherColors.Placeholder),
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
-        Section("Claude")
-        Group {
-            OptionRow(LineIcons.KEY, LauncherColors.IconPurple, "Claude API key and model", state.claudeSummary, onClick = callbacks.claudeSettings)
-        }
-
         Section("Accounts")
         Group {
             val account = state.microsoftAccount

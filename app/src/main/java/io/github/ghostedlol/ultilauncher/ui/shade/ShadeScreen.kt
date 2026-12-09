@@ -194,12 +194,11 @@ private fun ShadeHeader(header: HeaderState?, data: TileData, editing: Boolean, 
         return
     }
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column {
-            Text(header?.time.orEmpty(), style = type.ui(30.sp, weight = FontWeight.Light).copy(lineHeight = 32.sp))
-            if (header != null) {
-                Text("${header.weekday.take(3)}, ${header.day} ${header.month.take(3)}", style = type.ui(12.sp, LauncherColors.TextMuted))
-            }
-        }
+        // The time is already in the status row and on home, so the shade shows only the date.
+        Text(
+            if (header != null) "${header.weekday}, ${header.day} ${header.month}" else "",
+            style = type.ui(20.sp, weight = FontWeight.Light),
+        )
         Spacer(Modifier.weight(1f))
         data.device?.let { Text("${it.batteryPercent}%", style = type.ui(13.sp, LauncherColors.IconLight)) }
         HeaderIcon(LineIcons.PENCIL, "Edit shade", callbacks.startEditing)

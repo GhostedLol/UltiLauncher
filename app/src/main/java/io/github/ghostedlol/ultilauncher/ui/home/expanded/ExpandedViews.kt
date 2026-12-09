@@ -65,7 +65,6 @@ import io.github.ghostedlol.ultilauncher.data.tiles.TileDefaults
 import io.github.ghostedlol.ultilauncher.data.tiles.TileType
 import io.github.ghostedlol.ultilauncher.pc.PcLinkContent
 import io.github.ghostedlol.ultilauncher.system.Packages
-import io.github.ghostedlol.ultilauncher.ui.claude.ClaudeFull
 import io.github.ghostedlol.ultilauncher.ui.components.AccentPill
 import io.github.ghostedlol.ultilauncher.ui.components.AppIcon
 import io.github.ghostedlol.ultilauncher.ui.components.IconChip
@@ -127,7 +126,7 @@ fun ExpandedTile(
 ) {
     Box(modifier.fillMaxSize().background(LauncherColors.Background)) {
         when (config.type) {
-            TileType.Claude -> ClaudeFull(config, data, actions, callbacks, web = { MiniClaude(actions, callbacks, attachWeb) })
+            TileType.Claude -> MiniClaude(actions, callbacks, attachWeb)
             TileType.Google -> GoogleFull(data, actions, callbacks)
             TileType.PcLink -> PcLinkFull(callbacks)
             TileType.Web -> WebFull(config, callbacks, attachWeb)
@@ -490,10 +489,6 @@ private fun NotificationsFull(data: TileData, actions: TileActions, callbacks: E
             )
         }
     }) {
-        io.github.ghostedlol.ultilauncher.claude.summary.ClaudeSummaryHost(
-            onGrantAccess = actions.requestNotificationAccess,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
         NotificationList(data.notifications, data, actions, empty = "You're all caught up")
     }
 }

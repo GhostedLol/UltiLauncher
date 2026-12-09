@@ -52,8 +52,6 @@ data class TileData(
     val notificationsReady: Boolean = true,
     /** Quick toggles and brightness, for the shade tiles. */
     val quick: QuickState = QuickState(),
-    /** Whether a Claude API key is saved (the shade's notification summary needs one). */
-    val claudeKey: Boolean = false,
     val themeName: String = "",
     val microsoft: MicrosoftState = MicrosoftState.SignedOut,
     val pc: PcLinkState = PcLinkState.NotPaired,

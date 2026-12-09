@@ -16,6 +16,9 @@ enum class TileSize(val label: String, val cols: Int, val rows: Int) {
     Large("Large", cols = 4, rows = 4),
     Toggle("Toggle", cols = 2, rows = 1),
     Bar("Bar", cols = 4, rows = 1),
+
+    /** One cell: the shade's icon-only toggles. */
+    Mini("Mini", cols = 1, rows = 1),
     ;
 
     val fullWidth: Boolean get() = cols >= 4
@@ -67,11 +70,11 @@ enum class TileType(
     Device("Device", "Battery, power and storage", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
 
     // Shade tiles (phase 3.4). They can live on any surface.
-    Toggle("Quick toggle", "Internet, Bluetooth, flashlight, Do Not Disturb, auto-rotate, battery saver", listOf(TileSize.Toggle, TileSize.Small), TileSize.Toggle, expandable = false, hasSettings = true),
+    Toggle("Quick toggle", "Wi-Fi, Bluetooth, torch, hotspot, location, sound, Do Not Disturb, rotate and more", listOf(TileSize.Mini, TileSize.Toggle, TileSize.Small), TileSize.Mini, expandable = false, hasSettings = true),
     Brightness("Brightness", "Screen brightness slider", listOf(TileSize.Bar), TileSize.Bar, expandable = false),
-    ClaudeBar("Claude bar", "Ask Claude, screenshot, summarise, code task", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
-    LauncherOptions("Launcher options", "Edit home, theme and all options", listOf(TileSize.Wide, TileSize.Medium), TileSize.Medium, expandable = false),
-    NotificationList("Notification list", "Notifications with a Claude summary on top", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = false),
+    ClaudeBar("Claude bar", "Ask Claude in one line, with a screenshot button", listOf(TileSize.Bar, TileSize.Wide), TileSize.Bar, expandable = false),
+    LauncherOptions("Launcher options", "Edit tiles, theme and all options", listOf(TileSize.Bar, TileSize.Wide, TileSize.Medium), TileSize.Bar, expandable = false),
+    NotificationList("Notification list", "The latest notifications, with Clear all", listOf(TileSize.Medium, TileSize.Large), TileSize.Large, expandable = false),
 
     // More tiles for everyday use. They can live on any surface.
     Clock("Clock", "Time, date and your next alarm", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false),
@@ -129,7 +132,7 @@ object TileDefaults {
     /** Workspace tiles: ids of other workspace tiles this one also opens (comma separated). */
     const val RELATED = "related"
 
-    /** Quick toggle kind: internet, bluetooth, flashlight, dnd, rotate or battery. */
+    /** Quick toggle kind: see QuickKind.key (internet, bluetooth, flashlight, hotspot, …). */
     const val KIND = "kind"
 
     /** Countdown target, ISO date (2026-12-25). */

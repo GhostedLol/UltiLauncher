@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import io.github.ghostedlol.ultilauncher.data.quick.QuickKind
+import io.github.ghostedlol.ultilauncher.data.quick.QuickOutcome
 import io.github.ghostedlol.ultilauncher.data.quick.QuickSettings
 import io.github.ghostedlol.ultilauncher.data.quick.QuickState
 import io.github.ghostedlol.ultilauncher.notifications.LauncherNotificationListener
@@ -35,6 +35,29 @@ import io.github.ghostedlol.ultilauncher.notifications.NotificationRepository
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellStatusRow
+import io.github.ghostedlol.ultilauncher.shell.system.GuardState
+import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceItem
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceRepository
+import io.github.ghostedlol.ultilauncher.data.surface.SurfaceSpec
+import io.github.ghostedlol.ultilauncher.data.tiles.TileType
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileActions
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.TileData
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherFonts
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherThemeChoice
+import io.github.ghostedlol.ultilauncher.ui.theme.LauncherColors
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import android.widget.Toast
+import kotlinx.coroutines.Job
 import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
 import io.github.ghostedlol.ultilauncher.ui.shade.verticalDragWithVelocity
 import kotlinx.coroutines.delay
@@ -62,6 +85,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -87,6 +111,9 @@ class ShellAccessibilityService : AccessibilityService() {
     @Inject lateinit var shell: ShellController
     @Inject lateinit var notificationRepository: NotificationRepository
     @Inject lateinit var quickSettings: QuickSettings
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var fonts: LauncherFonts
+    @Inject lateinit var surfaces: SurfaceRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val windowManager get() = getSystemService(WindowManager::class.java)
@@ -97,6 +124,12 @@ class ShellAccessibilityService : AccessibilityService() {
 
     /** True while the app in front hides the status bar (video, games): the bar and shade step aside. */
     private val immersive = MutableStateFlow(false)
+
+    /** What the overlay's window insets say about the status bar. Not trusted on its own, see [immersive]. */
+    private val statusBarHidden = MutableStateFlow(false)
+
+    /** Whether the bar should be on screen right now; the overlay is put back if the system drops it. */
+    private var wantOverlay = false
 
     /** Height of the system status bar, in dp: the status row covers it exactly. */
     private val statusHeightDp = mutableStateOf(DEFAULT_STATUS_DP.dp)
@@ -138,8 +171,33 @@ class ShellAccessibilityService : AccessibilityService() {
             // The bar sits at the very top (over the system status bar) in every app, so you can switch
             // from anywhere. It shows even with no tabs yet: the status row and shade are useful alone.
             combine(shell.barEnabled, frontApp, locked) { enabled, front, isLocked ->
-                enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front)
-            }.collect { show -> if (show) showOverlay() else hideOverlay() }
+                val show = enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front)
+                shell.setOverlayStatus(
+                    when {
+                        show -> "Showing over $front"
+                        !enabled -> "Hidden: the tab bar is off in Launcher options"
+                        isLocked -> "Hidden: the phone is locked"
+                        front == null -> "Hidden: waiting to see which app is open"
+                        front == packageName -> "Hidden: the launcher is in front"
+                        else -> "Hidden: $front can't be a tab"
+                    },
+                )
+                show
+            }.collect { show ->
+                wantOverlay = show
+                if (show) showOverlay() else hideOverlay()
+            }
+        }
+        scope.launch {
+            // Android's own status bar can report "hidden" for reasons other than a fullscreen app:
+            // while the launcher has switched its icons off, or for a moment while a popup opens.
+            // So the insets only count when the launcher is not hiding Android's bar itself, and only
+            // after they have said so for a short while.
+            combine(statusBarHidden, shell.systemUiState) { hidden, guard -> hidden && guard != GuardState.Active }
+                .collectLatest { hidden ->
+                    if (hidden) delay(IMMERSIVE_DELAY_MS)
+                    immersive.value = hidden
+                }
         }
     }
 
@@ -175,6 +233,7 @@ class ShellAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
+        wantOverlay = false
         hideOverlay()
         shell.setOverlayRunning(false)
         instance = null
@@ -193,21 +252,51 @@ class ShellAccessibilityService : AccessibilityService() {
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             // Learn when the app in front hides the status bar (fullscreen video): the bar then steps aside.
             ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-                immersive.value = !insets.isVisible(WindowInsetsCompat.Type.statusBars())
+                statusBarHidden.value = !insets.isVisible(WindowInsetsCompat.Type.statusBars())
                 insets
             }
             setContent {
-                UltiLauncherTheme {
+                // The launcher's own theme and fonts, so the bar and shade look like the launcher.
+                val theme by settings.theme.collectAsState(initial = LauncherThemeChoice.Default)
+                UltiLauncherTheme(theme = theme, sans = fonts.sans, serif = fonts.serif) {
                     val tabs by shell.tabs.collectAsState()
                     val front by frontApp.collectAsState()
                     val isImmersive by immersive.collectAsState()
                     val notifications by notificationRepository.notifications.collectAsState()
                     val quick by quickSettings.state.collectAsState(initial = QuickState())
+                    val shadeLayout by surfaces.layout(SurfaceId.SHADE).collectAsState(initial = null)
                     val statusHeight by statusHeightDp
                     val shade = rememberShadeState()
                     val shadeScope = rememberCoroutineScope()
                     shade.heightPx = resources.displayMetrics.heightPixels.toFloat()
                     shade.semiAvailable = notifications.isNotEmpty()
+                    // The toggles and brightness slider from the launcher's shade, reflowed for this panel.
+                    val panelTiles: List<SurfaceItem> = remember(shadeLayout) {
+                        SurfaceEngine.flow(
+                            shadeLayout.orEmpty().filter { it.tile.type == TileType.Toggle || it.tile.type == TileType.Brightness },
+                            SurfaceSpec.Shade,
+                        )
+                    }
+                    val data = remember(quick, notifications) { TileData(notificationAccess = true, notifications = notifications, quick = quick) }
+                    val actions = remember {
+                        TileActions(
+                            quickToggle = { kind ->
+                                when (val outcome = quickSettings.toggle(kind)) {
+                                    is QuickOutcome.OpenedSettings -> { shade.snapTo(0f); toast(outcome.message) }
+                                    is QuickOutcome.NeedsGrant -> { shade.snapTo(0f); toast(outcome.message) }
+                                    is QuickOutcome.Unavailable -> toast(outcome.message)
+                                    QuickOutcome.Toggled -> Unit
+                                }
+                            },
+                            setBrightness = { level ->
+                                if (!quickSettings.setSystemBrightness(level)) toast("Allow \"Modify system settings\" to change brightness here")
+                            },
+                            allowSystemBrightness = {
+                                shade.snapTo(0f)
+                                quickSettings.requestWriteSettings()
+                            },
+                        )
+                    }
                     // Another app came to the front (or went fullscreen): the shade goes away at once.
                     LaunchedEffect(front, isImmersive) { if (shade.visible) shade.snapTo(0f) }
                     Box(Modifier.fillMaxWidth()) {
@@ -215,10 +304,11 @@ class ShellAccessibilityService : AccessibilityService() {
                             OverlayShadePanel(
                                 state = shade,
                                 notifications = notifications,
-                                quick = quick,
+                                data = data,
+                                actions = actions,
+                                tiles = panelTiles,
                                 topInset = statusHeight,
                                 screenHeight = LocalConfiguration.current.screenHeightDp.dp,
-                                onToggle = { kind: QuickKind -> quickSettings.toggle(kind) },
                                 onOpenNotification = { item ->
                                     shade.snapTo(0f)
                                     if (!LauncherNotificationListener.open(this@ShellAccessibilityService, item)) openApp(item.packageName)
@@ -227,12 +317,23 @@ class ShellAccessibilityService : AccessibilityService() {
                                 onDismissAll = { LauncherNotificationListener.dismissAll() },
                                 onOpenLauncherShade = {
                                     shade.snapTo(0f)
-                                    openLauncherShade()
+                                    openLauncherCommand(LauncherCommand.OpenShade)
+                                },
+                                onAskClaude = {
+                                    shade.snapTo(0f)
+                                    openLauncherCommand(LauncherCommand.AskClaude)
                                 },
                             )
                         }
                         if (!isImmersive) {
-                            Column(Modifier.fillMaxWidth()) {
+                            // One rounded, slightly raised card: status row, tabs, and a grab handle that
+                            // pulls the shade (the whole row works too).
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(bottomStart = OverlayCorner, bottomEnd = OverlayCorner))
+                                    .background(LauncherColors.Background),
+                            ) {
                                 ShellStatusRow(
                                     notificationPackages = notifications.map { it.packageName }.distinct(),
                                     height = statusHeight,
@@ -248,11 +349,23 @@ class ShellAccessibilityService : AccessibilityService() {
                                     // The app in front is the active tab.
                                     activeTabId = tabs.firstOrNull { it.packageName != null && it.packageName == front }?.id,
                                     homeActive = false,
-                                    onHome = { performGlobalAction(GLOBAL_ACTION_HOME) },
+                                    onHome = { goHome() },
                                     onOpen = { id -> openTab(id, tabs, front) },
                                     onClose = shell::close,
                                     onReorder = shell::commitOrder,
                                 )
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(OVERLAY_GRAB_HEIGHT)
+                                        .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(shadeScope, it) })
+                                        .clickable(interactionSource = null, indication = null) {
+                                            if (shade.visible) shade.close(shadeScope) else shade.openHalf(shadeScope)
+                                        },
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    Box(Modifier.padding(top = 2.dp).size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(LauncherColors.Handle))
+                                }
                             }
                         }
                     }
@@ -274,6 +387,21 @@ class ShellAccessibilityService : AccessibilityService() {
             y = 0
             title = "UltiLauncher tab bar"
         }
+        // If the system drops the window (it can, e.g. around a lock screen or display change) put it back.
+        view.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) = Unit
+
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                if (overlay !== v) return
+                overlay = null
+                owner?.stop()
+                owner = null
+                if (wantOverlay) scope.launch {
+                    delay(RESTORE_DELAY_MS)
+                    if (wantOverlay && overlay == null) showOverlay()
+                }
+            }
+        })
         runCatching { windowManager.addView(view, params) }.onSuccess {
             overlay = view
             lifecycleOwner.start()
@@ -310,22 +438,38 @@ class ShellAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun openLauncherShade() {
-        runCatching { startActivity(LauncherCommands.intent(this, LauncherCommand.OpenShade)) }
+    private fun openLauncherCommand(command: LauncherCommand) {
+        runCatching { startActivity(LauncherCommands.intent(this, command)) }
     }
+
+    /** Home button: bring the launcher forward directly (Android's own Home key may be switched off). */
+    private fun goHome() {
+        shell.showHome()
+        val started = runCatching {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }.isSuccess
+        if (!started) performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private fun hideOverlay() {
         val view = overlay ?: return
-        owner?.stop()
-        runCatching { windowManager.removeView(view) }
         overlay = null
+        owner?.stop()
         owner = null
+        runCatching { windowManager.removeView(view) }
     }
 
     companion object {
         private const val DEFAULT_STATUS_DP = 32
         private const val MIN_STATUS_DP = 24f
         private const val SWITCH_VERIFY_MS = 900L
+
+        /** How long the status bar must stay hidden before the app counts as fullscreen. */
+        private const val IMMERSIVE_DELAY_MS = 700L
+        private const val RESTORE_DELAY_MS = 300L
+        private val OVERLAY_GRAB_HEIGHT = 12.dp
 
         @Volatile var instance: ShellAccessibilityService? = null
             private set
