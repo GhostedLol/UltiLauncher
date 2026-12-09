@@ -123,6 +123,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settings.setHaptics(on) }
     }
 
+    /** Null while loading. */
+    val tourDone: StateFlow<Boolean?> = settings.tourDone.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setTourDone(done: Boolean) {
+        viewModelScope.launch { settings.setTourDone(done) }
+    }
+
     /** Null while the layout loads. */
     val tiles: StateFlow<List<TileConfig>?> = settings.tiles.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

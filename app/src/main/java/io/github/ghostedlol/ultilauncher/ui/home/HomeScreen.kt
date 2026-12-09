@@ -120,6 +120,7 @@ import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
 import io.github.ghostedlol.ultilauncher.ui.shade.ShadeCallbacks
 import io.github.ghostedlol.ultilauncher.ui.workspace.AlsoOpenSheet
 import io.github.ghostedlol.ultilauncher.ui.feed.FeedPage
+import io.github.ghostedlol.ultilauncher.ui.setup.PermissionsTour
 import io.github.ghostedlol.ultilauncher.ui.foryou.ForYouCallbacks
 import io.github.ghostedlol.ultilauncher.ui.foryou.ForYouPage
 import io.github.ghostedlol.ultilauncher.pc.remote.PcRemoteScreen
@@ -194,6 +195,8 @@ fun HomeScreen(
     val pager = rememberPagerState(initialPage = HOME_PAGE) { PAGE_COUNT }
     var forYouEditing by rememberSaveable { mutableStateOf(false) }
     var pcRemoteOpen by rememberSaveable { mutableStateOf(false) }
+    var tourOpen by rememberSaveable { mutableStateOf(false) }
+    val tourDone by homeViewModel.tourDone.collectAsStateWithLifecycle()
     var alsoOpenTileId by remember { mutableStateOf<String?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -869,6 +872,8 @@ fun HomeScreen(
                     },
                     notificationAccess = ::requestNotificationAccess,
                     calendarAccess = { calendarPermission.launch(Manifest.permission.READ_CALENDAR) },
+                    permissionsTour = { tourOpen = true },
+                    openSystemSettings = tileActions.openSystemSettings,
                     locationAccess = { locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                     microsoftAccount = ::microsoftOption,
                     defaultHome = { opener.start(Intent(Settings.ACTION_HOME_SETTINGS)) },
@@ -963,6 +968,15 @@ fun HomeScreen(
             )
         }
       }
+    }
+
+    // The permissions tour: on first run, and again from Launcher options.
+    AnimatedVisibility(tourOpen || tourDone == false, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+        PermissionsTour(onDone = {
+            tourOpen = false
+            homeViewModel.setTourDone(true)
+            homeViewModel.recheckPermissions()
+        })
     }
 
     // Full-screen overlay above the shell bar; closes on Back and Home.

@@ -14,8 +14,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Which parts of Android's own navigation to switch off. */
-data class SystemUiHides(val shade: Boolean = true, val recents: Boolean = true, val navigationBar: Boolean = true) {
-    val any get() = shade || recents || navigationBar
+data class SystemUiHides(
+    val shade: Boolean = true,
+    val recents: Boolean = true,
+    val navigationBar: Boolean = true,
+    /** Empties the status bar (clock, icons) so the launcher can keep it shown without anything popping in. */
+    val statusIcons: Boolean = true,
+) {
+    val any get() = shade || recents || navigationBar || statusIcons
 }
 
 enum class GuardState { NotInstalled, NotRunning, NeedsPermission, Ready, Active }
@@ -27,7 +33,11 @@ object DisableFlags {
     const val RECENT = 0x01000000
     const val HOME = 0x00200000
     const val SEARCH = 0x02000000
+    const val NOTIFICATION_TICKER = 0x00080000
+    const val SYSTEM_INFO = 0x00100000
+    const val CLOCK = 0x00800000
     const val QS = 0x00000001
+    const val SYSTEM_ICONS = 0x00000002
     const val SHADE = 0x00000004
 
     /** (disable, disable2) for what the user chose. The back gesture is deliberately left alone. */
@@ -37,13 +47,17 @@ object DisableFlags {
         if (hides.shade) { d1 = d1 or EXPAND; d2 = d2 or QS or SHADE }
         if (hides.recents) d1 = d1 or RECENT
         if (hides.navigationBar) d1 = d1 or HOME or RECENT or SEARCH
+        if (hides.statusIcons) {
+            d1 = d1 or NOTIFICATION_ICONS or NOTIFICATION_TICKER or SYSTEM_INFO or CLOCK
+            d2 = d2 or SYSTEM_ICONS
+        }
         return d1 to d2
     }
 }
 
 /**
- * Switches off Android's pull-down shade, recents and navigation bar while the launcher is in
- * charge, using Shizuku. Everything is undone when [apply] is called with nothing selected, when
+ * Switches off Android's pull-down shade, recents and navigation bar while the launcher is on
+ * screen (never in other apps), using Shizuku. Everything is undone when [apply] is called with nothing selected, when
  * the service unbinds, or when Shizuku stops (Android drops the request with the process).
  */
 @Singleton
@@ -118,6 +132,8 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
         runCatching {
             val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, SystemUiService::class.java.name))
                 .processNameSuffix("systemui")
+                // Dies with the launcher, so a crash or force-stop can never leave navigation off.
+                .daemon(false)
                 .debuggable(BuildConfig.DEBUG)
                 .version(1)
             Shizuku.bindUserService(args, connection)

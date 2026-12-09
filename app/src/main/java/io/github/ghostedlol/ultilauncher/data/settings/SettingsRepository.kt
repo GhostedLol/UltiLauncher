@@ -49,6 +49,15 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[HAPTICS] = on }
     }
 
+    /** Null while loading; false until the permissions tour was finished or skipped. */
+    val tourDone: Flow<Boolean> = dataStore.data
+        .map { it[TOUR_DONE] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setTourDone(done: Boolean) {
+        dataStore.edit { it[TOUR_DONE] = done }
+    }
+
     /** App key → category chosen by the user. */
     val categoryOverrides: Flow<Map<String, AppCategory>> = dataStore.data
         .map { prefs -> prefs[CATEGORY_OVERRIDES]?.let(::decodeOverrides).orEmpty() }
@@ -113,6 +122,7 @@ class SettingsRepository @Inject constructor(
         val MIRROR_EXCLUDED = stringSetPreferencesKey("mirror_excluded_apps")
         val SHOW_FAVOURITES = booleanPreferencesKey("show_favourites")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val TOUR_DONE = booleanPreferencesKey("permissions_tour_done")
         val CATEGORY_OVERRIDES = stringPreferencesKey("category_overrides")
     }
 }
