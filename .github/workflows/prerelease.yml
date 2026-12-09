@@ -1,0 +1,74 @@
+name: Pre-release
+
+# After the Android and Companion workflows pass on main, download their build outputs
+# and publish them as pre-releases: "android-latest" (preview APK) and "companion-latest" (Windows .exe).
+on:
+  workflow_run:
+    workflows: [Android, Companion]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: prerelease-${{ github.event.workflow_run.name || 'manual' }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android pre-release
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.name == 'Android' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="${{ github.event.workflow_run.id }}"
+          if [ -z "$run_id" ]; then
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Android --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ultilauncher-preview-apk --dir apk
+          ls -l apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          tag=android-latest
+          cp apk/*.apk UltiLauncher-preview.apk
+          notes="Preview build of the Android launcher from main (${SHA:0:7}). Not a stable release."
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create "$tag" UltiLauncher-preview.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" --prerelease --title "Android preview (latest main)" --notes "$notes"
+
+  companion:
+    name: Companion pre-release
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.name == 'Companion' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Companion exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="${{ github.event.workflow_run.id }}"
+          if [ -z "$run_id" ]; then
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Companion --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ultilauncher-companion-exe --dir exe
+          ls -l exe
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          tag=companion-latest
+          notes="Preview build of the Windows Companion from main (${SHA:0:7}). Not a stable release."
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create "$tag" exe/UltiLauncherCompanion.exe --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" --prerelease --title "Companion preview (latest main)" --notes "$notes"
