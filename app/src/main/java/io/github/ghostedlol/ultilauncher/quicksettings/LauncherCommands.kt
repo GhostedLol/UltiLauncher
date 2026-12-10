@@ -21,6 +21,9 @@ sealed interface LauncherCommand {
     /** Open the quick panel (a swipe down from the top edge over another app). */
     data object OpenShade : LauncherCommand
 
+    /** Open search (the right-edge swipe over another app). */
+    data object OpenSearch : LauncherCommand
+
     /** A captured screen is ready at [uri]; send it to the Claude app. Posted in-process (a file Uri can't ride an intent). */
     data class AskAboutScreen(val uri: Uri) : LauncherCommand
 }
@@ -59,6 +62,7 @@ object LauncherCommands {
             "code" -> LauncherCommand.CodeTask
             "options" -> LauncherCommand.OpenOptions
             "shade" -> LauncherCommand.OpenShade
+            "search" -> LauncherCommand.OpenSearch
             else -> null
         }
     }
@@ -68,6 +72,7 @@ object LauncherCommands {
         LauncherCommand.CodeTask -> "code"
         LauncherCommand.OpenOptions -> "options"
         LauncherCommand.OpenShade -> "shade"
+        LauncherCommand.OpenSearch -> "search"
         is LauncherCommand.AskAboutScreen -> "screen"
     }
 }

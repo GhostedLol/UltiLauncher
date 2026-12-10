@@ -55,6 +55,10 @@ class SurfaceViewModel @Inject constructor(
         viewModelScope.launch { surfaces.update(surface, transform) }
     }
 
+    /** A drag on a Flow surface left [id] just before [beforeId] (null: last). */
+    fun moveBefore(surface: SurfaceId, id: String, beforeId: String?) =
+        update(surface) { SurfaceEngine.moveBefore(it, id, beforeId, SurfaceSpec.forId(surface)) }
+
     /** A drag-and-drop landed [id] on [target] (already snapped). */
     fun move(surface: SurfaceId, id: String, target: GridRect) =
         update(surface) { SurfaceEngine.moveTo(it, id, target, SurfaceSpec.forId(surface)) }

@@ -8,8 +8,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -334,6 +336,9 @@ fun SwipeToClear(onClear: () -> Unit, modifier: Modifier = Modifier, content: @C
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var width by remember { mutableFloatStateOf(1f) }
+    val velocity = remember { VelocityTracker() }
+    // Finger travel is summed here: positions are local to the card, which moves with the finger.
+    var travelled by remember { mutableFloatStateOf(0f) }
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
@@ -343,9 +348,13 @@ fun SwipeToClear(onClear: () -> Unit, modifier: Modifier = Modifier, content: @C
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
+                    onDragStart = { velocity.resetTracking(); travelled = 0f },
                     onDragEnd = {
+                        val speed = velocity.calculateVelocity().x
+                        // A short drag is enough, and so is a quick flick in the direction of travel.
+                        val flicked = abs(speed) > 300.dp.toPx() && speed * offset.value > 0
                         scope.launch {
-                            if (abs(offset.value) > width * 0.35f) {
+                            if (flicked || abs(offset.value) > width * 0.18f) {
                                 offset.animateTo(if (offset.value > 0) width else -width, tween(150))
                                 onClear()
                             } else {
@@ -356,6 +365,11 @@ fun SwipeToClear(onClear: () -> Unit, modifier: Modifier = Modifier, content: @C
                     onDragCancel = { scope.launch { offset.animateTo(0f, tween(150)) } },
                     onHorizontalDrag = { change, dx ->
                         change.consume()
+                        travelled += dx
+                        velocity.addPosition(change.uptimeMillis, Offset(travelled, 0f))
+                        val speed = velocity.calculateVelocity().x
+                        // A short drag is enough, and so is a quick flick in the direction of travel.
+                        val flicked = abs(speed) > 300.dp.toPx() && speed * offset.value > 0
                         scope.launch { offset.snapTo(offset.value + dx) }
                     },
                 )

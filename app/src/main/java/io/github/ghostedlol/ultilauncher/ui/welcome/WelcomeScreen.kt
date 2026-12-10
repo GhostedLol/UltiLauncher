@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,7 +85,7 @@ data class WelcomeCallbacks(
 private const val STEPS = 5
 
 /**
- * First-run setup in the Claude apps' voice: serif greeting, terracotta spark, one decision per
+ * First-run setup in the Claude apps' voice: serif greeting, accent mark, one decision per
  * page. Every step can be skipped and everything is reachable later from Launcher options.
  */
 @Composable
@@ -125,10 +126,10 @@ fun WelcomeScreen(state: WelcomeState, callbacks: WelcomeCallbacks) {
                     1 -> Page(LineIcons.HOME, "Make it your home", "Press Home and you land here. You can switch back to Pixel Launcher any time from Launcher options.") {
                         ActionRow("Set as home app", if (state.isDefaultHome) "Done" else "Choose UltiLauncher", state.isDefaultHome, callbacks.setDefaultHome)
                     }
-                    2 -> Page(LineIcons.PALETTE, "Pick a look", "Warm Claude tones by default. Themes, icon shapes and wallpaper live in Launcher options too.") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    2 -> Page(LineIcons.PALETTE, "Pick a look", "Soft warm tones by default. Themes, icon shapes and wallpaper live in Launcher options too.") {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LauncherThemeChoice.entries.forEach { choice ->
-                                ThemeSwatch(choice, choice == state.theme, Modifier.weight(1f)) { callbacks.setTheme(choice) }
+                                ThemeSwatch(choice, choice == state.theme, Modifier.width(88.dp)) { callbacks.setTheme(choice) }
                             }
                         }
                         Row(
@@ -194,13 +195,13 @@ private fun Dots(step: Int) {
     }
 }
 
-/** Large terracotta starburst that turns slowly once on arrival. */
+/** Large accent mark that turns slowly once on arrival. */
 @Composable
 private fun Spark(size: androidx.compose.ui.unit.Dp = 56.dp) {
     var started by rememberSaveable { mutableIntStateOf(0) }
     val angle by animateFloatAsState(if (started == 1) 45f else 0f, tween(1_400, easing = Motion.Emphasized), label = "spark")
     androidx.compose.runtime.LaunchedEffect(Unit) { started = 1 }
-    LineIcon(LineIcons.SPARK, LauncherColors.Accent, Modifier.rotate(angle), size = size, strokeWidth = 2.4f)
+    LineIcon(LineIcons.HOME, LauncherColors.Accent, Modifier.rotate(angle * 0.2f), size = size, strokeWidth = 2.4f)
 }
 
 @Composable

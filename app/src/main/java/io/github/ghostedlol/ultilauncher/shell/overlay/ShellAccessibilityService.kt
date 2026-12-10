@@ -36,7 +36,9 @@ import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommand
 import io.github.ghostedlol.ultilauncher.quicksettings.LauncherCommands
 import io.github.ghostedlol.ultilauncher.shell.ui.ShellStatusRow
 import io.github.ghostedlol.ultilauncher.shell.system.GuardState
+import io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction
 import io.github.ghostedlol.ultilauncher.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.distinctUntilChanged
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceEngine
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceId
 import io.github.ghostedlol.ultilauncher.data.surface.SurfaceItem
@@ -56,6 +58,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.pointer.pointerInput
 import android.widget.Toast
 import kotlinx.coroutines.Job
 import io.github.ghostedlol.ultilauncher.ui.shade.rememberShadeState
@@ -114,6 +117,7 @@ class ShellAccessibilityService : AccessibilityService() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var fonts: LauncherFonts
     @Inject lateinit var surfaces: SurfaceRepository
+    @Inject lateinit var shizuku: io.github.ghostedlol.ultilauncher.shell.shizuku.ShizukuManager
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val windowManager get() = getSystemService(WindowManager::class.java)
@@ -133,6 +137,11 @@ class ShellAccessibilityService : AccessibilityService() {
 
     /** Height of the system status bar, in dp: the status row covers it exactly. */
     private val statusHeightDp = mutableStateOf(DEFAULT_STATUS_DP.dp)
+
+    /** Counts touches outside the overlay window (anywhere else on screen): the tabs tuck away on those. */
+    private val outsideTouches = mutableStateOf(0)
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private val edgeSwipe by lazy { EdgeSwipeWindow(this, windowManager) }
 
     /** Keyboards fire window events too; they are never "the app in front". */
     private val keyboardPackages: Set<String> by lazy {
@@ -171,12 +180,14 @@ class ShellAccessibilityService : AccessibilityService() {
             // The bar sits at the very top (over the system status bar) in every app, so you can switch
             // from anywhere. It shows even with no tabs yet: the status row and shade are useful alone.
             combine(shell.barEnabled, frontApp, locked) { enabled, front, isLocked ->
-                val show = enabled && !isLocked && front != null && front != packageName && shell.apps.trackable(front)
+                // Over the lock screen only the status row is drawn; in every other app at least the
+                // top strip is there (so the shade can be pulled down), with the tabs where the app can be one.
+                val show = enabled && (isLocked || (front != null && front != packageName))
                 shell.setOverlayStatus(
                     when {
+                        show && isLocked -> "Showing the status row on the lock screen"
                         show -> "Showing over $front"
                         !enabled -> "Hidden: the tab bar is off in Launcher options"
-                        isLocked -> "Hidden: the phone is locked"
                         front == null -> "Hidden: waiting to see which app is open"
                         front == packageName -> "Hidden: the launcher is in front"
                         else -> "Hidden: $front can't be a tab"
@@ -186,6 +197,22 @@ class ShellAccessibilityService : AccessibilityService() {
             }.collect { show ->
                 wantOverlay = show
                 if (show) showOverlay() else hideOverlay()
+            }
+        }
+        scope.launch {
+            // On the lock screen the row is only a display: touches go through to the lock screen.
+            locked.collect { isLocked -> applyTouchable(isLocked) }
+        }
+        scope.launch {
+            combine(settings.edgeSwipe, shizuku.connected) { action, ready -> (action != DoubleTapAction.Off) to ready }
+                .distinctUntilChanged()
+                .collect { (wanted, ready) -> if (ready) claimRightEdge(wanted) }
+        }
+        scope.launch {
+            combine(settings.edgeSwipe, frontApp, locked) { action, front, isLocked ->
+                action.takeIf { it != DoubleTapAction.Off && !isLocked && front != null && front != packageName }
+            }.distinctUntilChanged().collect { action ->
+                if (action == null) edgeSwipe.hide() else edgeSwipe.show { runEdgeAction(action) }
             }
         }
         scope.launch {
@@ -202,6 +229,17 @@ class ShellAccessibilityService : AccessibilityService() {
     }
 
     private fun keyguardLocked() = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+
+    /** On the lock screen the overlay is only drawn, never touched; elsewhere it takes touches again. */
+    private fun applyTouchable(isLocked: Boolean) {
+        val view = overlay ?: return
+        val params = overlayParams ?: return
+        val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val updated = if (isLocked) params.flags or flag else params.flags and flag.inv()
+        if (updated == params.flags) return
+        params.flags = updated
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -223,6 +261,10 @@ class ShellAccessibilityService : AccessibilityService() {
         // Keyboards, popups, system dialogs and our own overlay are not "apps": only real screens
         // change what is considered to be in front.
         if (pkg in keyboardPackages || className.startsWith("android.widget.Popup") || className.startsWith("android.inputmethodservice")) return
+        // Our own overlay (bar, shade) and toasts fire window events under our package name. Only the
+        // launcher's real activity counts as "the launcher is in front"; otherwise opening the shade
+        // would hide the bar until the next app change.
+        if (pkg == packageName && !className.endsWith("Activity")) return
         if (pkg == packageName || shell.apps.trackable(pkg)) {
             if (locked.value) locked.value = keyguardLocked()
             frontApp.value = pkg
@@ -234,6 +276,7 @@ class ShellAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         wantOverlay = false
+        edgeSwipe.hide()
         hideOverlay()
         shell.setOverlayRunning(false)
         instance = null
@@ -266,6 +309,7 @@ class ShellAccessibilityService : AccessibilityService() {
                     val quick by quickSettings.state.collectAsState(initial = QuickState())
                     val shadeLayout by surfaces.layout(SurfaceId.SHADE).collectAsState(initial = null)
                     val statusHeight by statusHeightDp
+                    val isLocked by locked.collectAsState()
                     val shade = rememberShadeState()
                     val shadeScope = rememberCoroutineScope()
                     shade.heightPx = resources.displayMetrics.heightPixels.toFloat()
@@ -297,10 +341,26 @@ class ShellAccessibilityService : AccessibilityService() {
                             },
                         )
                     }
-                    // Another app came to the front (or went fullscreen): the shade goes away at once.
-                    LaunchedEffect(front, isImmersive) { if (shade.visible) shade.snapTo(0f) }
+                    // Another app came to the front, or the phone locked: the shade goes away at once.
+                    LaunchedEffect(front, isLocked) { if (shade.visible) shade.snapTo(0f) }
+                    // Auto-collapse: after 3 idle seconds, or on a tap anywhere outside the bar, only the status
+                    // row stays so the app's own buttons under the tabs are reachable. A tap on the status row
+                    // or a new app brings the tabs back.
+                    val collapsed = remember { mutableStateOf(false) }
+                    val touches = remember { mutableStateOf(0) }
+                    LaunchedEffect(front, touches.value, shade.visible) {
+                        collapsed.value = false
+                        if (!shade.visible) {
+                            delay(AUTO_COLLAPSE_MS)
+                            collapsed.value = true
+                        }
+                    }
+                    val outside by outsideTouches
+                    LaunchedEffect(outside) { if (outside > 0 && !shade.visible) collapsed.value = true }
+                    // Tabs only where the app in front can be one and isn't fullscreen.
+                    val cardShown = front?.let { shell.apps.trackable(it) } == true && !isImmersive
                     Box(Modifier.fillMaxWidth()) {
-                        if (shade.visible && !isImmersive) {
+                        if (shade.visible && !isLocked) {
                             OverlayShadePanel(
                                 state = shade,
                                 notifications = notifications,
@@ -325,14 +385,30 @@ class ShellAccessibilityService : AccessibilityService() {
                                 },
                             )
                         }
-                        if (!isImmersive) {
-                            // One rounded, slightly raised card: status row, tabs, and a grab handle that
-                            // pulls the shade (the whole row works too).
+                        if (isLocked) {
+                            // Lock screen: the same time, signal and battery row, display only.
+                            ShellStatusRow(
+                                notificationPackages = emptyList(),
+                                height = statusHeight,
+                                background = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f),
+                            )
+                        } else if (cardShown) {
+                            // One rounded, slightly raised card: status row and tabs. Only the status row at
+                            // the very top pulls the shade.
                             Column(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(bottomStart = OverlayCorner, bottomEnd = OverlayCorner))
-                                    .background(LauncherColors.Background),
+                                    .background(LauncherColors.Background)
+                                    // Any touch on the bar counts as activity (observed, never consumed).
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                                touches.value++
+                                            }
+                                        }
+                                    },
                             ) {
                                 ShellStatusRow(
                                     notificationPackages = notifications.map { it.packageName }.distinct(),
@@ -341,10 +417,14 @@ class ShellAccessibilityService : AccessibilityService() {
                                     modifier = Modifier
                                         .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(shadeScope, it) })
                                         .clickable(interactionSource = null, indication = null) {
-                                            if (shade.visible) shade.close(shadeScope) else shade.openHalf(shadeScope)
+                                            when {
+                                                collapsed.value -> collapsed.value = false
+                                                shade.visible -> shade.close(shadeScope)
+                                                else -> shade.openHalf(shadeScope)
+                                            }
                                         },
                                 )
-                                ShellTabBar(
+                                if (!collapsed.value) ShellTabBar(
                                     tabs = tabs,
                                     // The app in front is the active tab.
                                     activeTabId = tabs.firstOrNull { it.packageName != null && it.packageName == front }?.id,
@@ -354,19 +434,16 @@ class ShellAccessibilityService : AccessibilityService() {
                                     onClose = shell::close,
                                     onReorder = shell::commitOrder,
                                 )
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(OVERLAY_GRAB_HEIGHT)
-                                        .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(shadeScope, it) })
-                                        .clickable(interactionSource = null, indication = null) {
-                                            if (shade.visible) shade.close(shadeScope) else shade.openHalf(shadeScope)
-                                        },
-                                    contentAlignment = Alignment.TopCenter,
-                                ) {
-                                    Box(Modifier.padding(top = 2.dp).size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(LauncherColors.Handle))
-                                }
                             }
+                        } else {
+                            // No tabs here (the app can't be a tab, or it is fullscreen): just an invisible strip
+                            // the height of the status bar. Pulling down on it, and only it, brings the shade.
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(statusHeight)
+                                    .verticalDragWithVelocity(onDelta = { shade.dragBy(it) }, onEnd = { shade.settle(shadeScope, it) }),
+                            )
                         }
                     }
                 }
@@ -379,6 +456,7 @@ class ShellAccessibilityService : AccessibilityService() {
             // LAYOUT_IN_SCREEN with NO_LIMITS: y counts from the very top of the screen and the window
             // draws over the system status bar, which the status row replaces.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -402,8 +480,14 @@ class ShellAccessibilityService : AccessibilityService() {
                 }
             }
         })
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) outsideTouches.value++
+            false
+        }
         runCatching { windowManager.addView(view, params) }.onSuccess {
             overlay = view
+            overlayParams = params
+            applyTouchable(locked.value)
             lifecycleOwner.start()
         }
     }
@@ -442,11 +526,37 @@ class ShellAccessibilityService : AccessibilityService() {
         runCatching { startActivity(LauncherCommands.intent(this, command)) }
     }
 
+    /**
+     * Turns Android's back gesture off on the right edge while a shortcut is set there, and puts the
+     * previous width back when it isn't. The left edge keeps going back.
+     */
+    private suspend fun claimRightEdge(claim: Boolean) {
+        val saved = getSharedPreferences("edge_swipe", MODE_PRIVATE)
+        val previous = saved.getString("previous", null)
+        if (claim) {
+            val old = shizuku.swapRightBackScale("0") ?: return
+            // "0" means it was already off (we did it earlier): keep what was remembered then.
+            if (old.toFloatOrNull() != 0f) saved.edit().putString("previous", old).apply()
+        } else if (previous != null && shizuku.swapRightBackScale(previous) != null) {
+            saved.edit().remove("previous").apply()
+        }
+    }
+
+    private fun runEdgeAction(action: DoubleTapAction) {
+        when (action) {
+            DoubleTapAction.Off -> Unit
+            DoubleTapAction.Lock -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            DoubleTapAction.Search -> openLauncherCommand(LauncherCommand.OpenSearch)
+            DoubleTapAction.Claude -> openLauncherCommand(LauncherCommand.AskClaude)
+            DoubleTapAction.Shade -> openLauncherCommand(LauncherCommand.OpenShade)
+        }
+    }
+
     /** Home button: bring the launcher forward directly (Android's own Home key may be switched off). */
     private fun goHome() {
         shell.showHome()
         val started = runCatching {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }.isSuccess
         if (!started) performGlobalAction(GLOBAL_ACTION_HOME)
     }
@@ -469,7 +579,7 @@ class ShellAccessibilityService : AccessibilityService() {
         /** How long the status bar must stay hidden before the app counts as fullscreen. */
         private const val IMMERSIVE_DELAY_MS = 700L
         private const val RESTORE_DELAY_MS = 300L
-        private val OVERLAY_GRAB_HEIGHT = 12.dp
+        private const val AUTO_COLLAPSE_MS = 3000L
 
         @Volatile var instance: ShellAccessibilityService? = null
             private set

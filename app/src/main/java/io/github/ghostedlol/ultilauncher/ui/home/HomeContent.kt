@@ -111,7 +111,8 @@ data class HomeCallbacks(
     val shadeDrag: (Float) -> Unit = {},
     val shadeSettle: (Float) -> Unit = {},
     /** A tile was dropped on [GridRect] while editing. */
-    val moveTile: (String, GridRect) -> Unit = { _, _ -> },
+    /** Tile [id] was dragged to just before [beforeId] (null: to the end). */
+    val moveTile: (id: String, beforeId: String?) -> Unit = { _, _ -> },
     val resizeTile: (String, io.github.ghostedlol.ultilauncher.data.surface.TileFootprint) -> Unit = { _, _ -> },
     /** Dragging a tile to the top edge hands it to the shade. */
     val edgeDrop: EdgeDrop? = null,
@@ -151,6 +152,7 @@ fun HomeContent(
     liveWeb: Boolean = false,
     sharedScope: SharedTransitionScope? = null,
     battery: io.github.ghostedlol.ultilauncher.data.device.BatteryLevel? = null,
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val haptics = LocalHaptics.current
     val startEditing = {
@@ -164,7 +166,6 @@ fun HomeContent(
     }
     val items = remember(visibleTiles) { visibleTiles?.let { SurfaceEngine.fromTiles(it, SurfaceSpec.Home) } }
     val favouritesVisible = showFavourites && (editing || !favourites.isNullOrEmpty())
-    val scroll = rememberScrollState()
     val dragState = remember { SurfaceDragState() }
     Box(
         Modifier
@@ -209,7 +210,12 @@ fun HomeContent(
                         editing = editing,
                         dragState = dragState,
                         edgeDrop = callbacks.edgeDrop,
-                        onMove = callbacks.moveTile,
+                        // Save the order the drag showed: the stored layout can differ from this one (auto
+                        // sizes, a hidden notifications tile), so a grid cell would land elsewhere in it.
+                        onMove = { id, target ->
+                            val order = SurfaceEngine.moveTo(items, id, target, SurfaceSpec.Home)
+                            callbacks.moveTile(id, order.getOrNull(order.indexOfFirst { it.id == id } + 1)?.id)
+                        },
                         onResize = callbacks.resizeTile,
                         onAutoScroll = { scroll.dispatchRawDelta(it) },
                         arrange = true,

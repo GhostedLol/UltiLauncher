@@ -144,8 +144,8 @@ object SurfaceEngine {
 
     /**
      * Applies a drop of [id] onto [target] (already snapped). Free surfaces put the tile exactly
-     * there and push others down. Flow surfaces reorder: the tile goes before the first tile that
-     * starts at or after the target cell (row, then column), then the surface is repacked.
+     * there and push others down. Flow surfaces reorder: the tile goes before the first tile whose
+     * middle is past the dragged tile's middle, then the surface is repacked.
      */
     fun moveTo(items: List<SurfaceItem>, id: String, target: GridRect, spec: SurfaceSpec): List<SurfaceItem> {
         val moving = items.firstOrNull { it.id == id } ?: return items
@@ -158,11 +158,28 @@ object SurfaceEngine {
             LayoutMode.Flow -> {
                 val others = items.filterNot { it.id == id }
                 val live = others.filterNot { it.placement.minimised }
-                val before = live.firstOrNull { it.rect.row > target.row || (it.rect.row == target.row && it.rect.col >= target.col) }
+                // Go by midpoints, so dropping onto the top half of a tile (however tall) lands before it
+                // and onto the bottom half lands after it. Narrow tiles sharing a row compare sideways.
+                val midRow = target.row + target.rowSpan / 2f
+                val midCol = target.col + target.colSpan / 2f
+                val before = live.firstOrNull {
+                    val r = it.rect
+                    val besides = target.colSpan < spec.grid.columns && r.colSpan < spec.grid.columns &&
+                        midRow >= r.row && midRow < r.bottom
+                    if (besides) midCol <= r.col + r.colSpan / 2f else midRow <= r.row + r.rowSpan / 2f
+                }
                 val index = before?.let { b -> others.indexOfFirst { it.id == b.id } } ?: others.size
                 flow(others.toMutableList().apply { add(index, moving) }, spec)
             }
         }
+    }
+
+    /** Puts [id] just before [beforeId] in a Flow surface's order, or last when that is null. */
+    fun moveBefore(items: List<SurfaceItem>, id: String, beforeId: String?, spec: SurfaceSpec): List<SurfaceItem> {
+        val moving = items.firstOrNull { it.id == id } ?: return items
+        val others = items.filterNot { it.id == id }
+        val index = others.indexOfFirst { it.id == beforeId }.takeIf { it >= 0 } ?: others.size
+        return flow(others.toMutableList().apply { add(index, moving) }, spec)
     }
 
     /** Moves a tile by [by] places in a Flow surface's order (the edit overlay's up/down buttons). */

@@ -42,7 +42,7 @@ fun ActionSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = LauncherColors.Tile,
         contentColor = LauncherColors.Text,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(modifier.padding(bottom = 24.dp), content = content)
     }

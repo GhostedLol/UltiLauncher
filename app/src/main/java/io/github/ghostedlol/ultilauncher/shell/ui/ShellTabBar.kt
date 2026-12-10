@@ -80,7 +80,7 @@ const val ICON_ONLY_ABOVE = 4
 
 /**
  * The shell's top bar: a fixed Home button, then one text/icon tab per open thing, in the
- * style of the Claude tile's tabs (flat, 2dp accent underline under the active one).
+ * style of the Claude app's switcher (flat, a soft pill behind the active one).
  *
  * Tap opens, X or swipe-up closes, long-press then drag reorders (reported once on release
  * through [onReorder]). The tab row scrolls sideways when there are many tabs.
@@ -198,7 +198,6 @@ private fun swap(order: SnapshotStateList<String>, from: Int, to: Int) {
 
 @Composable
 private fun HomeButton(active: Boolean, onClick: () -> Unit) {
-    val accent = LauncherColors.Accent
     Box(
         Modifier
             .height(ShellBarHeight)
@@ -209,7 +208,7 @@ private fun HomeButton(active: Boolean, onClick: () -> Unit) {
             }
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp)
-            .underline(active, accent),
+            .selectedPill(active, LauncherColors.Input),
         contentAlignment = Alignment.Center,
     ) {
         LineIcon(LineIcons.HOME, if (active) LauncherColors.Text else LauncherColors.Placeholder, size = 20.dp)
@@ -283,7 +282,7 @@ private fun BarTab(
             }
             .clickable(role = Role.Tab, onClick = onOpen)
             .padding(start = if (iconOnly) 14.dp else 12.dp, end = if (iconOnly) 14.dp else 4.dp)
-            .underline(selected, accent),
+            .selectedPill(selected, LauncherColors.Input),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -337,12 +336,17 @@ private fun BarTab(
     }
 }
 
-/** The 2dp accent underline of the Claude tile's tabs. */
-private fun Modifier.underline(visible: Boolean, color: androidx.compose.ui.graphics.Color): Modifier =
+/** The active tab's soft rounded highlight, as in the Claude app's session switcher. */
+private fun Modifier.selectedPill(visible: Boolean, color: androidx.compose.ui.graphics.Color): Modifier =
     drawBehind {
         if (visible) {
-            val y = size.height - 1.dp.toPx()
-            drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+            val inset = 5.dp.toPx()
+            drawRoundRect(
+                color,
+                topLeft = Offset(0f, inset),
+                size = androidx.compose.ui.geometry.Size(size.width, size.height - inset * 2),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            )
         }
     }
 

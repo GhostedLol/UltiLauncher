@@ -1,5 +1,8 @@
 package io.github.ghostedlol.ultilauncher.ui.home.edit
 
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.pcApps
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
@@ -83,6 +86,8 @@ fun TileType.look(): Pair<String, Color> = when (this) {
     TileType.Weather -> LineIcons.SUN to LauncherColors.IconYellow
     TileType.Notes -> LineIcons.PENCIL to LauncherColors.IconOrange
     TileType.AppFolder -> LineIcons.FOLDER to LauncherColors.IconPurple
+    TileType.Dock -> LineIcons.GRID to LauncherColors.IconBlue
+    TileType.PcApps -> LineIcons.GRID to LauncherColors.IconTeal
     TileType.Device -> LineIcons.BATTERY to LauncherColors.Online
     TileType.Toggle -> ShadeIcons.WIFI to LauncherColors.IconBlue
     TileType.Brightness -> ShadeIcons.BRIGHTNESS to LauncherColors.IconYellow
@@ -206,6 +211,17 @@ fun TileSettingsSheet(
                 Field(threshold, { threshold = it }, "Show charge rate large above (watts, default 15)", KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 SaveRow { onSave(mapOf(TileDefaults.CHARGE_THRESHOLD to threshold.trim())) }
             }
+            TileType.Dock -> {
+                var chosen by remember { mutableStateOf(tile.folderKeys()) }
+                Text(
+                    "Apps · ${chosen.size} chosen",
+                    style = type.ui(12.sp, LauncherColors.TextMuted),
+                    modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp),
+                )
+                AppPickerList(apps, chosen) { chosen = it }
+                SaveRow { onSave(mapOf(TileDefaults.APPS to chosen.joinToString("\n"))) }
+            }
+            TileType.PcApps -> PcAppPicker(tile, onSave)
             TileType.AppFolder -> {
                 var title by remember { mutableStateOf(tile.setting(TileDefaults.TITLE).orEmpty()) }
                 var chosen by remember { mutableStateOf(tile.folderKeys()) }
@@ -449,4 +465,40 @@ fun HiddenAppsSheet(apps: List<AppEntry>, onUnhide: (AppEntry) -> Unit, onDismis
             }
         }
     }
+}
+
+/** Picks programs from the paired PC's Start menu for a PC apps tile. */
+@Composable
+private fun PcAppPicker(tile: TileConfig, onSave: (Map<String, String>) -> Unit) {
+    val viewModel: io.github.ghostedlol.ultilauncher.pc.remote.PcRemoteViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    val all by viewModel.apps.collectAsStateWithLifecycle()
+    var chosen by remember { mutableStateOf(tile.pcApps()) }
+    var filter by remember { mutableStateOf("") }
+    val type = LauncherTheme.type
+    LaunchedEffect(viewModel) { viewModel.loadApps(force = true) }
+    Field(filter, { filter = it }, "Search the PC's apps", KeyboardOptions(capitalization = KeyboardCapitalization.None))
+    val list = all
+    if (list == null) {
+        Text(
+            "Loading from the PC… it needs to be paired and online.",
+            style = type.ui(12.sp, LauncherColors.TextMuted),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+    }
+    // Chosen ones stay listed (and removable) even when the search or the PC doesn't have them.
+    val shown = (chosen + list.orEmpty().filter { app -> chosen.none { it.id == app.id } })
+        .filter { filter.isBlank() || it.name.contains(filter, ignoreCase = true) }
+        .take(40)
+    shown.forEach { app ->
+        val picked = chosen.any { it.id == app.id }
+        Text(
+            (if (picked) "✓  " else "     ") + app.name,
+            style = type.ui(14.sp, if (picked) LauncherColors.Accent else LauncherColors.Text),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { chosen = if (picked) chosen.filterNot { it.id == app.id } else chosen + app }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+    }
+    SaveRow { onSave(mapOf(TileDefaults.PC_APPS to chosen.joinToString("\n") { "${it.id}\t${it.name}" })) }
 }

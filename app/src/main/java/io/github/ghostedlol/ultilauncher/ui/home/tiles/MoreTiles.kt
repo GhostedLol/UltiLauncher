@@ -264,35 +264,14 @@ private fun avatarColor(name: String): Color = avatarColors[Math.floorMod(name.l
 @Composable
 fun RecentAppsTile(config: TileConfig, data: TileData, actions: TileActions, modifier: Modifier = Modifier) {
     val type = LauncherTheme.type
-    val count = if (config.size == TileSize.Small) 4 else 5
     Tile(modifier) {
         Column(Modifier.fillMaxSize().then(TilePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TileHeader("Recent", LineIcons.CLOCK, LauncherColors.IconPurple)
-            val apps = data.recentApps.take(count)
+            val apps = data.recentApps
             if (apps.isEmpty()) {
                 Text("Apps you open show up here", style = type.ui(12.sp, LauncherColors.TextMuted))
-            } else if (config.size == TileSize.Small) {
-                apps.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        row.forEach { app ->
-                            Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open ${app.label}") { actions.launch(app) }) {
-                                AppIcon(app, size = 34.dp)
-                            }
-                        }
-                    }
-                }
             } else {
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    apps.forEach { app ->
-                        Column(
-                            Modifier.width(56.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Open ${app.label}") { actions.launch(app) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            AppIcon(app, size = 40.dp)
-                            Text(app.label, style = type.ui(10.sp, LauncherColors.TextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
-                        }
-                    }
-                }
+                AppGrid(apps, actions.launch, Modifier.weight(1f).fillMaxWidth(), iconSize = if (config.size == TileSize.Small) 34.dp else 40.dp)
             }
         }
     }

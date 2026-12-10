@@ -69,6 +69,8 @@ fun writePhoneClipboard(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PC clipboard", text))
 }
 
+private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
 /** Opens Google Code Scanner. No camera permission is needed: the scanner runs inside Play services. */
 private fun scanQr(context: Context, onResult: (String?) -> Unit, onError: (String) -> Unit) {
     // Any failure (no Play services, scanner module missing, odd context) becomes a message, never a crash.
@@ -109,6 +111,14 @@ fun PcLinkContent(modifier: Modifier = Modifier, viewModel: PcLinkViewModel = hi
         viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { viewModel.upload(it) }
+
+    // Android 17 blocks LAN connections (to the companion) until this is granted; ask once the view opens.
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            localNetwork.launch(LOCAL_NETWORK_PERMISSION)
+        }
+    }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         StatusCard(link)

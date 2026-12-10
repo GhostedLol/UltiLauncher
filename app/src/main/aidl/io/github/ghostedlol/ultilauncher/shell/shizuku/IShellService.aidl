@@ -22,4 +22,7 @@ interface IShellService {
 
     /** Starts [component] ("pkg/Class") in a freeform window, then sizes it to the given pixel bounds. */
     boolean startFreeform(String component, int left, int top, int right, int bottom) = 6;
+
+    /** Sets how wide the right edge back gesture is ("0" off, "null" default). Returns the old value, or null on failure. */
+    String swapRightBackScale(String value) = 7;
 }

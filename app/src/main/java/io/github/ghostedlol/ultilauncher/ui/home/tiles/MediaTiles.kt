@@ -76,7 +76,7 @@ fun VideoTile(config: TileConfig, data: TileData, actions: TileActions, modifier
     Tile(modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
             TileHeader("Video", LineIcons.TV, LauncherColors.IconRed)
-            Spacer(Modifier.weight(1f))
+            if (apps.isEmpty()) Spacer(Modifier.weight(1f))
             if (apps.isEmpty()) {
                 Text(
                     "No video apps yet · Find some",
@@ -84,22 +84,7 @@ fun VideoTile(config: TileConfig, data: TileData, actions: TileActions, modifier
                     modifier = Modifier.clickable(role = Role.Button) { actions.openUrl("market://search?q=video%20streaming&c=apps") },
                 )
             } else {
-                val count = if (config.size == TileSize.Small) 3 else 5
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    apps.take(count).forEach { app ->
-                        Column(
-                            Modifier.width(if (config.size == TileSize.Small) 44.dp else 60.dp)
-                                .clickable(onClickLabel = "Open ${app.label}", role = Role.Button) { actions.launch(app) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            AppIcon(app, size = if (config.size == TileSize.Small) 38.dp else 44.dp)
-                            if (config.size != TileSize.Small) {
-                                Text(app.label, style = type.ui(10.sp, LauncherColors.TextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-                }
+                AppGrid(apps, actions.launch, Modifier.weight(1f).fillMaxWidth())
             }
         }
     }

@@ -82,6 +82,8 @@ enum class TileType(
     Photos("Photos", "Your newest photos and screenshots", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
     People("People", "The latest message from each person", listOf(TileSize.Wide, TileSize.Medium, TileSize.Large), TileSize.Medium, expandable = false),
     RecentApps("Recent apps", "The apps you used last", listOf(TileSize.Small, TileSize.Wide), TileSize.Wide, expandable = false),
+    Dock("Dock", "Apps you choose, laid out like Recent", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false, hasSettings = true),
+    PcApps("PC apps", "Open programs on your PC", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false, hasSettings = true),
     AndroidSettings("Android settings", "Wi-Fi, Bluetooth, display, battery and more", listOf(TileSize.Small, TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
     Countdown("Countdown", "Days until a date you choose", listOf(TileSize.Small, TileSize.Wide), TileSize.Small, expandable = false, hasSettings = true),
     Continue("Continue", "Pick up open apps, tabs and music", listOf(TileSize.Wide, TileSize.Medium), TileSize.Wide, expandable = false),
@@ -112,6 +114,8 @@ object TileDefaults {
     const val SYMBOLS = "symbols"
     const val TITLE = "title"
     const val APPS = "apps"
+    /** The PC programs on a PC apps tile: one "id\tname" per line. */
+    const val PC_APPS = "pcApps"
     const val NOTE = "note"
 
     /** "1" when the tile grows and shrinks to fit what it has to show. */

@@ -95,6 +95,15 @@ class SettingsRepository @Inject constructor(
         .map { DoubleTapAction.fromName(it[DOUBLE_TAP]) }
         .distinctUntilChanged()
 
+    /** What a leftward swipe from the right edge does. */
+    val edgeSwipe: Flow<DoubleTapAction> = dataStore.data
+        .map { prefs -> prefs[EDGE_SWIPE]?.let(DoubleTapAction::fromName) ?: DoubleTapAction.Off }
+        .distinctUntilChanged()
+
+    suspend fun setEdgeSwipe(action: DoubleTapAction) {
+        dataStore.edit { it[EDGE_SWIPE] = action.name }
+    }
+
     suspend fun setDoubleTap(action: DoubleTapAction) {
         dataStore.edit { it[DOUBLE_TAP] = action.name }
     }
@@ -189,6 +198,7 @@ class SettingsRepository @Inject constructor(
         val NOTIFICATION_DOTS = booleanPreferencesKey("notification_dots")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val DOUBLE_TAP = stringPreferencesKey("double_tap")
+        val EDGE_SWIPE = stringPreferencesKey("edge_swipe")
         val ONBOARDED = booleanPreferencesKey("onboarded")
     }
 }

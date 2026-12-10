@@ -40,13 +40,17 @@ object DisableFlags {
     const val SYSTEM_ICONS = 0x00000002
     const val SHADE = 0x00000004
 
-    /** (disable, disable2) for what the user chose. The back gesture is deliberately left alone. */
-    fun encode(hides: SystemUiHides): Pair<Int, Int> {
+    /**
+     * (disable, disable2) for what the user chose. The back gesture is deliberately left alone, and
+     * with gesture navigation so are Home and Recents: switching those off also kills the swipe up
+     * to go home and the swipe along the bottom between apps.
+     */
+    fun encode(hides: SystemUiHides, gestureNavigation: Boolean = false): Pair<Int, Int> {
         var d1 = 0
         var d2 = 0
         if (hides.shade) { d1 = d1 or EXPAND; d2 = d2 or QS or SHADE }
-        if (hides.recents) d1 = d1 or RECENT
-        if (hides.navigationBar) d1 = d1 or HOME or RECENT or SEARCH
+        if (hides.recents && !gestureNavigation) d1 = d1 or RECENT
+        if (hides.navigationBar) d1 = d1 or if (gestureNavigation) SEARCH else HOME or RECENT or SEARCH
         if (hides.statusIcons) {
             d1 = d1 or NOTIFICATION_ICONS or NOTIFICATION_TICKER or SYSTEM_INFO or CLOCK
             d2 = d2 or SYSTEM_ICONS
@@ -145,7 +149,8 @@ class SystemUiGuard @Inject constructor(@dagger.hilt.android.qualifiers.Applicat
 
     private fun push() {
         val remote = binder ?: return
-        val (d1, d2) = DisableFlags.encode(wanted)
+        val gestures = android.provider.Settings.Secure.getInt(context.contentResolver, "navigation_mode", 0) == 2
+        val (d1, d2) = DisableFlags.encode(wanted, gestures)
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {

@@ -84,6 +84,8 @@ fun TileContent(config: TileConfig, data: TileData, actions: TileActions, liveWe
         TileType.Photos -> PhotosTile(config, data, actions, modifier)
         TileType.People -> PeopleTile(config, data, actions, modifier)
         TileType.RecentApps -> RecentAppsTile(config, data, actions, modifier)
+        TileType.Dock -> DockTile(config, data, actions, modifier)
+        TileType.PcApps -> PcAppsTile(config, actions, modifier)
         TileType.AndroidSettings -> AndroidSettingsTile(config, actions, modifier)
         TileType.Countdown -> CountdownTile(config, actions, modifier)
         TileType.Continue -> ContinueTile(config, data, actions, modifier)

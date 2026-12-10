@@ -74,7 +74,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import io.github.ghostedlol.ultilauncher.data.surface.sizesFor
 import io.github.ghostedlol.ultilauncher.data.tiles.TileSize
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.shape.CircleShape
@@ -381,6 +383,8 @@ fun TileSurface(
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull { it.id == down.id }
+                                    // Read the movement before consuming: a consumed change reports none.
+                                    val step = change?.positionChange() ?: Offset.Zero
                                     event.changes.forEach { it.consume() }
                                     if (change == null) {
                                         canceled = true
@@ -394,7 +398,7 @@ fun TileSurface(
                                             dragBy(moved)
                                         }
                                     } else {
-                                        dragBy(change.positionChange())
+                                        dragBy(step)
                                     }
                                 }
                                 when {
@@ -418,10 +422,21 @@ fun TileSurface(
                     val maxW = (grid.columns * cellW + (grid.columns - 1) * grid.gapDp).dp
                     val freeW = if (resizing && resizeHandle != ResizeHandle.Bottom) (baseW + with(density) { resizePull.x.toDp() }).coerceIn(minW, maxW) else baseW
                     val freeH = if (resizing && resizeHandle != ResizeHandle.Right) (baseH + with(density) { resizePull.y.toDp() }).coerceAtLeast(minH) else baseH
-                    val animW by animateDpAsState(w, Motion.dragSnap(Dp.VisibilityThreshold), label = "tile-w")
-                    val animH by animateDpAsState(h, Motion.dragSnap(Dp.VisibilityThreshold), label = "tile-h")
-                    val shownW = if (resizing) freeW else animW
-                    val shownH = if (resizing) freeH else animH
+                    // While a handle is held the size follows the finger; on release it glides on from
+                    // there (animating from the old size here made the tile jump back and flicker).
+                    val wAnim = remember { Animatable(w, Dp.VectorConverter) }
+                    val hAnim = remember { Animatable(h, Dp.VectorConverter) }
+                    LaunchedEffect(resizing, freeW, freeH, w, h) {
+                        if (resizing) {
+                            wAnim.snapTo(freeW)
+                            hAnim.snapTo(freeH)
+                        } else {
+                            launch { wAnim.animateTo(w, Motion.dragSnap(Dp.VisibilityThreshold)) }
+                            launch { hAnim.animateTo(h, Motion.dragSnap(Dp.VisibilityThreshold)) }
+                        }
+                    }
+                    val shownW = if (resizing) freeW else wAnim.value
+                    val shownH = if (resizing) freeH else hAnim.value
                     if (resizing && resizeTarget != null) {
                         // Where it will land: a faint outline at the snapped size.
                         val tw = (resizeTarget.cols * cellW + (resizeTarget.cols - 1) * grid.gapDp).dp

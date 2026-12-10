@@ -292,6 +292,11 @@ private fun TouchpadPane(viewModel: PcRemoteViewModel, enabled: Boolean, online:
     val type = LauncherTheme.type
     var typed by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PadButton("Left", Modifier.weight(1f)) { viewModel.click(MouseButton.Left) }
+            PadButton("Double", Modifier.weight(1f)) { viewModel.click(MouseButton.Left, double = true) }
+            PadButton("Right", Modifier.weight(1f)) { viewModel.click(MouseButton.Right) }
+        }
         Box(
             Modifier
                 .weight(1f)
@@ -337,11 +342,6 @@ private fun TouchpadPane(viewModel: PcRemoteViewModel, enabled: Boolean, online:
                 "Drag to move · tap to click\nTwo fingers: scroll, or tap for right-click",
                 style = type.ui(12.sp, LauncherColors.Placeholder),
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PadButton("Left", Modifier.weight(1f)) { viewModel.click(MouseButton.Left) }
-            PadButton("Double", Modifier.weight(1f)) { viewModel.click(MouseButton.Left, double = true) }
-            PadButton("Right", Modifier.weight(1f)) { viewModel.click(MouseButton.Right) }
         }
         Row(
             Modifier.fillMaxWidth().height(44.dp).clip(LauncherShapes.Pill).background(LauncherColors.Input).padding(start = 16.dp, end = 4.dp),

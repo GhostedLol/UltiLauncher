@@ -208,7 +208,7 @@ class PcRemoteViewModel @Inject constructor(
         val client = repository.client() ?: return
         pump = viewModelScope.launch(Dispatchers.IO) {
             var idle = 0
-            while (isActive && idle < 40) {
+            while (isActive && idle < 150) {
                 val (dx, dy, wheel) = synchronized(lock) {
                     val x = pendingX.roundToInt()
                     val y = pendingY.roundToInt()
@@ -319,7 +319,7 @@ class PcRemoteViewModel @Inject constructor(
     companion object {
         const val POINTER_SPEED = 1.4f
         const val SCROLL_PX_PER_NOTCH = 36f
-        const val PUMP_MS = 30L
+        const val PUMP_MS = 8L
         const val LIVE_SCREEN_MS = 2_500L
 
         /** True when a drag of ([dx], [dy]) px is still a tap. */

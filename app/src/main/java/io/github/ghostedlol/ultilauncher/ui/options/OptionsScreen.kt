@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +94,7 @@ data class OptionsState(
     val microsoftConfigured: Boolean = true,
     val look: Look = Look(),
     val doubleTap: DoubleTapAction = DoubleTapAction.Lock,
+    val edgeSwipe: DoubleTapAction = DoubleTapAction.Off,
     val hiddenCount: Int = 0,
 )
 
@@ -129,6 +131,7 @@ data class OptionsCallbacks(
     val setIconShape: (IconShape) -> Unit = {},
     val setNotificationDots: (Boolean) -> Unit = {},
     val setDoubleTap: (DoubleTapAction) -> Unit = {},
+    val setEdgeSwipe: (DoubleTapAction) -> Unit = {},
     val hiddenApps: () -> Unit = {},
     val exportBackup: () -> Unit = {},
     val importBackup: () -> Unit = {},
@@ -162,9 +165,9 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
         }
 
         Section("Theme")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LauncherThemeChoice.entries.forEach { choice ->
-                ThemeSwatch(choice, selected = choice == state.theme, Modifier.weight(1f)) { callbacks.setTheme(choice) }
+                ThemeSwatch(choice, selected = choice == state.theme, Modifier.width(88.dp)) { callbacks.setTheme(choice) }
             }
         }
 
@@ -196,6 +199,11 @@ fun OptionsScreen(state: OptionsState, callbacks: OptionsCallbacks, modifier: Mo
             ChoiceRow(
                 LineIcons.HAND, LauncherColors.IconTeal, "Double tap on home",
                 state.doubleTap.label, DoubleTapAction.entries.map { it to it.label }, callbacks.setDoubleTap,
+            )
+            Divider()
+            ChoiceRow(
+                LineIcons.HAND, LauncherColors.IconBlue, "Swipe in from the right edge",
+                state.edgeSwipe.label, DoubleTapAction.entries.map { it to it.label }, callbacks.setEdgeSwipe,
             )
         }
         Text(

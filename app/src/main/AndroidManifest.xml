@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- PC link: Android 17 blocks reaching devices on the local network (the companion) without this. Asked in the PC link view. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Web search suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Passwords screen: biometric unlock for the saved-password vault. -->

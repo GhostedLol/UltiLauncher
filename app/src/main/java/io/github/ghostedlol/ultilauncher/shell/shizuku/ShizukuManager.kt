@@ -132,6 +132,8 @@ class ShizukuManager @Inject constructor(
 
     suspend fun frontPackage(): String? = call { it.frontPackage() }
 
+    suspend fun swapRightBackScale(value: String): String? = call { it.swapRightBackScale(value) }
+
     private suspend fun <T> call(block: (IShellService) -> T): T? {
         val shell = service.value ?: return null
         return withContext(Dispatchers.IO) { runCatching { block(shell) }.getOrNull() }

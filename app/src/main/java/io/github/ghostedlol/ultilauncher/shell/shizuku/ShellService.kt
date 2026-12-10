@@ -96,6 +96,22 @@ class ShellService : IShellService.Stub {
         true
     }.getOrDefault(false)
 
+    override fun swapRightBackScale(value: String): String? = runCatching {
+        if (!SCALE.matches(value)) return null
+        fun settings(vararg args: String): String? {
+            val process = Runtime.getRuntime().exec(arrayOf("settings", *args))
+            val out = process.inputStream.bufferedReader().readText().trim()
+            return out.takeIf { process.waitFor() == 0 }
+        }
+        val old = settings("get", "secure", BACK_SCALE_RIGHT) ?: return null
+        if (value == "null") {
+            settings("delete", "secure", BACK_SCALE_RIGHT) ?: return null
+        } else {
+            settings("put", "secure", BACK_SCALE_RIGHT, value) ?: return null
+        }
+        old
+    }.getOrNull()
+
     private fun toTask(info: Any): ShellTask? {
         val id = field(info, "taskId") as? Int ?: return null
         val component = (field(info, "baseIntent") as? Intent)?.component
@@ -120,6 +136,8 @@ class ShellService : IShellService.Stub {
     private companion object {
         val COMPONENT = Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
         const val SHELL_PACKAGE = "com.android.shell"
+        const val BACK_SCALE_RIGHT = "back_gesture_inset_scale_right"
+        val SCALE = Regex("null|[0-9]+([.][0-9]+)?")
         /** ActivityManager.RECENT_WITH_EXCLUDED */
         const val RECENT_WITH_EXCLUDED = 0x0001
 

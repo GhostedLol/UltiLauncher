@@ -41,33 +41,23 @@ import io.github.ghostedlol.ultilauncher.ui.theme.LauncherShapes
 import io.github.ghostedlol.ultilauncher.ui.theme.LauncherTheme
 import io.github.ghostedlol.ultilauncher.ui.theme.ui
 
-/** Tile surface: 22dp radius, a faint accent wash from the top and a hairline edge. Dips slightly when pressed. */
+/** Tile surface: a flat, softly rounded card with no outline or gradient. Dips slightly when pressed. */
 @Composable
 fun Tile(modifier: Modifier = Modifier, pressable: Boolean = true, content: @Composable BoxScope.() -> Unit) {
-    val tile = LauncherColors.Tile
-    val accent = LauncherColors.Accent
-    val wash = remember(tile, accent) {
-        Brush.verticalGradient(listOf(accent.copy(alpha = 0.07f), Color.Transparent), endY = 260f)
-    }
     Box(
         modifier
             .then(if (pressable) Modifier.pressScale() else Modifier)
             .clip(LauncherShapes.Tile)
-            .background(tile)
-            .background(wash)
-            .border(1.dp, Color.White.copy(alpha = 0.045f), LauncherShapes.Tile),
+            .background(LauncherColors.Tile),
         content = content,
     )
 }
 
-/** A line icon on a rounded chip tinted with its own colour. */
+/** A bare line icon in its own colour, centred in a [size] box (no tinted backing). */
 @Composable
 fun IconChip(icon: String, color: Color, modifier: Modifier = Modifier, size: Dp = 28.dp, iconSize: Dp = 16.dp) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(color.copy(alpha = 0.16f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        LineIcon(icon, color, size = iconSize, strokeWidth = 1.9f)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        LineIcon(icon, color, size = iconSize + 2.dp, strokeWidth = 1.8f)
     }
 }
 
@@ -109,7 +99,7 @@ fun AccentPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         modifier
             .height(30.dp)
             .clip(LauncherShapes.Pill)
-            .background(accent.copy(alpha = 0.16f))
+            .background(LauncherColors.Input)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

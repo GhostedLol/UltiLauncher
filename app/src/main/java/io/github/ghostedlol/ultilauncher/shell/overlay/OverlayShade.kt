@@ -1,5 +1,6 @@
 package io.github.ghostedlol.ultilauncher.shell.overlay
 
+import io.github.ghostedlol.ultilauncher.ui.home.tiles.SwipeToClear
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,7 +138,7 @@ fun OverlayShadePanel(
                     }
                 }
                 notifications.take(if (semi) 12 else 8).forEach { item ->
-                    NotificationCard(item, onOpenNotification, onDismiss)
+                    SwipeToClear(onClear = { onDismiss(item) }) { NotificationCard(item, onOpenNotification, onDismiss) }
                 }
             }
             // Short swipe up here (or on the notifications) puts the shade back.

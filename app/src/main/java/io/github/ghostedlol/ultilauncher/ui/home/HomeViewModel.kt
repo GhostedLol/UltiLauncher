@@ -142,6 +142,13 @@ class HomeViewModel @Inject constructor(
     val doubleTap: StateFlow<io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction> = settings.doubleTap
         .stateIn(viewModelScope, SharingStarted.Eagerly, io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction.Lock)
 
+    val edgeSwipe: StateFlow<io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction> = settings.edgeSwipe
+        .stateIn(viewModelScope, SharingStarted.Eagerly, io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction.Off)
+
+    fun setEdgeSwipe(action: io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction) {
+        viewModelScope.launch { settings.setEdgeSwipe(action) }
+    }
+
     fun setDoubleTap(action: io.github.ghostedlol.ultilauncher.data.settings.DoubleTapAction) {
         viewModelScope.launch { settings.setDoubleTap(action) }
     }

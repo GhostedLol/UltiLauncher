@@ -56,6 +56,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -205,6 +206,7 @@ fun HomeScreen(
         rawTileData.copy(quick = quick, themeName = theme.label, openTabs = shellTabs, favourites = favourites.orEmpty())
     }
     val doubleTap by homeViewModel.doubleTap.collectAsStateWithLifecycle()
+    val edgeSwipe by homeViewModel.edgeSwipe.collectAsStateWithLifecycle()
     val onboarded by homeViewModel.onboarded.collectAsStateWithLifecycle()
     val hiddenApps by homeViewModel.hiddenApps.collectAsStateWithLifecycle()
     val recentApps by homeViewModel.recentApps.collectAsStateWithLifecycle()
@@ -217,6 +219,7 @@ fun HomeScreen(
     val results by searchViewModel.results.collectAsStateWithLifecycle()
 
     val pager = rememberPagerState(initialPage = HOME_PAGE) { PAGE_COUNT }
+    val homeScroll = androidx.compose.foundation.rememberScrollState()
     var forYouEditing by rememberSaveable { mutableStateOf(false) }
     var pcRemoteOpen by rememberSaveable { mutableStateOf(false) }
     var tourOpen by rememberSaveable { mutableStateOf(false) }
@@ -317,6 +320,7 @@ fun HomeScreen(
             pcRemoteOpen = false
             shadeEditing = false
             shade.close(scope)
+            launch { homeScroll.animateScrollTo(0) }
             pager.animateScrollToPage(HOME_PAGE)
         }
     }
@@ -471,6 +475,7 @@ fun HomeScreen(
             LauncherCommand.CodeTask -> openClaude(null, "https://claude.ai/code")
             LauncherCommand.OpenOptions -> optionsOpen = true
             LauncherCommand.OpenShade -> shade.open(scope)
+            LauncherCommand.OpenSearch -> searchOpen = true
             is LauncherCommand.AskAboutScreen -> shareScreenToClaude(c.uri)
         }
     }
@@ -660,6 +665,15 @@ fun HomeScreen(
         },
         hide = { homeViewModel.setHidden(it, true) },
     )
+    fun runGesture(action: DoubleTapAction) {
+        when (action) {
+            DoubleTapAction.Off -> Unit
+            DoubleTapAction.Lock -> if (!ShellAccessibilityService.lockScreen()) lockInfoOpen = true
+            DoubleTapAction.Search -> searchOpen = true
+            DoubleTapAction.Claude -> openClaude(null, CLAUDE_HOME)
+            DoubleTapAction.Shade -> shade.open(scope)
+        }
+    }
     val callbacks = HomeCallbacks(
         openApp = opener::openApp,
         openUrl = { opener.openUrl(it) },
@@ -677,18 +691,10 @@ fun HomeScreen(
         shadeSettle = { velocity ->
             shade.settle(scope, velocity)
         },
-        moveTile = { id, rect -> surfaceViewModel.move(SurfaceId.HOME, id, rect) },
+        moveTile = { id, beforeId -> surfaceViewModel.moveBefore(SurfaceId.HOME, id, beforeId) },
         resizeTile = { id, size -> surfaceViewModel.resizeTo(SurfaceId.HOME, id, size) },
         edgeDrop = EdgeDrop(SurfaceEdge.Top, "Drop to move to Shade") { surfaceViewModel.moveToSurface(SurfaceId.HOME, SurfaceId.SHADE, it) },
-        doubleTap = {
-            when (doubleTap) {
-                DoubleTapAction.Off -> Unit
-                DoubleTapAction.Lock -> if (!ShellAccessibilityService.lockScreen()) lockInfoOpen = true
-                DoubleTapAction.Search -> searchOpen = true
-                DoubleTapAction.Claude -> openClaude(null, CLAUDE_HOME)
-                DoubleTapAction.Shade -> shade.open(scope)
-            }
-        },
+        doubleTap = { runGesture(doubleTap) },
     )
 
     val inLauncherTabId = (surface as? ShellSurface.InLauncher)?.tabId?.takeIf { it != ClaudeTabSource.TAB_ID }
@@ -713,7 +719,21 @@ fun HomeScreen(
     ) {
       // With the wallpaper on, a flat dim over it keeps text readable; otherwise the theme colour.
       val rootColor = if (look.wallpaper) Color.Black.copy(alpha = look.wallpaperDim) else LauncherColors.Background
-      Box(Modifier.fillMaxSize().background(rootColor)) {
+      val rightEdge = edgeSwipe != DoubleTapAction.Off
+      Box(
+          Modifier
+              .fillMaxSize()
+              .background(rootColor)
+              // Keep Android's back gesture off the stretch of right edge that runs the shortcut.
+              .then(
+                  if (rightEdge) Modifier.systemGestureExclusion { coords ->
+                      val h = coords.size.height.toFloat()
+                      val w = coords.size.width.toFloat()
+                      androidx.compose.ui.geometry.Rect(w - with(density) { 24.dp.toPx() }, h / 2f, w, h / 2f + with(density) { 200.dp.toPx() })
+                  } else Modifier,
+              )
+              .rightEdgeSwipe(if (rightEdge) { { runGesture(edgeSwipe) } } else null),
+      ) {
       Column(Modifier.fillMaxSize()) {
         // Status row: time and notification icons left, signal and battery right. Pull it down for the shade.
         if (statusRowVisible) {
@@ -812,6 +832,7 @@ fun HomeScreen(
                         liveWeb = liveWeb,
                         sharedScope = this@SharedTransitionLayout,
                         battery = battery,
+                        scroll = homeScroll,
                     )
                     else -> AppDrawer(drawer, favouriteKeys, appActions, onOptions = { optionsOpen = true }, recent = recentApps)
                 }
@@ -926,7 +947,7 @@ fun HomeScreen(
             val shizukuConnected by shell.apps.shizuku.connected.collectAsStateWithLifecycle()
             val overlayStatus by shell.overlayStatus.collectAsStateWithLifecycle()
             OptionsScreen(
-                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, hideSystemUi, systemUiState, shizukuState, shizukuConnected, overlayStatus, look, doubleTap, hiddenApps) {
+                state = remember(theme, showFavourites, hapticsOn, tileData.notificationAccess, tileData.microsoft, tileData.google, resumes, barEnabled, hideSystemUi, systemUiState, shizukuState, shizukuConnected, overlayStatus, look, doubleTap, edgeSwipe, hiddenApps) {
                     OptionsState(
                         theme = theme,
                         showFavourites = showFavourites != false,
@@ -958,6 +979,7 @@ fun HomeScreen(
                         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty(),
                         look = look,
                         doubleTap = doubleTap,
+                        edgeSwipe = edgeSwipe,
                         hiddenCount = hiddenApps.size,
                     )
                 },

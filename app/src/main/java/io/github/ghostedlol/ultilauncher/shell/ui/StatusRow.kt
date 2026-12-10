@@ -148,6 +148,7 @@ fun ShellStatusRow(
     notificationPackages: List<String>,
     height: Dp,
     modifier: Modifier = Modifier,
+    background: Color = LauncherColors.Background,
 ) {
     val info by rememberStatusInfo()
     val type = LauncherTheme.type
@@ -155,7 +156,7 @@ fun ShellStatusRow(
     Row(
         modifier
             .fillMaxWidth()
-            .background(LauncherColors.Background)
+            .background(background)
             .height(height)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

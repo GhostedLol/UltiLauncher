@@ -29,15 +29,15 @@ data class LauncherPalette(
 
 /** Themes offered in Launcher options. */
 enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) {
-    /** Warm charcoal and terracotta, after the Claude desktop and phone apps. */
-    Claude(
-        "Claude",
+    /** Warm charcoal with a sage accent: soft, paper-like, flat surfaces. */
+    Stone(
+        "Stone",
         LauncherPalette(
-            background = Color(0xFF262624), tile = Color(0xFF30302E), input = Color(0xFF383835),
+            background = Color(0xFF232321), tile = Color(0xFF2E2E2B), input = Color(0xFF383835),
             inputBorder = Color(0xFF4A4943), divider = Color(0xFF3A3936), text = Color(0xFFFAF9F5),
-            textMuted = Color(0xFFC2C0B6), placeholder = Color(0xFFA6A39A), searchPill = Color(0xFF30302E),
+            textMuted = Color(0xFFC2C0B6), placeholder = Color(0xFFA6A39A), searchPill = Color(0xFF2E2E2B),
             handle = Color(0xFF4A4943), iconMuted = Color(0xFFCFCCC2), iconLight = Color(0xFFE5E2D8),
-            iconTile = Color(0xFF353431), accent = Color(0xFFE08B6D), onAccent = Color(0xFF1F1E1D),
+            iconTile = Color(0xFF353431), accent = Color(0xFF9FCBA6), onAccent = Color(0xFF14201A),
             offline = Color(0xFF6B6A63),
         ),
     ),
@@ -85,11 +85,44 @@ enum class LauncherThemeChoice(val label: String, val palette: LauncherPalette) 
             offline = Color(0xFF55515C),
         ),
     ),
+    Forest(
+        "Forest",
+        LauncherPalette(
+            background = Color(0xFF111A15), tile = Color(0xFF1A261F), input = Color(0xFF223027),
+            inputBorder = Color(0xFF32443A), divider = Color(0xFF243229), text = Color(0xFFEAF3EC),
+            textMuted = Color(0xFF9DB3A4), placeholder = Color(0xFF8CA394), searchPill = Color(0xFF1C2921),
+            handle = Color(0xFF38503F), iconMuted = Color(0xFFBBCFC1), iconLight = Color(0xFFD3E3D8),
+            iconTile = Color(0xFF223027), accent = Color(0xFF7FD6A0), onAccent = Color(0xFF0C1F14),
+            offline = Color(0xFF55685B),
+        ),
+    ),
+    Rose(
+        "Rose",
+        LauncherPalette(
+            background = Color(0xFF1C1418), tile = Color(0xFF2A1E24), input = Color(0xFF34262D),
+            inputBorder = Color(0xFF4A363F), divider = Color(0xFF362730), text = Color(0xFFF8ECF1),
+            textMuted = Color(0xFFBBA3AE), placeholder = Color(0xFFA68E99), searchPill = Color(0xFF2B1F25),
+            handle = Color(0xFF51394A), iconMuted = Color(0xFFD3BDC8), iconLight = Color(0xFFEBD6E0),
+            iconTile = Color(0xFF34262D), accent = Color(0xFFF08FB4), onAccent = Color(0xFF2A0F1B),
+            offline = Color(0xFF6E5A64),
+        ),
+    ),
+    Ocean(
+        "Ocean",
+        LauncherPalette(
+            background = Color(0xFF0E1A1D), tile = Color(0xFF16272B), input = Color(0xFF1E3338),
+            inputBorder = Color(0xFF2D4950), divider = Color(0xFF203338), text = Color(0xFFE8F4F5),
+            textMuted = Color(0xFF93B2B7), placeholder = Color(0xFF82A2A7), searchPill = Color(0xFF182A2E),
+            handle = Color(0xFF30505A), iconMuted = Color(0xFFB4CFD3), iconLight = Color(0xFFD0E5E8),
+            iconTile = Color(0xFF1E3338), accent = Color(0xFF63D2D6), onAccent = Color(0xFF062225),
+            offline = Color(0xFF50696E),
+        ),
+    ),
     ;
 
     companion object {
-        val Default = Claude
-        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: Default
+        val Default = Stone
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: Default // the old "Claude" name falls back to Default
     }
 }
 

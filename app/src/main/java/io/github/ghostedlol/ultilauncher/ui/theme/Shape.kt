@@ -5,8 +5,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 object LauncherShapes {
-    val Tile = RoundedCornerShape(22.dp)
+    val Tile = RoundedCornerShape(24.dp)
     val Input = RoundedCornerShape(18.dp)
-    val InputLarge = RoundedCornerShape(20.dp)
+    val InputLarge = RoundedCornerShape(26.dp)
     val Pill = CircleShape
 }
